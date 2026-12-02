@@ -1,5 +1,3 @@
-
-```js
 import { state, keyOf } from '../state.js';
 import { el, icon, replace } from '../utils/dom.js';
 import { toFa } from '../utils/format.js';
