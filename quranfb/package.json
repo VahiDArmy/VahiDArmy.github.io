@@ -1,0 +1,15 @@
+{
+  "name": "quran-fa-reader",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "خواندن قرآن کریم به فارسی با معنای دقیق واژه‌به‌واژه با هوش مصنوعی",
+  "scripts": {
+    "start": "node tools/serve.mjs 3001",
+    "check": "node tools/check.mjs",
+    "build:content": "node tools/build-content.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

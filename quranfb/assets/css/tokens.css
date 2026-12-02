@@ -1,0 +1,166 @@
+/* ============================================================
+   tokens.css — fonts, design tokens, themes
+   ============================================================ */
+
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("../fonts/Vazirmatn.woff2") format("woff2-variations"),
+       url("../fonts/Vazirmatn.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Amiri Quran";
+  src: url("../fonts/AmiriQuran.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+:root {
+  /* typography */
+  --font-ui: "Vazirmatn", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+  --font-quran: "Amiri Quran", "Vazirmatn", "Traditional Arabic", serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+
+  --fs-2xs: 0.6875rem;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.875rem;
+  --fs-base: 0.9375rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.25rem;
+  --fs-2xl: 1.5rem;
+  --fs-3xl: 1.875rem;
+
+  /* scale, overridden from settings */
+  --scale: 1;
+  --quran-size: calc(1.75rem * var(--scale));
+  --quran-line: 2.35;
+
+  /* geometry */
+  --r-xs: 6px;
+  --r-sm: 9px;
+  --r-md: 13px;
+  --r-lg: 18px;
+  --r-xl: 24px;
+  --r-pill: 999px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 44px;
+
+  --topbar-h: 62px;
+  --sidebar-w: 292px;
+  --reader-w: 880px;
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+
+  --z-sidebar: 30;
+  --z-scrim: 25;
+  --z-topbar: 40;
+  --z-float: 45;
+  --z-sheet: 60;
+  --z-toast: 80;
+}
+
+/* ---------- dark (default) ---------- */
+:root,
+:root[data-theme="dark"] {
+  --bg: #0a0e13;
+  --bg-soft: #0d131a;
+  --bg-deep: #070a0e;
+  --panel: #111923;
+  --panel-2: #16202b;
+  --panel-3: #1c2835;
+  --line: #22303d;
+  --line-soft: #1a2430;
+  --line-strong: #2e4152;
+
+  --text: #e8eef6;
+  --text-dim: #b2c1d0;
+  --muted: #7f92a3;
+  --faint: #5c6d7e;
+
+  --accent: #4ecfa2;
+  --accent-strong: #6ee0b8;
+  --accent-ink: #04241a;
+  --accent-soft: rgba(78, 207, 162, 0.13);
+  --accent-line: rgba(78, 207, 162, 0.35);
+
+  --gold: #dcb87a;
+  --gold-soft: rgba(220, 184, 122, 0.12);
+  --gold-line: rgba(220, 184, 122, 0.28);
+
+  --danger: #f28080;
+  --danger-soft: rgba(242, 128, 128, 0.12);
+  --warn: #e8b96a;
+  --ok: #4ecfa2;
+
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 6px 20px rgba(0, 0, 0, 0.28);
+  --shadow-2: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --hover: rgba(255, 255, 255, 0.045);
+  --active: rgba(255, 255, 255, 0.075);
+
+  --word-bg: rgba(255, 255, 255, 0.028);
+  --word-hover: rgba(78, 207, 162, 0.16);
+  --gloss: #93b39f;
+  --overlay: rgba(4, 7, 10, 0.62);
+  --qr-bg: #0f1620;
+}
+
+/* ---------- light ---------- */
+:root[data-theme="light"] {
+  --bg: #f5f1e8;
+  --bg-soft: #faf7f0;
+  --bg-deep: #efe9dc;
+  --panel: #fffdf8;
+  --panel-2: #f7f2e7;
+  --panel-3: #efe8d9;
+  --line: #e2d8c5;
+  --line-soft: #ece4d4;
+  --line-strong: #cdbfa6;
+
+  --text: #1e242c;
+  --text-dim: #45505c;
+  --muted: #766c5f;
+  --faint: #9a9082;
+
+  --accent: #17795e;
+  --accent-strong: #0f6b52;
+  --accent-ink: #f2fff9;
+  --accent-soft: rgba(23, 121, 94, 0.1);
+  --accent-line: rgba(23, 121, 94, 0.28);
+
+  --gold: #9a7333;
+  --gold-soft: rgba(154, 115, 51, 0.1);
+  --gold-line: rgba(154, 115, 51, 0.24);
+
+  --danger: #b93b3b;
+  --danger-soft: rgba(185, 59, 59, 0.09);
+  --warn: #9a6b17;
+  --ok: #17795e;
+
+  --shadow-1: 0 1px 2px rgba(60, 45, 20, 0.06), 0 8px 22px rgba(60, 45, 20, 0.07);
+  --shadow-2: 0 26px 60px rgba(50, 38, 18, 0.22);
+  --hover: rgba(30, 36, 44, 0.045);
+  --active: rgba(30, 36, 44, 0.075);
+
+  --word-bg: rgba(30, 36, 44, 0.035);
+  --word-hover: rgba(23, 121, 94, 0.14);
+  --gloss: #4a6b5b;
+  --overlay: rgba(60, 50, 32, 0.35);
+  --qr-bg: #fbf8f1;
+}

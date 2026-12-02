@@ -1,0 +1,118 @@
+/* ============================================================
+   responsive.css — breakpoints, drawer, print
+   ============================================================ */
+
+@media (max-width: 1120px) {
+  :root { --sidebar-w: 262px; --reader-w: 820px; }
+}
+
+@media (max-width: 960px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "top"
+      "main";
+  }
+
+  .topbar { gap: 8px; }
+  .topbar__menu { display: inline-grid; }
+
+  .brand__text small { display: none; }
+  .brand__text strong { font-size: var(--fs-base); }
+  .brand__mark { width: 32px; height: 32px; font-size: 1.1rem; }
+
+  .sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: min(88vw, 340px);
+    z-index: var(--z-sidebar);
+    transform: translateX(105%);
+    transition: transform var(--dur-3) var(--ease-out);
+    box-shadow: var(--shadow-2);
+    border-inline-end: 1px solid var(--line);
+  }
+  .sidebar.is-open { transform: none; }
+
+  .reader { padding-bottom: 140px; }
+
+  .sheet { width: 100%; }
+  .sheet--side { border-radius: var(--r-xl) var(--r-xl) 0 0; margin-bottom: 0; }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --quran-size: calc(1.55rem * var(--scale));
+    --quran-line: 2.25;
+    --topbar-h: 56px;
+  }
+
+  .topbar__actions .chip span { display: none; }
+  .topbar__actions .chip { padding: 0 9px; }
+  .topbar__actions { gap: 2px; }
+  .icon-btn { width: 34px; height: 34px; }
+
+  .reader { padding: 12px 10px 150px; }
+  .surah-head { border-radius: var(--r-md); padding: 16px; }
+  .surah-head__actions .btn { flex: 1 1 auto; }
+
+  .ayah {
+    border-radius: var(--r-sm);
+    padding: 12px 13px;
+  }
+  .ayah__actions { opacity: 1; }
+  .ayah__actions .mini-btn { width: 27px; height: 27px; }
+  .word__gloss { font-size: 9.5px; max-width: 12ch; }
+
+  .sheet__body { padding: var(--sp-4); }
+  .sheet__head { padding: 8px var(--sp-4) 10px; }
+  .sheet__foot { padding: 10px var(--sp-4) calc(10px + env(safe-area-inset-bottom)); }
+  .sheet__title { font-size: var(--fs-lg); }
+
+  .review-row {
+    grid-template-columns: 22px minmax(0, 1fr) 24px;
+    grid-template-areas:
+      "check ar drop"
+      ". input .";
+    row-gap: 4px;
+  }
+  .review-row__check { grid-area: check; }
+  .review-row__ar { grid-area: ar; }
+  .review-row__input { grid-area: input; }
+  .review-row__model { display: none; }
+  .review-row__drop { grid-area: drop; }
+
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .pending-float { inset-inline-end: 12px; inset-block-end: 12px; }
+  .toasts { inset-block-end: 68px; }
+
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .model-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .model-row__handle { display: none; }
+}
+
+@media (max-width: 420px) {
+  .surah-head__actions .btn span { display: none; }
+  .review-toolbar { gap: 6px; }
+  .review-toolbar .btn { flex: 1 1 auto; }
+}
+
+/* ---------- wide screens ---------- */
+
+@media (min-width: 1500px) {
+  :root { --reader-w: 940px; --quran-size: calc(1.95rem * var(--scale)); }
+}
+
+/* ---------- print ---------- */
+
+@media print {
+  .topbar, .sidebar, .sheet-layer, .toasts, .pending-float,
+  .ayah__actions, .ayah__ai, .skip-link { display: none !important; }
+  .app { display: block; height: auto; }
+  .main { overflow: visible; }
+  body { background: #fff; color: #000; overflow: visible; }
+  .ayah { break-inside: avoid; border-color: #ddd; box-shadow: none; background: #fff; }
+  .ayah__fa { color: #333; }
+  .word__gloss { color: #555; }
+}
