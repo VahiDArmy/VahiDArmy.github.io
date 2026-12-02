@@ -3164,6 +3164,16 @@ async function replaceFolderWithFiles(folderItem, files) {
  *        Path may also appear on the opening fence line after the lang:
  *        ```js path/to/file.js
  *
+ *   5. Path-only fence + content fence (common AI / sample responses):
+ *        ```
+ *        path/to/file.ext
+ *        ```
+ *        ```lang
+ *        <content>
+ *        ```
+ *        The first fence holds only the path; the next fence is the body.
+ *        Lone path fences with no following content are skipped (no empty files).
+ *
  * Multiple packs (e.g. a 15-file pack + a 2-file update pack) can be
  * pasted or dropped sequentially; when the same path appears more
  * than once, the bigger file (by content length) wins. Path must
@@ -3398,8 +3408,16 @@ function parsePack(text) {
         addFile(usePath, fence.content);
     }
 
-    /* -- format 4: fence whose first body line is a path comment -
-     * Also catches fences that put the path on the opening line.
+    /* -- format 4: path-only fence followed by a content fence ----
+     * Common in AI / export packs:
+     *   ```
+     *   path/to/file.ext
+     *   ```
+     *   ```lang
+     *   <content>
+     *   ```
+     * Also covers fences that put the path on the opening line or as
+     * a first-line comment, with real content in the same fence.
      * Runs last so formats 2/3 (explicit preceding path) win.
      */
     for (let i = 0; i < lines.length; i++) {
@@ -3411,6 +3429,28 @@ function parsePack(text) {
             // leave unclosed fences alone — may be incomplete paste
             continue;
         }
+
+        // Path-only fence: body is just a path → pair with the next fence as content
+        const contentTrim = (fence.content || '').replace(/^\s+|\s+$/g, '');
+        if (fence.pathFromComment && !contentTrim) {
+            let j = fence.endLine + 1;
+            while (j < lines.length && !lines[j].trim()) j++;
+            if (j < lines.length && FENCE_OPEN_RE.test(lines[j]) && !consumed[j]) {
+                const contentFence = takeFence(j);
+                if (contentFence) {
+                    // Prefer path from the path-fence; content from the following fence
+                    for (let k = i; k <= contentFence.endLine; k++) consumed[k] = true;
+                    i = contentFence.endLine;
+                    addFile(fence.pathFromComment, contentFence.content);
+                    continue;
+                }
+            }
+            // Lone path fence with no following content → skip (do not add empty file)
+            for (let k = i; k <= fence.endLine; k++) consumed[k] = true;
+            i = fence.endLine;
+            continue;
+        }
+
         if (!fence.pathFromComment) {
             // still mark consumed so we don't re-scan body lines
             for (let k = i; k <= fence.endLine; k++) consumed[k] = true;
