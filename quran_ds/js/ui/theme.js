@@ -1,5 +1,3 @@
-
-```js
 import { state } from '../state.js';
 import { DEFAULT_SETTINGS } from '../config.js';
 import { getItem, setItem } from '../utils/storage.js';

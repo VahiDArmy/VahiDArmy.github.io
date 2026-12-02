@@ -1,5 +1,3 @@
-
-```js
 import { sb } from '../supabase.js';
 import { TABLES } from '../config.js';
 import { state } from '../state.js';

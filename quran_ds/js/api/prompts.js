@@ -1,5 +1,3 @@
-
-```js
 // Prompt templates for OpenRouter. Kept as plain strings — no markdown, no commentary.
 
 export const WORD_SYSTEM = `You translate a single Quranic Arabic word into Persian, exactly as it must appear inside an existing Persian translation of the same verse.

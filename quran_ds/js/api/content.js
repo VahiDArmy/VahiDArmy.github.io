@@ -1,5 +1,3 @@
-
-```js
 import { CONTENT_BASE } from '../config.js';
 import { idbGet, idbSet, withTimeout } from '../utils/async.js';
 

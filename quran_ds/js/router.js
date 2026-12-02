@@ -1,5 +1,3 @@
-
-```js
 import { state } from './state.js';
 
 function parseHash(hash) {

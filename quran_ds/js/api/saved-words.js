@@ -1,5 +1,3 @@
-
-```js
 import { sb, ensureSession } from '../supabase.js';
 import { TABLES } from '../config.js';
 import { state, keyOf, surahKey } from '../state.js';

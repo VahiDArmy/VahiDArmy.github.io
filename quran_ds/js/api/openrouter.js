@@ -1,5 +1,3 @@
-
-```js
 import { OPENROUTER_BASE, OPENROUTER_AUTO, OPENROUTER_REFERER } from '../config.js';
 import { state } from '../state.js';
 import { withTimeout } from '../utils/async.js';
