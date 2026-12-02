@@ -3388,7 +3388,19 @@ function parsePack(text) {
             if (consumed[j]) { j++; continue; }
             const t = lines[j].trim();
             if (!t) { j++; continue; }
-            if (FENCE_OPEN_RE.test(lines[j])) { foundFence = j; break; }
+            if (FENCE_OPEN_RE.test(lines[j])) {
+                // Only treat as a content fence if it has a language/info tag.
+                // Pure ``` lines are closing fences (or path-only opens handled by
+                // format 4). Treating a close as an open would swallow the real
+                // content fence and produce files that start with ```lang.
+                const om = lines[j].match(FENCE_OPEN_RE);
+                if (om && ((om[2] || '') + (om[3] || '')).trim()) {
+                    foundFence = j;
+                    break;
+                }
+                j++;
+                continue;
+            }
             break;
         }
         if (foundFence === -1) continue;
