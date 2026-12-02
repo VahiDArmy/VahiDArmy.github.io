@@ -2258,7 +2258,10 @@ async function uploadZipExtract(u) {
 
 function zipDestination(plan, relPath) {
     let rel = relPath;
-    if (plan.stripPrefix && rel.startsWith(plan.stripPrefix + '/')) rel = rel.slice(plan.stripPrefix.length + 1);
+    const prefix = plan.stripPrefix || '';
+    if (prefix && (rel === prefix || rel.startsWith(prefix + '/'))) {
+        rel = rel === prefix ? '' : rel.slice(prefix.length + 1);
+    }
     if (plan.flatten) rel = rel.split('/').pop();
     return joinPath(plan.baseDir, rel);
 }
@@ -2465,7 +2468,7 @@ function openZipWizard(file) {
         $('zipSubtitle').textContent = formatSize(file.size);
         $('zipTarget').value = '';
         $('zipTargetPrefix').textContent = '/' + (state.path ? state.path + '/' : '');
-        $('zipStrip').checked = false;
+        $('zipStripPrefix').value = '';
         $('zipFlatten').checked = false;
         $('zipKeepZip').checked = false;
         $('zipConflict').value = 'overwrite';
@@ -2514,9 +2517,12 @@ function openZipWizard(file) {
             entries.forEach(e => st.selected.add(e.path));
             [...st.root.children.values()].forEach(child => st.expanded.add(child.path));
 
-            $('zipStrip').checked = !!st.stripPrefix;
-            $('zipStripWrap').hidden = !st.stripPrefix;
-            $('zipStripLabel').textContent = st.stripPrefix ? `(${st.stripPrefix}/)` : '';
+            // Pre-fill editable strip field with the detected common root (user can edit or clear)
+            $('zipStripPrefix').value = st.stripPrefix || '';
+            $('zipStripWrap').hidden = false;
+            $('zipStripHint').textContent = st.stripPrefix
+                ? `(detected: ${st.stripPrefix})`
+                : '(type a prefix to strip, e.g. Site/files/content)';
 
             try {
                 const repoEntries = await getRepoTree();
@@ -2721,11 +2727,16 @@ function zipBaseDir() {
     return target ? joinPath(state.path, target) : state.path;
 }
 
+/** Current strip prefix typed by the user (or auto-filled common root). */
+function zipStripValue() {
+    return normalizeRel($('zipStripPrefix').value || '');
+}
+
 function zipDestPreview(relPath) {
-    const st = zipState;
     let rel = relPath;
-    if (st.stripPrefix && $('zipStrip').checked && rel.startsWith(st.stripPrefix + '/')) {
-        rel = rel.slice(st.stripPrefix.length + 1);
+    const prefix = zipStripValue();
+    if (prefix && (rel === prefix || rel.startsWith(prefix + '/'))) {
+        rel = rel === prefix ? '' : rel.slice(prefix.length + 1);
     }
     if ($('zipFlatten').checked) rel = rel.split('/').pop();
     return joinPath(zipBaseDir(), rel);
@@ -2749,10 +2760,17 @@ function updateZipSummary() {
     button.disabled = selectedFiles.length === 0;
     button.textContent = selectedFiles.length ? `Extract ${plural(selectedFiles.length, 'file')}` : 'Extract selected';
 
-    const base = zipBaseDir();
-    $('zipFootHint').textContent = selectedFiles.length
-        ? `→ /${base ? base + '/' : ''}`
-        : 'Nothing selected yet';
+    if (!selectedFiles.length) {
+        $('zipFootHint').textContent = 'Nothing selected yet';
+        return;
+    }
+    const sample = zipDestPreview(selectedFiles[0].path);
+    if (sample) {
+        $('zipFootHint').textContent = `→ /${sample}${selectedFiles.length > 1 ? `  (+${selectedFiles.length - 1} more)` : ''}`;
+    } else {
+        const base = zipBaseDir();
+        $('zipFootHint').textContent = `→ /${base ? base + '/' : ''}`;
+    }
 }
 
 function initZipWizard() {
@@ -2767,7 +2785,7 @@ function initZipWizard() {
             mode: 'extract',
             files,
             baseDir: zipBaseDir(),
-            stripPrefix: $('zipStrip').checked ? zipState.stripPrefix : '',
+            stripPrefix: zipStripValue(),
             flatten: $('zipFlatten').checked,
             keepZip: $('zipKeepZip').checked,
             conflict: $('zipConflict').value,
@@ -2846,8 +2864,9 @@ function initZipWizard() {
         updateZipSummary();
     });
 
-    ['zipTarget', 'zipStrip', 'zipFlatten', 'zipConflict'].forEach(id => {
+    ['zipTarget', 'zipStripPrefix', 'zipFlatten', 'zipConflict'].forEach(id => {
         const node = $(id);
+        if (!node) return;
         node.addEventListener('input', updateZipSummary);
         node.addEventListener('change', updateZipSummary);
     });

@@ -328,8 +328,14 @@
                         <input id="zipTarget" placeholder="leave empty for the current folder" spellcheck="false" />
                     </div>
                 </label>
+                <label class="opt" id="zipStripWrap">
+                    <span class="opt-label">Strip leading path <em class="muted" id="zipStripHint">(e.g. Site/files/content)</em></span>
+                    <div class="input-prefix">
+                        <span class="prefix">/</span>
+                        <input id="zipStripPrefix" placeholder="leave empty to keep full paths inside the zip" spellcheck="false" />
+                    </div>
+                </label>
                 <div class="opt-row">
-                    <label class="check" id="zipStripWrap"><input type="checkbox" id="zipStrip" /><span>Strip common root <em id="zipStripLabel"></em></span></label>
                     <label class="check"><input type="checkbox" id="zipFlatten" /><span>Flatten folders</span></label>
                     <label class="check"><input type="checkbox" id="zipKeepZip" /><span>Keep the .zip</span></label>
                 </div>
