@@ -487,6 +487,16 @@
                 <div class="zip-loading">Paste, choose, or drop one or more .txt / .md packs</div>
             </div>
 
+            <div class="pack-peek" id="packPeek" hidden>
+                <div class="pack-peek-bar">
+                    <span class="pack-peek-path" id="packPeekPath"></span>
+                    <span class="grow"></span>
+                    <span class="pack-peek-meta" id="packPeekMeta"></span>
+                    <button type="button" class="icon-btn pack-peek-x" id="packPeekClose" title="Hide preview">✕</button>
+                </div>
+                <pre class="pack-peek-body" id="packPeekBody"></pre>
+            </div>
+
             <div class="pack-log" id="packLog" hidden></div>
 
             <div class="zip-summary">

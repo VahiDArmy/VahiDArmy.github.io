@@ -1226,6 +1226,70 @@ kbd {
 .pack-log-txt b { color: var(--text); font-weight: 600; }
 .pack-log-txt .warn { color: var(--warn); }
 
+/* Minimal pack file peek (on row select/touch) */
+.pack-peek {
+    margin: 6px 14px 0;
+    border-radius: 8px;
+    background: rgba(0,0,0,.28);
+    border: 1px solid rgba(255,255,255,.07);
+    overflow: hidden;
+    flex-shrink: 0;
+    max-height: 160px;
+    display: flex;
+    flex-direction: column;
+}
+.pack-peek[hidden] { display: none; }
+.pack-peek-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+    background: rgba(255,255,255,.03);
+    min-height: 28px;
+}
+.pack-peek-path {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--accent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+.pack-peek-meta {
+    font-size: 10px;
+    color: var(--dim);
+    flex-shrink: 0;
+}
+.pack-peek-x {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+    flex-shrink: 0;
+    opacity: .7;
+}
+.pack-peek-body {
+    margin: 0;
+    padding: 8px 10px;
+    overflow: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: var(--muted);
+    white-space: pre-wrap;
+    word-break: break-word;
+    direction: ltr;
+    text-align: left;
+    -webkit-overflow-scrolling: touch;
+}
+.zt-row.pack-active {
+    background: rgba(var(--accent-rgb), .12);
+    outline: 1px solid rgba(var(--accent-rgb), .28);
+}
+
 /* Export text area */
 .export-textarea {
     width: calc(100% - 36px);

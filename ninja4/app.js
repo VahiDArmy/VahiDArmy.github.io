@@ -3510,12 +3510,14 @@ function openPackOverlay() {
     $('packClear').hidden = true;
     $('packLog').hidden = true;
     $('packLog').innerHTML = '';
+    hidePackPeek();
     
     openOverlay($('packOverlay'));
     detectPackOverwrites();
 }
 
 function closePackOverlay() {
+    hidePackPeek();
     closeOverlay($('packOverlay'));
     packState = null;
 }
@@ -3679,11 +3681,48 @@ function renderPackPreview() {
         }
 
         row.append(check, icon, name, size);
+        row.addEventListener('click', e => {
+            if (e.target.closest('input')) return; // checkbox handled separately
+            showPackPeek(path, file.content, row);
+        });
         tree.appendChild(row);
     });
 
     renderPackLog();
     updatePackSummary();
+}
+
+const PACK_PEEK_MAX = 4500; // chars — keep the pack peek tiny
+
+function showPackPeek(path, content, row) {
+    if (!packState) return;
+    const peek = $('packPeek');
+    const body = $('packPeekBody');
+    const pathEl = $('packPeekPath');
+    const metaEl = $('packPeekMeta');
+    if (!peek || !body) return;
+
+    // highlight active row
+    const tree = $('packTree');
+    if (tree) tree.querySelectorAll('.zt-row.pack-active').forEach(r => r.classList.remove('pack-active'));
+    if (row) row.classList.add('pack-active');
+
+    const raw = String(content || '');
+    const truncated = raw.length > PACK_PEEK_MAX;
+    const shown = truncated ? raw.slice(0, PACK_PEEK_MAX) + '\n\n…' : raw;
+    pathEl.textContent = path;
+    metaEl.textContent = formatSize(new Blob([raw]).size) + (truncated ? ' · truncated' : '');
+    body.textContent = shown;
+    peek.hidden = false;
+}
+
+function hidePackPeek() {
+    const peek = $('packPeek');
+    if (peek) peek.hidden = true;
+    const body = $('packPeekBody');
+    if (body) body.textContent = '';
+    const tree = $('packTree');
+    if (tree) tree.querySelectorAll('.zt-row.pack-active').forEach(r => r.classList.remove('pack-active'));
 }
 
 function renderPackLog() {
@@ -3761,6 +3800,7 @@ function clearPack() {
         pasteCount: 0,
         log: [],
     };
+    hidePackPeek();
     $('packTree').innerHTML = '<div class="zip-loading">Paste, choose, or drop one or more .txt / .md packs</div>';
     $('packTree').style.display = 'block';
     $('packTree').style.background = 'rgba(0,0,0,.26)';
@@ -4603,6 +4643,8 @@ function wireEvents() {
     };
     $('packClear').onclick = clearPack;
     $('packApply').onclick = applyPack;
+    const packPeekClose = $('packPeekClose');
+    if (packPeekClose) packPeekClose.onclick = hidePackPeek;
     onEscape($('packOverlay'), () => closePackOverlay());
 
     $('packOverlay').addEventListener('dragover', e => {
@@ -4731,7 +4773,6 @@ function wireEvents() {
         if (selectMode) { toggleSelect(item); return; }
         if (selection.size) clearSelection();
         if (item.type === 'dir') navigate(item.path);
-        else if (previewKind(item.name)) previewItem(item);
         else openFile(item);
     });
 
@@ -4742,9 +4783,7 @@ function wireEvents() {
         if (!item) return;
         if (e.key === 'Enter') {
             e.preventDefault();
-            if (item.type === 'dir') navigate(item.path);
-            else if (previewKind(item.name)) previewItem(item);
-            else openFile(item);
+            if (item.type === 'dir') navigate(item.path); else openFile(item);
         } else if (e.key === 'F2') {
             e.preventDefault();
             renameItem(item);
