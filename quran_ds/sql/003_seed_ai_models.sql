@@ -1,5 +1,3 @@
-
-```sql
 -- Seed AI models (idempotent)
 
 insert into public.ai_models (slug, label, provider, context_length, is_free, enabled, notes) values

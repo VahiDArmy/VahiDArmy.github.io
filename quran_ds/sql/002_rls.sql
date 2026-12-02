@@ -1,5 +1,3 @@
-
-```sql
 -- Row Level Security
 
 alter table public.qrn_ds_saved_words            enable row level security;

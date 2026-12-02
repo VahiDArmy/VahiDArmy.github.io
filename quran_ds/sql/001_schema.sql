@@ -1,5 +1,3 @@
-
-```sql
 -- qrn_ds schema: Quran personal site
 -- Run in Supabase SQL editor.
 
