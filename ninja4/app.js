@@ -944,6 +944,7 @@ function previewKind(name) {
     if (PREVIEW.pdf.test(name)) return 'pdf';
     if (PREVIEW.audio.test(name)) return 'audio';
     if (PREVIEW.video.test(name)) return 'video';
+    if (isTextFile(name)) return 'text';
     return null;
 }
 
@@ -4226,8 +4227,9 @@ function showInfo(item) {
     onEscape($('infoOverlay'), () => closeOverlay($('infoOverlay')));
 }
 
-/* ── media preview ────────────────────────────────────────── */
+/* ── lightweight preview (media + text) ───────────────────── */
 let previewUrl = null;
+const TEXT_PREVIEW_MAX = 180000; // chars — keep the light preview cheap
 
 async function previewItem(item) {
     const kind = previewKind(item.name);
@@ -4235,11 +4237,47 @@ async function previewItem(item) {
 
     const body = $('previewBody');
     const overlay = $('previewOverlay');
+    const editBtn = $('previewEdit');
     $('previewTitle').textContent = item.path;
+    body.className = 'preview-body';
     body.innerHTML = '<div class="pv-note">Loading preview…</div>';
+    if (editBtn) editBtn.hidden = true;
     openOverlay(overlay);
 
     try {
+        if (kind === 'text') {
+            const res = await fetchRaw(item.path);
+            let text = await res.text();
+            let truncated = false;
+            if (text.length > TEXT_PREVIEW_MAX) {
+                text = text.slice(0, TEXT_PREVIEW_MAX);
+                truncated = true;
+            }
+            body.classList.add('pv-has-text');
+            body.innerHTML = '';
+            const pre = document.createElement('pre');
+            pre.className = 'pv-text';
+            pre.textContent = text + (truncated ? '\n\n… preview truncated — open Edit for the full file' : '');
+            body.appendChild(pre);
+
+            if (editBtn) {
+                editBtn.hidden = false;
+                editBtn.onclick = () => { closePreview(); openFile(item); };
+            }
+            $('previewOpen').onclick = () => {
+                if (item.download_url) window.open(item.download_url, '_blank', 'noopener');
+                else toast('Raw URL not available', 'warn');
+            };
+            $('previewDownload').onclick = async () => {
+                try {
+                    const r = await fetchRaw(item.path);
+                    const b = await r.blob();
+                    saveBlob(b, item.name);
+                } catch (err) { toast(err.message || String(err), 'err'); }
+            };
+            return;
+        }
+
         const res = await fetchRaw(item.path);
         const blob = await res.blob();
         if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -4277,7 +4315,11 @@ async function previewItem(item) {
 
 function closePreview() {
     closeOverlay($('previewOverlay'));
-    $('previewBody').innerHTML = '';
+    const body = $('previewBody');
+    body.className = 'preview-body';
+    body.innerHTML = '';
+    const editBtn = $('previewEdit');
+    if (editBtn) editBtn.hidden = true;
     if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
 }
 
@@ -4689,6 +4731,7 @@ function wireEvents() {
         if (selectMode) { toggleSelect(item); return; }
         if (selection.size) clearSelection();
         if (item.type === 'dir') navigate(item.path);
+        else if (previewKind(item.name)) previewItem(item);
         else openFile(item);
     });
 
@@ -4699,7 +4742,9 @@ function wireEvents() {
         if (!item) return;
         if (e.key === 'Enter') {
             e.preventDefault();
-            if (item.type === 'dir') navigate(item.path); else openFile(item);
+            if (item.type === 'dir') navigate(item.path);
+            else if (previewKind(item.name)) previewItem(item);
+            else openFile(item);
         } else if (e.key === 'F2') {
             e.preventDefault();
             renameItem(item);
