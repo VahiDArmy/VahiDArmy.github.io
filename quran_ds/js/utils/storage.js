@@ -1,5 +1,3 @@
-
-```js
 import { STORAGE_PREFIX } from '../config.js';
 
 function fullKey(key) {

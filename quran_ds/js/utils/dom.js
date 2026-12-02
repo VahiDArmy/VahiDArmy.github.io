@@ -1,5 +1,3 @@
-
-```js
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   applyAttrs(node, attrs);

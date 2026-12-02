@@ -1,5 +1,3 @@
-
-```js
 export function debounce(fn, ms = 150) {
   let t = null;
   function wrapped(...args) {

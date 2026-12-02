@@ -1,5 +1,3 @@
-
-```js
 import { el, icon } from '../utils/dom.js';
 
 let root = null;

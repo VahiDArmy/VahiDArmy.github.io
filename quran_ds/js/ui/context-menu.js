@@ -1,5 +1,3 @@
-
-```js
 import { el, icon, on } from '../utils/dom.js';
 
 let menuEl = null;

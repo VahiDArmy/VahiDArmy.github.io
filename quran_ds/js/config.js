@@ -1,5 +1,3 @@
-
-```js
 // Central configuration. No secrets here beyond the public publishable Supabase key.
 
 export const SUPABASE_URL = 'https://kehylspimkjheqlsvepd.supabase.co';

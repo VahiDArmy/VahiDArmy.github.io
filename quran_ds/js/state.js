@@ -1,5 +1,3 @@
-
-```js
 import { DEFAULT_SETTINGS } from './config.js';
 
 class Store {
