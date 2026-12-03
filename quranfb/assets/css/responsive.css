@@ -15,24 +15,36 @@
   }
 
   .topbar { gap: 8px; }
-  .topbar__menu { display: inline-grid; }
+  .topbar .topbar__menu { display: inline-grid; }
 
   .brand__text small { display: none; }
   .brand__text strong { font-size: var(--fs-base); }
   .brand__mark { width: 32px; height: 32px; font-size: 1.1rem; }
 
+  /* Drawer sits on the inline-start edge (the right in RTL) and slides out
+     towards it, so the closed state is fully off-screen. */
   .sidebar {
     position: fixed;
-    inset-block: 0;
-    inset-inline-end: 0;
+    inset-block-start: var(--topbar-h);
+    inset-block-end: 0;
+    inset-inline-start: 0;
     width: min(88vw, 340px);
     z-index: var(--z-sidebar);
     transform: translateX(105%);
-    transition: transform var(--dur-3) var(--ease-out);
+    visibility: hidden;
+    transition:
+      transform var(--dur-3) var(--ease-out),
+      visibility 0s linear var(--dur-3);
     box-shadow: var(--shadow-2);
     border-inline-end: 1px solid var(--line);
   }
-  .sidebar.is-open { transform: none; }
+  .sidebar.is-open {
+    transform: none;
+    visibility: visible;
+    transition:
+      transform var(--dur-3) var(--ease-out),
+      visibility 0s;
+  }
 
   .reader { padding-bottom: 140px; }
 

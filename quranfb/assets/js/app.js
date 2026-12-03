@@ -111,7 +111,10 @@ function highlightSidebar(n) {
 /* Drawer                                                              */
 /* ------------------------------------------------------------------ */
 
+const drawerQuery = window.matchMedia('(max-width: 960px)');
+
 function openDrawer() {
+  if (!drawerQuery.matches) return;
   $('sidebar').classList.add('is-open');
   $('scrim').hidden = false;
   $('btn-menu').setAttribute('aria-expanded', 'true');
@@ -127,6 +130,10 @@ function toggleDrawer() {
   if ($('sidebar').classList.contains('is-open')) closeDrawer();
   else openDrawer();
 }
+
+drawerQuery.addEventListener('change', (event) => {
+  if (!event.matches) closeDrawer();
+});
 
 /* ------------------------------------------------------------------ */
 /* Routing                                                             */

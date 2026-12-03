@@ -115,7 +115,7 @@ svg {
 
 .topbar__spacer { flex: 1 1 auto; }
 
-.topbar__menu { display: none; }
+.topbar .topbar__menu { display: none; }
 
 .brand {
   display: flex;
