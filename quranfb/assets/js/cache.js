@@ -9,66 +9,92 @@
  *  - `pendingQueue` = AI proposals that have NOT been confirmed yet. Nothing in
  *                   here is ever written to Supabase until the user approves it
  *                   in the review sheet.
+ *
+ * Performance notes (this file used to freeze phones):
+ *  - meanings are indexed per ayah, so painting one ayah never scans the whole
+ *    surah;
+ *  - pending keys live in a Set, so `has()` is O(1) instead of scanning
+ *    thousands of proposals for every word on screen;
+ *  - bulk additions persist and notify once, not once per word.
  */
 import { storage, emit, debounce } from './utils.js';
 
 const WORD_PREFIX = 'qrn:words:';
 const PENDING_KEY = 'qrn:pending:v1';
 
-const memory = new Map(); // surah -> Map("ayah:word" -> record)
+/** surah -> { all: Map("ayah:word" -> rec), ayahs: Map(ayah -> Map(word -> rec)) } */
+const memory = new Map();
 
 const persist = debounce((surah) => {
-  const map = memory.get(surah);
-  if (!map) return;
+  const entry = memory.get(surah);
+  if (!entry) return;
   const plain = {};
-  for (const [key, rec] of map) plain[key] = rec;
+  for (const [key, rec] of entry.all) plain[key] = rec;
   storage.set(WORD_PREFIX + surah, plain);
 }, 220);
 
-function loadSurah(surah) {
-  let map = memory.get(surah);
-  if (map) return map;
-  const saved = storage.get(WORD_PREFIX + surah, {});
-  map = new Map();
-  if (saved && typeof saved === 'object') {
-    for (const [key, rec] of Object.entries(saved)) {
-      if (rec && rec.meaning) map.set(key, rec);
-    }
+function remember(entry, ayah, word, rec) {
+  entry.all.set(`${ayah}:${word}`, rec);
+  let words = entry.ayahs.get(ayah);
+  if (!words) {
+    words = new Map();
+    entry.ayahs.set(ayah, words);
   }
-  memory.set(surah, map);
-  return map;
+  words.set(word, rec);
 }
 
-const k = (ayah, word) => `${ayah}:${word}`;
+function loadSurah(surah) {
+  let entry = memory.get(surah);
+  if (entry) return entry;
+
+  entry = { all: new Map(), ayahs: new Map() };
+  const saved = storage.get(WORD_PREFIX + surah, {});
+  if (saved && typeof saved === 'object') {
+    for (const [key, rec] of Object.entries(saved)) {
+      if (!rec || !rec.meaning) continue;
+      const ayah = Number(rec.ayah ?? key.split(':')[0]);
+      const word = Number(rec.word ?? key.split(':')[1]);
+      if (!Number.isFinite(ayah) || !Number.isFinite(word)) continue;
+      remember(entry, ayah, word, { ...rec, ayah, word });
+    }
+  }
+  memory.set(surah, entry);
+  return entry;
+}
+
+const k = (ayah, word) => `${Number(ayah)}:${Number(word)}`;
+
+/** Ayah numbers that have at least one meaning, for a whole surah. */
+function ayahsOf(entry) {
+  return Array.from(entry.ayahs.keys());
+}
 
 export const wordCache = {
   get(surah, ayah, word) {
-    return loadSurah(surah).get(k(ayah, word)) || null;
+    const words = loadSurah(surah).ayahs.get(Number(ayah));
+    return words?.get(Number(word)) || null;
   },
 
+  /** Shallow copy of one ayah's meanings: Map(word -> record). */
   forAyah(surah, ayah) {
-    const prefix = `${ayah}:`;
-    const out = new Map();
-    for (const [key, rec] of loadSurah(surah)) {
-      if (key.startsWith(prefix)) out.set(rec.word, rec);
-    }
-    return out;
+    const words = loadSurah(surah).ayahs.get(Number(ayah));
+    return words ? new Map(words) : new Map();
   },
 
   forSurah(surah) {
-    return Array.from(loadSurah(surah).values());
+    return Array.from(loadSurah(surah).all.values());
   },
 
   count(surah) {
-    return loadSurah(surah).size;
+    return loadSurah(surah).all.size;
   },
 
   put(record) {
     const { surah, ayah, word, meaning } = record;
     if (!surah || !ayah || word == null || !meaning) return null;
-    const map = loadSurah(surah);
+    const entry = loadSurah(surah);
     const rec = {
-      surah,
+      surah: Number(surah),
       ayah: Number(ayah),
       word: Number(word),
       meaning: String(meaning).trim(),
@@ -76,45 +102,55 @@ export const wordCache = {
       model: record.model || '',
       created_at: record.created_at || new Date().toISOString(),
     };
-    map.set(k(rec.ayah, rec.word), rec);
+    remember(entry, rec.ayah, rec.word, rec);
     persist(surah);
     return rec;
   },
 
-  putMany(records) {
+  putMany(records, { notify = true } = {}) {
     const touched = new Set();
     const saved = [];
+    const ayahs = [];
     for (const record of records) {
       const rec = wordCache.put(record);
-      if (rec) { saved.push(rec); touched.add(rec.surah); }
+      if (rec) {
+        saved.push(rec);
+        touched.add(rec.surah);
+        ayahs.push({ surah: rec.surah, ayah: rec.ayah });
+      }
     }
     for (const surah of touched) persist(surah);
-    for (const surah of touched) emit('words:changed', { surah });
+    if (notify) for (const surah of touched) {
+      emit('words:changed', { surah, ayahs: ayahs.filter((item) => item.surah === surah) });
+    }
     return saved;
   },
 
   /** Replace a whole surah from the server snapshot (newest row wins). */
   hydrate(surah, rows) {
     if (!Array.isArray(rows) || !rows.length) return;
-    const map = loadSurah(surah);
+    const entry = loadSurah(surah);
     const newest = new Map();
     for (const row of rows) {
       const rec = normaliseRow(row);
       if (!rec) continue;
-      const prev = newest.get(k(rec.ayah, rec.word));
+      const key = k(rec.ayah, rec.word);
+      const prev = newest.get(key);
       if (!prev || new Date(rec.created_at) > new Date(prev.created_at)) {
-        newest.set(k(rec.ayah, rec.word), rec);
+        newest.set(key, rec);
       }
     }
-    for (const [key, rec] of newest) map.set(key, rec);
+    for (const rec of newest.values()) remember(entry, rec.ayah, rec.word, rec);
     persist(surah);
-    emit('words:changed', { surah });
+    const ayahs = Array.from(new Set(Array.from(newest.values()).map((rec) => rec.ayah)))
+      .map((ayah) => ({ surah: Number(surah), ayah }));
+    emit('words:changed', { surah: Number(surah), ayahs });
   },
 
   clearSurah(surah) {
     memory.delete(surah);
     storage.remove(WORD_PREFIX + surah);
-    emit('words:changed', { surah });
+    emit('words:changed', { surah: Number(surah) });
   },
 
   clearAll() {
@@ -125,8 +161,13 @@ export const wordCache = {
 
   totalWords() {
     let total = 0;
-    for (const map of memory.values()) total += map.size;
+    for (const entry of memory.values()) total += entry.all.size;
     return total;
+  },
+
+  /** Ayah numbers that already have a stored meaning, for one surah. */
+  ayahsWithMeanings(surah) {
+    return ayahsOf(loadSurah(surah));
   },
 };
 
@@ -153,20 +194,54 @@ export function normaliseRow(row) {
 /* ------------------------------------------------------------------ */
 
 let pending = null;
+let pendingKeys = null;
+let pendingByKey = null;
+let writeTimer = null;
+
+function indexPending() {
+  pendingKeys = new Set(pending.map((item) => item.key));
+  pendingByKey = new Map(pending.map((item) => [item.key, item]));
+}
 
 function loadPending() {
   if (pending) return pending;
   const saved = storage.get(PENDING_KEY, []);
   pending = Array.isArray(saved) ? saved.filter((item) => item && item.meaning) : [];
+  indexPending();
   return pending;
 }
 
-const persistPending = () => {
-  storage.set(PENDING_KEY, pending || []);
-  emit('pending:changed', { count: pendingQueue.count() });
-};
+function writePending() {
+  if (writeTimer) {
+    clearTimeout(writeTimer);
+    writeTimer = null;
+  }
+  if (!pending) return;
+  storage.set(PENDING_KEY, pending);
+}
 
-const itemKey = (surah, ayah, word) => `${surah}:${ayah}:${word}`;
+/**
+ * Persist on a short delay. A bulk AI run adds hundreds of proposals in a row;
+ * writing the whole list (and re-serialising it) for every one of them is what
+ * used to lock the main thread.
+ */
+function schedulePendingWrite() {
+  if (writeTimer) clearTimeout(writeTimer);
+  writeTimer = setTimeout(writePending, 200);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', writePending);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') writePending();
+  });
+}
+
+function notifyPending(ayahs = []) {
+  emit('pending:changed', { count: pending ? pending.length : 0, ayahs });
+}
+
+const itemKey = (surah, ayah, word) => `${Number(surah)}:${Number(ayah)}:${Number(word)}`;
 
 export const pendingQueue = {
   list() {
@@ -178,18 +253,20 @@ export const pendingQueue = {
   },
 
   has(surah, ayah, word) {
-    const key = itemKey(surah, ayah, word);
-    return loadPending().some((item) => item.key === key);
+    loadPending();
+    return pendingKeys.has(itemKey(surah, ayah, word));
   },
 
   get(key) {
-    return loadPending().find((item) => item.key === key) || null;
+    loadPending();
+    return pendingByKey.get(key) || null;
   },
 
   /**
    * @param {{surah:number,ayah:number,word:number,ar:string,meaning:string,model?:string,fa?:string}} item
+   * @param {{notify?: boolean}} options
    */
-  add(item) {
+  add(item, { notify = true } = {}) {
     const list = loadPending();
     const key = itemKey(item.surah, item.ayah, item.word);
     const record = {
@@ -206,39 +283,62 @@ export const pendingQueue = {
     const index = list.findIndex((entry) => entry.key === key);
     if (index >= 0) list[index] = record;
     else list.push(record);
-    persistPending();
+    pendingKeys.add(key);
+    pendingByKey.set(key, record);
+    schedulePendingWrite();
+    if (notify) notifyPending([{ surah: record.surah, ayah: record.ayah }]);
     return record;
   },
 
   addMany(items) {
-    let added = 0;
-    for (const item of items) {
+    const added = [];
+    for (const item of items || []) {
       if (!item || !item.meaning) continue;
-      pendingQueue.add(item);
-      added += 1;
+      added.push(pendingQueue.add(item, { notify: false }));
     }
-    return added;
+    if (!added.length) return 0;
+    schedulePendingWrite();
+    const ayahs = [];
+    const seen = new Set();
+    for (const record of added) {
+      const id = `${record.surah}:${record.ayah}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      ayahs.push({ surah: record.surah, ayah: record.ayah });
+    }
+    notifyPending(ayahs);
+    return added.length;
   },
 
   update(key, patch) {
     const list = loadPending();
     const index = list.findIndex((entry) => entry.key === key);
     if (index < 0) return false;
-    list[index] = { ...list[index], ...patch, key };
-    persistPending();
+    const next = { ...list[index], ...patch, key };
+    list[index] = next;
+    pendingByKey.set(key, next);
+    schedulePendingWrite();
+    notifyPending([{ surah: next.surah, ayah: next.ayah }]);
     return true;
   },
 
   remove(keys) {
     const set = new Set(keys);
-    pending = loadPending().filter((item) => !set.has(item.key));
-    persistPending();
+    loadPending();
+    const removed = pending.filter((item) => set.has(item.key));
+    pending = pending.filter((item) => !set.has(item.key));
+    indexPending();
+    schedulePendingWrite();
+    notifyPending(removed.map((item) => ({ surah: item.surah, ayah: item.ayah })));
     return pending.length;
   },
 
   clear() {
+    loadPending();
     pending = [];
-    persistPending();
+    indexPending();
+    schedulePendingWrite();
+    notifyPending();
   },
 
   /** Items grouped by ayah, ordered by surah → ayah → word. */

@@ -27,6 +27,7 @@ const state = {
   token: 0,
   statsEl: null,
   progressFill: null,
+  totalWords: 0,
 };
 
 let initialised = false;
@@ -46,23 +47,50 @@ export function initReader() {
     }
   });
 
-  const refresh = debounce(() => {
-    if (!state.surah) return;
-    for (const ayahNo of state.nodes.keys()) paint(ayahNo);
-    updateStats();
-  }, 90);
-
   on('words:changed', (event) => {
-    if (event.detail?.surah && event.detail.surah !== state.no) return;
-    refresh();
+    const detail = event.detail || {};
+    if (detail.surah && detail.surah !== state.no) return;
+    queueRepaint(detail);
   });
-  on('pending:changed', () => refresh());
+  on('pending:changed', (event) => queueRepaint(event.detail || {}));
   store.addEventListener('change', (event) => {
     const patch = event.detail?.patch || {};
     if ('showTranslation' in patch) applyTranslation();
     if ('showGloss' in patch) applyGloss();
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* Repaint scheduling                                                  */
+/* ------------------------------------------------------------------ */
+
+/** Ayahs touched since the last repaint; an empty set means "repaint all". */
+const dirtyAyahs = new Set();
+let dirtyAll = false;
+
+/**
+ * Repaint only the ayahs that actually changed. A bulk AI run emits one event
+ * per ayah, and repainting 6,000 words each time is what made the page crawl.
+ */
+function queueRepaint(detail = {}) {
+  const list = Array.isArray(detail.ayahs) ? detail.ayahs : null;
+  if (!list || !list.length) dirtyAll = true;
+  else for (const entry of list) if (entry.surah === state.no) dirtyAyahs.add(Number(entry.ayah));
+  refresh();
+}
+
+const refresh = debounce(() => {
+  if (!state.surah) {
+    dirtyAll = false;
+    dirtyAyahs.clear();
+    return;
+  }
+  if (dirtyAll || !dirtyAyahs.size) paintAll();
+  else for (const ayahNo of dirtyAyahs) paint(ayahNo);
+  dirtyAll = false;
+  dirtyAyahs.clear();
+  updateStats();
+}, 90);
 
 /* ------------------------------------------------------------------ */
 /* Rendering                                                           */
@@ -102,9 +130,13 @@ export async function renderSurah(no, { ayah = null, token = 0 } = {}) {
   state.surah = surah;
   state.index = index;
   state.nodes = new Map();
+  state.totalWords = totalWordCount(surah);
+  dirtyAyahs.clear();
+  dirtyAll = false;
 
   host.replaceChildren(buildSurah(surah, index));
   applyGloss();
+  paintAll();
   applyTranslation();
   updateStats();
   setupObserver();
@@ -122,9 +154,8 @@ async function hydrateFromServer(no, token) {
   if (token !== state.token) return;
   if (!result.ok) return;
   if (result.rows?.length) {
+    // hydrate() emits `words:changed` with the touched ayahs, which repaints.
     wordCache.hydrate(no, result.rows);
-    for (const ayahNo of state.nodes.keys()) paint(ayahNo);
-    updateStats();
   }
 }
 
@@ -346,26 +377,35 @@ function buildAyah(ayah) {
 /* Painting                                                            */
 /* ------------------------------------------------------------------ */
 
+function paintAll() {
+  for (const ayahNo of state.nodes.keys()) paint(ayahNo);
+}
+
 function paint(ayahNo) {
   const record = state.nodes.get(Number(ayahNo));
   if (!record) return;
-  const { arNode, ayah, faNode, bookmarkBtn } = record;
+  const { arNode, ayah, faNode, bookmarkBtn, words } = record;
   const saved = wordCache.forAyah(state.no, ayah.a);
 
-  for (const span of arNode.children) {
-    const index = Number(span.dataset.w);
-    const meaning = saved.get(index);
-    const pending = pendingQueue.has(state.no, ayah.a, index);
+  for (const word of words) {
+    const span = arNode.children[word.i];
+    if (!span) continue;
+    const meaning = saved.get(word.i);
+    const pending = !meaning && pendingQueue.has(state.no, ayah.a, word.i);
     span.classList.toggle('has-meaning', Boolean(meaning));
-    span.classList.toggle('is-pending', pending && !meaning);
-    let gloss = span.querySelector('.word__gloss');
+    span.classList.toggle('is-pending', pending);
+    let gloss = span.firstElementChild;
+    if (!gloss || !gloss.classList.contains('word__gloss')) gloss = null;
     if (meaning) {
       if (!gloss) {
         gloss = el('span', { class: 'word__gloss' });
         span.append(gloss);
       }
-      gloss.textContent = meaning.meaning;
-      gloss.title = meaning.meaning;
+      // Writing identical text would still invalidate layout, so compare first.
+      if (gloss.textContent !== meaning.meaning) {
+        gloss.textContent = meaning.meaning;
+        gloss.title = meaning.meaning;
+      }
     } else if (gloss) {
       gloss.remove();
     }
@@ -404,15 +444,13 @@ function applyGloss() {
 
 function updateStats() {
   if (!state.surah) return;
-  const total = totalWordCount(state.surah);
-  const done = Array.from(state.nodes.keys()).reduce((sum, ayahNo) => {
-    const record = state.nodes.get(ayahNo);
-    if (!record) return sum;
-    const saved = wordCache.forAyah(state.no, ayahNo);
-    let count = 0;
-    for (const word of record.words) if (saved.has(word.i)) count += 1;
-    return sum + count;
-  }, 0);
+  const total = state.totalWords || totalWordCount(state.surah);
+  let done = 0;
+  for (const record of state.nodes.values()) {
+    const words = wordCache.forAyah(state.no, record.ayah.a);
+    if (!words.size) continue;
+    for (const word of record.words) if (words.has(word.i)) done += 1;
+  }
 
   if (state.statsEl) {
     state.statsEl.textContent = `${faNum(done)} از ${faNum(total)} واژه معنا شده (${pct(done, total)})`;

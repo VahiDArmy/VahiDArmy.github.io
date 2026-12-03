@@ -55,11 +55,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     const ext = path.extname(filePath).toLowerCase();
-    const longCache = pathname.startsWith('/assets/') || pathname.startsWith('/content/');
     res.writeHead(200, {
       'content-type': TYPES[ext] || 'application/octet-stream',
       'content-length': stat.size,
-      'cache-control': longCache ? 'public, max-age=3600' : 'no-cache',
+      'cache-control': 'no-cache',
       'x-content-type-options': 'nosniff',
     });
     fs.createReadStream(filePath).pipe(res);

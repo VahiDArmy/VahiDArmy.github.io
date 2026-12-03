@@ -35,6 +35,45 @@ class SettingsStore extends EventTarget {
   constructor() {
     super();
     this.data = { ...DEFAULT_SETTINGS };
+    this.writeTimer = null;
+    this.skipFlush = false;
+    // Settings can be large (the model catalogue lives here) and some callers
+    // run while the reader scrolls, so persisting is deferred and coalesced.
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => this.flush());
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') this.flush();
+      });
+    }
+  }
+
+  flush() {
+    if (this.writeTimer) {
+      clearTimeout(this.writeTimer);
+      this.writeTimer = null;
+    }
+    if (this.skipFlush) return;
+    storage.set(KEY, this.data);
+  }
+
+  /** Drop everything saved in this browser and forget the deferred write. */
+  reset() {
+    if (this.writeTimer) {
+      clearTimeout(this.writeTimer);
+      this.writeTimer = null;
+    }
+    this.skipFlush = true;
+    storage.remove(KEY);
+    this.data = { ...DEFAULT_SETTINGS };
+    this.apply();
+  }
+
+  persistSoon() {
+    if (this.writeTimer) clearTimeout(this.writeTimer);
+    this.writeTimer = setTimeout(() => {
+      this.writeTimer = null;
+      storage.set(KEY, this.data);
+    }, 250);
   }
 
   init() {
@@ -62,7 +101,7 @@ class SettingsStore extends EventTarget {
       }
     }
     if (!changed) return this.data;
-    storage.set(KEY, this.data);
+    this.persistSoon();
     this.apply();
     if (!silent) this.dispatchEvent(new CustomEvent('change', { detail: { patch } }));
     return this.data;

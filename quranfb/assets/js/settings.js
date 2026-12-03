@@ -6,7 +6,7 @@ import { openSheet, closeSheet, openDialog } from './sheet.js';
 import { openAdmin } from './admin.js';
 import { wordCache, pendingQueue } from './cache.js';
 import { checkConnection } from './supabase.js';
-import { el, icon, faNum, toast, debounce, storage } from './utils.js';
+import { el, icon, faNum, toast, debounce } from './utils.js';
 
 export function openSettings() {
   const body = el('div', { class: 'stack' });
@@ -247,7 +247,7 @@ export function openSettings() {
               danger: true,
             });
             if (!ok) return;
-            storage.remove('qrn:settings:v1');
+            store.reset();
             window.location.reload();
           },
         },
