@@ -18,6 +18,9 @@ import {
   toast,
   openSheet,
   closeSheet,
+  openPopover,
+  closePopover,
+  reflowPopover,
   skeleton,
   copyText,
   clamp
@@ -238,6 +241,7 @@ export async function mountReader(root, params, ctx) {
   });
 
   const openJump = () => {
+    closePopover();
     openSheet({
       title: 'پرش به آیه',
       html: `<form data-jump-form>
@@ -283,6 +287,7 @@ export async function mountReader(root, params, ctx) {
           ayah,
           word: wordToken.text,
           wordIndex,
+          anchor: wordButton,
           onSaved: () => wordButton.classList.add('has-meaning')
         });
       }
@@ -389,6 +394,7 @@ export async function mountReader(root, params, ctx) {
   return () => {
     window.removeEventListener('scroll', onScroll);
     window.clearTimeout(urlTimer);
+    closePopover();
     offSession?.();
     if (activeController) {
       try { activeController.abort(); } catch { /* ignore */ }
@@ -442,7 +448,7 @@ function renderUnavailable(root, manifest, number, meta) {
 
 /* ---- word panel ------------------------------------------------------- */
 
-function openWordPanel({ surah, ayah, word, wordIndex, onSaved }) {
+function openWordPanel({ surah, ayah, word, wordIndex, anchor, onSaved }) {
   if (activeController) {
     try { activeController.abort(); } catch { /* ignore */ }
   }
@@ -457,68 +463,53 @@ function openWordPanel({ surah, ayah, word, wordIndex, onSaved }) {
     : null;
   let savedRow = cached || null;
 
-  const overlay = openSheet({
-    title: 'ترجمهٔ واژه',
+  const overlay = openPopover({
+    anchor,
+    prefer: anchor.closest('.ayah')?.classList.contains('is-translated') ? 'above' : 'below',
     html: `<div class="wordpanel">
-      <div class="wordpanel__word">${esc(word)}</div>
-      <div class="wordpanel__verse">
-        <span class="verse-ar">${esc(ayah.ar)}</span>
-        <div class="verse-ref">${esc(surah.nameFa)} · آیهٔ ${toFa(ayah.v)}</div>
+      <div class="wordpanel__head">
+        <span class="wordpanel__word">${esc(word)}</span>
+        <span class="wordpanel__ref">${esc(surah.nameFa)} · ${toFa(ayah.v)}</span>
       </div>
-      <div id="word-slot">${skeleton(3)}</div>
-      <details class="reference">
-        <summary>${icon('chevronRight')} ترجمهٔ رسمی این آیه</summary>
-        <div class="reference__body">${esc(ayah.fa)}</div>
-      </details>
+      <div id="word-slot">${skeleton(2)}</div>
     </div>`,
-    onMount(element) {
-      element.addEventListener('click', (event) => {
-        if (event.target.closest('[data-close]')) {
-          try { controller.abort(); } catch { /* ignore */ }
-        }
-      });
+    onClose() {
+      try { controller.abort(); } catch { /* ignore */ }
     }
   });
 
   const slot = overlay?.querySelector('#word-slot');
   if (!slot) return;
   const setSlot = (html) => {
-    if (document.contains(slot)) slot.innerHTML = html;
+    if (!document.contains(slot)) return;
+    slot.innerHTML = html;
+    reflowPopover();
   };
 
   const renderResult = (result) => {
     const session = currentSession();
-    const validatedTag = result.validated
-      ? `<span class="tag tag--gold">${icon('check')} عیناً از ترجمهٔ مرجع</span>`
-      : `<span class="tag tag--bad">نیازمند بازبینی</span>`;
-    const savedTag = savedRow
-      ? `<span class="tag tag--ok">${icon('check')} ذخیره شده</span>`
-      : '';
+    const saved = Boolean(savedRow);
 
-    setSlot(`<div class="wordresult">
-        <div class="wordresult__label">معنای واژه در این آیه</div>
-        <div class="wordresult__meaning">${esc(result.meaning)}</div>
-        <div class="wordresult__meta">
-          ${validatedTag}
-          <span class="tag">${icon('sparkles')} ${esc(shortModel(result.model))}</span>
-          ${savedTag}
-        </div>
+    setSlot(`<div class="wres">
+        <span class="wres__meaning">${esc(result.meaning)}</span>
+        <span class="wres__meta">
+          <span class="wres__dot ${result.validated ? 'is-ok' : 'is-warn'}"
+            title="${result.validated ? 'عیناً از ترجمهٔ مرجع' : 'در ترجمهٔ مرجع پیدا نشد'}"></span>
+          <span class="wres__model">${esc(shortModel(result.model))}</span>
+          ${result.validated ? '' : '<span class="wres__warn">بازبینی</span>'}
+        </span>
       </div>
-      <div class="wordpanel__actions">
-        <button class="btn btn--sm btn--soft" type="button" data-word-copy>${icon('copy')} کپی</button>
-        <button class="btn btn--sm btn--ghost" type="button" data-word-redo>${icon('refresh')} ترجمهٔ مجدد</button>
-        ${savedRow
-          ? `<button class="btn btn--sm btn--danger" type="button" data-word-delete>${icon('trash')} حذف</button>`
+      <div class="wres__bar">
+        <button class="wact" type="button" data-word-ref aria-label="ترجمهٔ آیه" title="ترجمهٔ آیه">${icon('book')}</button>
+        <button class="wact" type="button" data-word-copy aria-label="کپی" title="کپی">${icon('copy')}</button>
+        <button class="wact" type="button" data-word-redo aria-label="ترجمهٔ مجدد" title="ترجمهٔ مجدد">${icon('refresh')}</button>
+        ${saved
+          ? `<button class="wact wact--danger" type="button" data-word-delete aria-label="حذف" title="حذف">${icon('trash')}</button>`
           : session
             ? ''
-            : `<button class="btn btn--sm btn--gold" type="button" data-word-signin>${icon('bookmark')} ذخیره</button>`}
+            : `<button class="wact" type="button" data-word-signin aria-label="ذخیره" title="ذخیره">${icon('bookmark')}</button>`}
       </div>
-      ${result.validated
-        ? ''
-        : `<div class="form-note form-note--warn mt-2">
-            این پاسخ عیناً در ترجمهٔ رسمی همین آیه پیدا نشد. ترجمهٔ مرجع را در پایین ببینید
-            و در صورت نیاز «ترجمهٔ مجدد» را بزنید.
-          </div>`}`);
+      <p class="wres__ref" hidden>${esc(ayah.fa)}</p>`);
   };
 
   const persist = async (result) => {
@@ -548,29 +539,23 @@ function openWordPanel({ surah, ayah, word, wordIndex, onSaved }) {
 
   const run = async () => {
     if (!ai.getApiKey()) {
-      setSlot(`<div class="form-note form-note--warn">
-          برای ترجمهٔ واژه، کلید OpenRouter را یک بار در تنظیمات وارد کنید
-          (فقط در همین مرورگر ذخیره می‌شود).
-        </div>
-        <div class="wordpanel__actions">
-          <a class="btn btn--sm btn--gold" href="?page=settings" data-nav data-close>${icon('key')} تنظیمات</a>
+      setSlot(`<div class="wres__note">برای ترجمه، کلید OpenRouter را در تنظیمات وارد کنید.</div>
+        <div class="wres__bar">
+          <a class="wact" href="?page=settings" data-nav aria-label="تنظیمات" title="تنظیمات">${icon('key')}</a>
         </div>`);
       return;
     }
 
     const modelId = getSettings().model;
     if (!modelId) {
-      setSlot(`<div class="form-note form-note--warn">
-          هنوز مدلی برای ترجمه انتخاب نشده است. در مدیر مدل‌ها یک مدل آزاد را
-          به‌عنوان پیش‌فرض انتخاب کنید.
-        </div>
-        <div class="wordpanel__actions">
-          <a class="btn btn--sm btn--gold" href="?page=settings" data-nav data-close>${icon('sparkles')} انتخاب مدل</a>
+      setSlot(`<div class="wres__note">مدلی برای ترجمه انتخاب نشده است.</div>
+        <div class="wres__bar">
+          <a class="wact" href="?page=settings" data-nav aria-label="انتخاب مدل" title="انتخاب مدل">${icon('sparkles')}</a>
         </div>`);
       return;
     }
 
-    setSlot(`<div class="spinner-row"><span class="loader"></span> در حال خواندن معنای واژه…</div>`);
+    setSlot(`<div class="wres__loader"><span class="loader"></span> در حال ترجمه…</div>`);
 
     try {
       await ensureModels();
@@ -590,14 +575,23 @@ function openWordPanel({ surah, ayah, word, wordIndex, onSaved }) {
       renderResult(result);
     } catch (error) {
       if (error?.name === 'AbortError') return;
-      setSlot(`<div class="form-note form-note--bad">${esc(error?.message || 'خطای نامشخص')}</div>
-        <div class="wordpanel__actions">
-          <button class="btn btn--sm btn--soft" type="button" data-word-redo>${icon('refresh')} تلاش دوباره</button>
+      setSlot(`<div class="wres__note is-bad">${esc(error?.message || 'خطای نامشخص')}</div>
+        <div class="wres__bar">
+          <button class="wact" type="button" data-word-redo aria-label="تلاش دوباره" title="تلاش دوباره">${icon('refresh')}</button>
         </div>`);
     }
   };
 
   slot.addEventListener('click', async (event) => {
+    if (event.target.closest('[data-word-ref]')) {
+      const ref = slot.querySelector('.wres__ref');
+      if (ref) {
+        ref.hidden = !ref.hidden;
+        reflowPopover();
+      }
+      return;
+    }
+
     if (event.target.closest('[data-word-copy]')) {
       const text = slot.querySelector('.wordresult__meaning')?.textContent?.trim() || '';
       const ok = await copyText(text);
@@ -644,7 +638,7 @@ function openWordPanel({ surah, ayah, word, wordIndex, onSaved }) {
   });
 
   if (cached) {
-    renderResult({ ...current, savedRow: cached });
+    renderResult(current);
   } else {
     run();
   }

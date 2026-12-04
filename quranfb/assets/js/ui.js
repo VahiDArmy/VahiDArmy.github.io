@@ -126,6 +126,130 @@ export function isSheetOpen() {
   return Boolean(overlayEl);
 }
 
+/* ---- popover (compact, anchored, no backdrop) ------------------------- */
+
+let popoverEl = null;
+let popoverAnchor = null;
+let popoverFx = null;
+let popoverPrefer = 'below';
+
+function placePopover() {
+  if (!popoverEl) return;
+  const anchor = popoverAnchor;
+  if (!anchor || !document.contains(anchor)) {
+    closePopover();
+    return;
+  }
+
+  const pad = 10;
+  const gap = 9;
+  const rect = anchor.getBoundingClientRect();
+  const box = popoverEl.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  if (rect.bottom < 0 || rect.top > vh) {
+    closePopover();
+    return;
+  }
+
+  const topbar = document.querySelector('.topbar');
+  const tabbar = document.querySelector('.tabbar');
+  const topGuard = pad + (topbar ? topbar.getBoundingClientRect().height : 0);
+  const bottomGuard = pad + (tabbar && tabbar.getBoundingClientRect().height > 0
+    ? tabbar.getBoundingClientRect().height
+    : 0);
+
+  let left = rect.left + rect.width / 2 - box.width / 2;
+  left = Math.max(pad, Math.min(left, vw - box.width - pad));
+
+  const roomAbove = rect.top - box.height - gap >= topGuard;
+  const roomBelow = rect.bottom + box.height + gap <= vh - bottomGuard;
+
+  let top = rect.bottom + gap;
+  let above = false;
+  if (popoverPrefer === 'above' ? roomAbove : !roomBelow) {
+    if (roomAbove) {
+      top = rect.top - box.height - gap;
+      above = true;
+    } else {
+      top = Math.max(topGuard, vh - bottomGuard - box.height);
+    }
+  } else if (!roomBelow) {
+    top = Math.min(top, Math.max(topGuard, vh - bottomGuard - box.height));
+  }
+
+  popoverEl.style.left = `${Math.round(left)}px`;
+  popoverEl.style.top = `${Math.round(top)}px`;
+  popoverEl.style.setProperty('--arrow', `${Math.round(rect.left + rect.width / 2 - left)}px`);
+  popoverEl.classList.toggle('is-above', above);
+}
+
+export function openPopover({ anchor, html = '', prefer = 'below', onMount, onClose } = {}) {
+  const toggle = Boolean(popoverEl && popoverAnchor === anchor);
+  closePopover();
+  if (!anchor || toggle) return null;
+
+  popoverAnchor = anchor;
+  popoverPrefer = prefer === 'above' ? 'above' : 'below';
+  const el = document.createElement('div');
+  el.className = 'popover';
+  el.innerHTML = `<div class="popover__card" role="dialog">${html}</div>`;
+  document.body.appendChild(el);
+  popoverEl = el;
+  placePopover();
+  requestAnimationFrame(() => el.classList.add('is-open'));
+
+  let raf = 0;
+  const onFrame = () => {
+    if (raf) return;
+    raf = window.requestAnimationFrame(() => {
+      raf = 0;
+      placePopover();
+    });
+  };
+  const onPointerDown = (event) => {
+    if (el.contains(event.target)) return;
+    if (anchor.contains(event.target)) return;
+    closePopover();
+  };
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape') closePopover();
+  };
+
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('keydown', onKeyDown);
+  window.addEventListener('scroll', onFrame, { passive: true, capture: true });
+  window.addEventListener('resize', onFrame);
+
+  popoverFx = { onPointerDown, onKeyDown, onFrame, onClose, stop: () => window.cancelAnimationFrame(raf) };
+  onMount?.(el);
+  return el;
+}
+
+export function reflowPopover() {
+  placePopover();
+}
+
+export function closePopover() {
+  if (!popoverEl) return;
+  const el = popoverEl;
+  const fx = popoverFx;
+  popoverEl = null;
+  popoverAnchor = null;
+  popoverFx = null;
+  if (fx) {
+    document.removeEventListener('pointerdown', fx.onPointerDown, true);
+    document.removeEventListener('keydown', fx.onKeyDown);
+    window.removeEventListener('scroll', fx.onFrame, true);
+    window.removeEventListener('resize', fx.onFrame);
+    fx.stop();
+  }
+  el.classList.remove('is-open');
+  window.setTimeout(() => el.remove(), 180);
+  fx?.onClose?.();
+}
+
 /* ---- primitives ------------------------------------------------------- */
 
 export function skeleton(lines = 3) {
