@@ -31,7 +31,7 @@ export async function mountSurahs(root, params, ctx) {
       <div class="input-group">
         <div style="position:relative;flex:1">
           ${icon('search', 'search-inline')}
-          <input class="input" id="surah-search" type="search" placeholder="نام فارسی، نام عربی، شماره یا معنی انگلیسی…"
+          <input class="input" id="surah-search" type="search" placeholder="نام، شماره یا معنی…"
                  value="${esc(state.query)}" autocomplete="off" aria-label="جستجوی سوره"
                  style="padding-inline-start:40px" />
         </div>

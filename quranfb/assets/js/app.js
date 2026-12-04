@@ -92,13 +92,7 @@ function footerHTML() {
   return `<div class="container footer__inner">
     <div class="footer__brand">
       <span class="brand__mark"><span></span></span>
-      <div>
-        <div class="brand__name">${esc(CONFIG.appName)}</div>
-        <p class="footer__note">
-          متن و ترجمه از پوشهٔ <span class="mono">content/</span> خوانده می‌شود؛
-          ترجمهٔ واژه‌ها به‌درخواست با مدل‌های آزاد OpenRouter ساخته و در Supabase ذخیره می‌شود.
-        </p>
-      </div>
+      <div class="brand__name">${esc(CONFIG.appName)}</div>
     </div>
     <div class="footer__links">
       <a href="?page=surahs" data-nav>فهرست سوره‌ها</a>
