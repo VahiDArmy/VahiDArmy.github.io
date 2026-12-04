@@ -3,10 +3,9 @@
    ========================================================================= */
 
 import { CONFIG } from './config.js';
-import { getSettings, patchSettings, onSettings } from './store.js';
+import { getSettings, patchSettings, onSettings, getLastRead } from './store.js';
 import { icon, esc, closeSheet, isSheetOpen } from './ui.js';
 import { initAuth, currentSession, onSession, openAuthSheet, openAccountSheet, userInitial } from './auth.js';
-import { mountHome } from './views/home.js';
 import { mountSurahs } from './views/surahs.js';
 import { mountReader } from './views/reader.js';
 import { mountSaved } from './views/saved.js';
@@ -20,7 +19,6 @@ const NAV = [
 ];
 
 const ROUTES = {
-  home: mountHome,
   surahs: mountSurahs,
   read: mountReader,
   saved: mountSaved,
@@ -47,6 +45,12 @@ function authChip() {
   </button>`;
 }
 
+/* خانه همان محل آخرین مطالعه است؛ در نمایشگر، تب خانه فعال می‌شود. */
+function isActive(page, key) {
+  if (page === key) return true;
+  return page === 'read' && key === 'home';
+}
+
 function headerHTML(page) {
   const settings = getSettings();
   const isLight = settings.theme === 'light';
@@ -61,7 +65,7 @@ function headerHTML(page) {
 
     <nav class="nav" aria-label="ناوبری">
       ${NAV.map((item) => `<a class="nav__link" href="?page=${item.key}" data-nav
-        ${page === item.key ? 'aria-current="page"' : ''}>${item.label}</a>`).join('')}
+        ${isActive(page, item.key) ? 'aria-current="page"' : ''}>${item.label}</a>`).join('')}
     </nav>
 
     <form class="topbar__search" id="global-search" role="search">
@@ -82,7 +86,7 @@ function headerHTML(page) {
 
 function tabbarHTML(page) {
   return NAV.map((item) => `<a class="tabbar__link" href="?page=${item.key}" data-nav
-    ${page === item.key ? 'aria-current="page"' : ''}>
+    ${isActive(page, item.key) ? 'aria-current="page"' : ''}>
     ${icon(item.iconName)}
     <span>${item.label}</span>
   </a>`).join('');
@@ -175,10 +179,32 @@ function endProgress() {
   }, 260);
 }
 
+/* موقعیت ادامهٔ مطالعه: آخرین آیهٔ خوانده‌شده، یا آغاز قرآن. */
+function resumeTarget() {
+  const last = getLastRead();
+  const s = Number(last?.s);
+  const a = Number(last?.a);
+  return {
+    s: Number.isInteger(s) && s >= 1 && s <= 114 ? s : 1,
+    a: Number.isInteger(a) && a >= 1 ? a : 1
+  };
+}
+
 export async function render() {
-  const params = currentParams();
+  let params = currentParams();
   const requested = params.get('page') || 'home';
-  const page = Object.prototype.hasOwnProperty.call(ROUTES, requested) ? requested : 'home';
+  let page = Object.prototype.hasOwnProperty.call(ROUTES, requested) ? requested : 'home';
+
+  /* خانه = آخرین آیهٔ خوانده‌شده؛ آدرس به همان جای خواندن تبدیل می‌شود. */
+  if (page === 'home') {
+    const target = resumeTarget();
+    const url = `?page=read&s=${target.s}&a=${target.a}`;
+    if (window.location.search !== url) {
+      try { window.history.replaceState(null, '', url); } catch { /* ignore */ }
+    }
+    params = new URLSearchParams({ page: 'read', s: String(target.s), a: String(target.a) });
+    page = 'read';
+  }
 
   activePage = page;
   if (typeof currentUnmount === 'function') {

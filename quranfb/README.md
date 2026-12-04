@@ -8,7 +8,7 @@ An RTL Persian Quran site built with **vanilla JavaScript only** (ES modules, no
 
 | Page | Route | What it does |
 | --- | --- | --- |
-| خانه | `?page=home` | Hero, statistics, featured surahs, AI showcase, surah grid preview |
+| خانه | `?page=home` | Opens the reader at the last verse you read (first verse of the Quran before any reading) |
 | سوره‌ها | `?page=surahs` | All 114 surahs with live search and مکی/مدنی filters |
 | خواندن | `?page=read&s=2&a=5` | Verse reader: Arabic text, hidden translation, word translation, zoom, jump |
 | ذخیره‌ها | `?page=saved` | The signed-in account's saved word meanings |
@@ -125,7 +125,7 @@ assets/js/ai.js                OpenRouter prompt, exactness validation, model sy
 assets/js/auth.js              session state, magic-link and account sheets
 assets/js/cards.js             surah card renderers
 assets/js/app.js               chrome, router, theme, keyboard
-assets/js/views/*.js           home, surahs, reader, saved, settings
+assets/js/views/*.js           surahs, reader, saved, settings
 content/                       surah JSON files + generated index.json
 supabase/schema.sql            tables, RLS and grants
 tools/build-index.mjs          rebuilds content/index.json from your files

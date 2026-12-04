@@ -202,10 +202,14 @@ export async function mountReader(root, params, ctx) {
 
   if (showAll) ayahEls.forEach((element) => element.classList.add('is-translated'));
 
-  const scrollToAyah = (value) => {
+  const scrollToAyah = (value, { instant = false } = {}) => {
     const element = root.querySelector(`.ayah[data-v="${value}"]`);
     if (!element) return;
-    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const topbar = document.getElementById('topbar');
+    const tools = wrap.querySelector('.reader-tools');
+    const offset = (topbar?.offsetHeight || 66) + (tools?.getBoundingClientRect().height || 0) + 14;
+    const top = window.scrollY + element.getBoundingClientRect().top - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: instant ? 'auto' : 'smooth' });
     element.classList.add('is-flash');
     window.setTimeout(() => element.classList.remove('is-flash'), 1900);
     saveProgress(surah.number, value);
@@ -318,6 +322,8 @@ export async function mountReader(root, params, ctx) {
   let urlAyah = 0;
   let urlTimer = 0;
   let rafPending = false;
+  /* تا رسیدن به آیهٔ ادامه، موقعیت خواندن بازنویسی نشود. */
+  let restoring = Boolean(jumpTo);
 
   const onScroll = () => {
     if (rafPending) return;
@@ -340,7 +346,7 @@ export async function mountReader(root, params, ctx) {
       }
       if (current !== spyAyah) {
         spyAyah = current;
-        saveProgress(surah.number, current);
+        if (!restoring) saveProgress(surah.number, current);
       }
       if (current !== urlAyah) {
         urlAyah = current;
@@ -361,7 +367,11 @@ export async function mountReader(root, params, ctx) {
   onScroll();
 
   if (jumpTo) {
-    window.setTimeout(() => scrollToAyah(jumpTo), 120);
+    window.setTimeout(() => scrollToAyah(jumpTo, { instant: true }), 60);
+    window.setTimeout(() => {
+      restoring = false;
+      urlAyah = spyAyah;
+    }, 420);
   }
 
   /* ---- pending save after sign-in ------------------------------------- */
