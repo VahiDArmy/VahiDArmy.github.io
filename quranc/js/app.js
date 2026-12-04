@@ -93,7 +93,7 @@ async function translate(ctx) {
 }
 
 /* ================= word popup ================= */
-let POP = null, pid = 0;
+let POP = null, pid = 0, Y0 = 0;
 function closePop() { pop.hidden = true; document.querySelectorAll('.w.on').forEach(x => x.classList.remove('on')); pid++ }
 function place(el) {
   const r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
@@ -102,21 +102,22 @@ function place(el) {
   pop.style.left = x + 'px'; pop.style.top = y + 'px';
 }
 async function openPop(el) {
-  closePop(); const my = ++pid; el.classList.add('on');
+  closePop(); Y0 = scrollY; const my = ++pid; el.classList.add('on');
   const v = +el.dataset.v, i = +el.dataset.i, a = CUR.ayahs.find(x => x.v === v), word = a.w[i].t, k = key(v, i);
   const show = h => { if (my !== pid) return; pop.innerHTML = h; pop.hidden = false; place(el) };
-  const view = r => show(`<div class="pf${r.flagged ? ' fl' : ''}" data-k="${k}">${esc(r.fa)}</div><div class="pm"><small>${r.flagged ? '⚠ ' : ''}${esc((r.model_used || '').split('/').pop().replace(':free', ''))}</small><button data-a="redo" title="ترجمه دوباره">↻</button></div>`);
+  const view = r => show(`<div class="pf${r.flagged ? ' fl' : ''}" data-k="${k}">${esc(r.fa)}</div>${(r.parts || []).length > 1 ? `<div class="pp">${r.parts.map(p => `<span><b class="ar">${esc(p.ar)}</b>${esc(p.fa || '—')}</span>`).join('')}</div>` : ''}<div class="pm"><small>${r.flagged ? '⚠ ' : ''}${esc((r.model_used || '').split('/').pop().replace(':free', ''))}</small><button data-a="redo" title="ترجمه دوباره">↻</button></div>`);
   const run = async () => {
     show('<div class="ld"><i></i><i></i><i></i></div>');
     try {
       const r = await translate({ sn: CUR.name_en, ayah: a.w.map(x => x.t).join(' '), i, word }), old = SAVED[k];
       const row = { surah: CUR.number, ayah: v, widx: i, word, fa: r.fa, parts: r.parts, model_req: r.model_req, model_used: r.model_used, reasoning: r.reasoning, flagged: r.flagged, history: old ? [...(old.history || []), { fa: old.fa, m: old.model_used, at: old.updated_at }].slice(-10) : [], updated_at: new Date().toISOString() };
       SAVED[k] = row; view(row); put(row).catch(e => toast('ذخیره نشد: ' + e.message));
-    } catch (e) { show(`<div class="pe">${esc(e.message === 'login' ? 'برای ترجمه وارد شوید (☺)' : e.message)}</div><div class="pm"><span></span><button data-a="redo" title="تلاش دوباره">↻</button></div>`) }
+    } catch (e) { show(e.message === 'login' ? `<div class="pe" style="color:var(--ink)">برای ترجمه باید وارد شوید</div><div class="pm c"><button class="btn" data-a="login">ورود / ثبت‌نام</button></div>` : `<div class="pe">${esc(e.message)}</div><div class="pm"><span></span><button data-a="redo" title="تلاش دوباره">↻</button></div>`) }
   };
   POP = { run }; if (SAVED[k]) view(SAVED[k]); else run();
 }
 pop.addEventListener('click', e => {
+  if (e.target.closest('[data-a=login]')) { closePop(); return acct() }
   if (e.target.closest('[data-a=redo]')) return POP && POP.run();
   const f = e.target.closest('.pf'); if (f && f.dataset.k && f.contentEditable !== 'true') { f.contentEditable = 'true'; f.focus() }
 });
@@ -129,18 +130,22 @@ pop.addEventListener('focusout', e => {   // tap the meaning to edit it by hand
 });
 app.addEventListener('click', e => { const w = e.target.closest('.w'); if (w) openPop(w) });
 document.addEventListener('pointerdown', e => { if (!pop.hidden && !e.target.closest('#pop,.w')) closePop() });
-addEventListener('scroll', () => { if (!pop.hidden) closePop() }, { passive: true });
+addEventListener('scroll', () => { if (!pop.hidden && Math.abs(scrollY - Y0) > 24) closePop() }, { passive: true });
 addEventListener('keydown', e => { if (e.key === 'Escape') closePop() });
 
 /* ================= views ================= */
 function home() {
-  const last = +LS.qrn_last || 0;
-  app.innerHTML = `<section class="hero"><div class="ros"><i></i></div><h1>القرآن الكريم</h1><p>برای دیدن معنی هر واژه، روی آن بزنید</p>${last ? `<a class="cta" href="#/s/${last}">ادامه از سوره ${fd(last)}</a>` : ''}</section><div class="grid">${Array.from({ length: 114 }, (_, i) => `<a class="tile" href="#/s/${i + 1}"><i class="st">${fd(i + 1)}</i><b class="ar">…</b><span></span><small></small></a>`).join('')}</div>`;
-  const io = new IntersectionObserver(es => es.forEach(async e => {
-    if (!e.isIntersecting) return; io.unobserve(e.target); const t = e.target;
-    try { const s = await surah(+t.getAttribute('href').split('/').pop()); t.children[1].textContent = s.name_ar; t.children[2].textContent = s.name_fa; t.children[3].innerHTML = `<em>${esc(s.revelation)}</em><em>${fd(s.ayah_count)} آیه</em>` } catch { }
-  }), { rootMargin: '300px' });
-  document.querySelectorAll('.tile').forEach(t => io.observe(t));
+  const last = +LS.qrn_last || 0, sn = t => norm(t).replace(/ی/g, 'ي').replace(/ک/g, 'ك').toLowerCase();
+  app.innerHTML = `<section class="hero"><div class="ros"><i></i></div><div class="ros r2"><i></i></div><h1>القرآن الكريم</h1><p>روی هر واژه بزنید تا معنی دقیقش را ببینید</p>${last ? `<a class="cta" href="#/s/${last}">ادامه از سوره ${fd(last)}</a>` : ''}</section><input class="srch" id="sq" type="search" placeholder="جستجوی سوره: نام یا شماره" autocomplete="off"><div class="grid">${Array.from({ length: 114 }, (_, i) => `<a class="tile" href="#/s/${i + 1}" data-n="${i + 1}" style="--i:${i}"><i class="st">${fd(i + 1)}</i><b class="ar">…</b><span></span><small></small></a>`).join('')}</div>`;
+  const fill = async t => { try { const s = await surah(+t.dataset.n); t.children[1].textContent = s.name_ar; t.children[2].textContent = s.name_fa; t.children[3].innerHTML = `<em>${esc(s.revelation)}</em><em>${fd(s.ayah_count)} آیه</em>`; t.dataset.s = sn(s.name_ar + ' ' + s.name_fa + ' ' + s.name_en) + ' ' + t.dataset.n } catch { } };
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); fill(e.target) } }), { rootMargin: '300px' });
+  const tiles = [...document.querySelectorAll('.tile')]; tiles.forEach(t => io.observe(t));
+  let all; const sq = $('#sq');
+  sq.oninput = async () => {
+    if (!all) all = (async () => { for (let i = 0; i < 114; i += 6) await Promise.all(tiles.slice(i, i + 6).map(t => t.dataset.s ? 0 : fill(t))) })();
+    await all; const q = sn(sq.value.trim()).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+    tiles.forEach(t => t.hidden = !!q && !(t.dataset.s || '').includes(q));
+  };
 }
 const ayHTML = a => `<article class="ay"><span class="no st">${fd(a.v)}</span><div class="ar q">${a.w.map((w, i) => `<span class="w" data-v="${a.v}" data-i="${i}">${esc(w.t)}</span>${w.m ? `<span class="mk">${esc(w.m.trim())}</span>` : ''}`).join(' ')}</div><p class="fa">${esc(fix(a.fa || ''))}</p></article>`;
 async function reader(n) {
@@ -150,7 +155,7 @@ async function reader(n) {
   if (sess) { await loadSaved(n); if (!MODELS.length) loadModels().catch(() => { }) } else SAVED = {};
   if (location.hash !== `#/s/${n}`) return;
   $('#tt').textContent = s.name_fa;
-  app.innerHTML = `<div class="sh"><h2 class="ar">${esc(s.name_ar)}</h2><div class="meta"><span>${esc(s.name_fa)}</span><span>${esc(s.name_en)}</span><span>${fd(s.ayah_count)} آیه</span><span>${esc(s.revelation)}</span></div></div>${s.ayahs[0]?.bas ? '<div class="bas ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>' : ''}${s.ayahs.map(ayHTML).join('')}<nav class="pn">${n > 1 ? `<a href="#/s/${n - 1}">سوره قبل</a>` : '<span></span>'}${n < 114 ? `<a href="#/s/${n + 1}">سوره بعد</a>` : '<span></span>'}</nav>`;
+  app.innerHTML = `<div class="sh"><div class="ros"><i></i></div><h2 class="ar">${esc(s.name_ar)}</h2><div class="orn"></div><div class="meta"><span>${esc(s.name_fa)}</span><span>${esc(s.name_en)}</span><span>${fd(s.ayah_count)} آیه</span><span>${esc(s.revelation)}</span></div></div>${s.ayahs[0]?.bas ? '<div class="bas ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>' : ''}${s.ayahs.map(ayHTML).join('')}<nav class="pn">${n > 1 ? `<a href="#/s/${n - 1}">سوره قبل</a>` : '<span></span>'}${n < 114 ? `<a href="#/s/${n + 1}">سوره بعد</a>` : '<span></span>'}</nav>`;
 }
 const mrow = m => `<div class="mc${m.is_active ? '' : ' off'}${m.available === false ? ' gone' : ''}" data-id="${m.id}"><div class="mh"><b>${esc(m.name || m.model_id)}</b><code>${esc(m.model_id)}</code></div><div class="bd">${m.context_length ? `<i>${Math.round(m.context_length / 1000)}k</i>` : ''}${m.is_router ? '<i>router</i>' : ''}${m.reasoning_mandatory ? '<i class="hot">reasoning · اجباری</i>' : m.supports_reasoning ? '<i>reasoning</i>' : ''}${m.available === false ? '<i class="hot">ناموجود</i>' : ''}<i>✓${m.ok_count || 0} ✗${m.fail_count || 0}</i></div>${m.last_error ? `<p class="mute er">${esc(m.last_error)}</p>` : ''}<div class="row"><label><input type="checkbox" data-f="act" ${m.is_active ? 'checked' : ''}> فعال</label><select data-f="rm" title="reasoning" ${m.reasoning_mandatory || m.is_router || !m.supports_reasoning ? 'disabled' : ''}>${['auto', 'on', 'off'].map(o => `<option ${(m.reasoning_mandatory ? 'on' : m.reasoning_mode) === o ? 'selected' : ''}>${o}</option>`).join('')}</select><button class="btn g" data-f="del">حذف</button></div></div>`;
 async function manager() {
@@ -193,14 +198,29 @@ async function manager() {
 /* ================= account, theme, router ================= */
 function acct() {
   const d = $('#dlg');
-  d.innerHTML = sess ? `<h3>حساب</h3><p class="mute" dir="ltr">${esc(sess.user?.email || '')}</p><button class="btn" id="so">خروج</button><button class="btn g" id="cl">بستن</button>` : `<h3>ورود</h3><input id="em" type="email" dir="ltr" placeholder="ایمیل" autocomplete="username"><input id="pw" type="password" dir="ltr" placeholder="رمز عبور" autocomplete="current-password"><button class="btn" id="go">ورود</button><button class="btn g" id="cl">بستن</button>`;
-  d.showModal(); $('#cl', d).onclick = () => d.close();
-  if (sess) $('#so', d).onclick = () => { saveSess(null); SAVED = {}; MODELS = []; d.close(); route() };
-  else $('#go', d).onclick = async () => { try { saveSess(await auth('token?grant_type=password', { email: $('#em', d).value.trim(), password: $('#pw', d).value })); d.close(); toast('وارد شدید'); route() } catch (e) { toast(e.message) } };
+  const paint = up => {
+    d.innerHTML = sess ? `<h3>حساب</h3><p class="mute" dir="ltr">${esc(sess.user?.email || '')}</p><button class="btn" id="so">خروج</button><button class="btn g" id="cl">بستن</button>`
+      : `<div class="tabs"><button class="${up ? '' : 'on'}" data-u="0">ورود</button><button class="${up ? 'on' : ''}" data-u="1">ثبت‌نام</button></div><input id="em" type="email" dir="ltr" placeholder="ایمیل" autocomplete="username"><input id="pw" type="password" dir="ltr" placeholder="رمز عبور (حداقل ۶ نویسه)" autocomplete="${up ? 'new-password' : 'current-password'}"><button class="btn" id="go">${up ? 'ساخت حساب' : 'ورود'}</button><button class="btn g" id="cl">بستن</button>`;
+    $('#cl', d).onclick = () => d.close();
+    if (sess) { $('#so', d).onclick = () => { saveSess(null); SAVED = {}; MODELS = []; d.close(); route() }; return }
+    d.querySelectorAll('.tabs button').forEach(b => b.onclick = () => paint(b.dataset.u === '1'));
+    $('#go', d).onclick = async () => {
+      try {
+        const j = await auth(up ? 'signup' : 'token?grant_type=password', { email: $('#em', d).value.trim(), password: $('#pw', d).value });
+        if (!j.access_token) return toast('ایمیل تأیید فرستاده شد؛ بعد از تأیید وارد شوید');
+        saveSess(j); d.close();
+        let own = false; try { own = await db('rpc/qrn_c_claim_owner', { method: 'POST', body: {} }) } catch { }
+        toast(own ? 'وارد شدید' : 'وارد شدید، ولی این حساب مالک سایت نیست'); route();
+      } catch (e) { toast(e.message) }
+    };
+  };
+  paint(false); d.showModal();
 }
 const setTheme = k => { root.dataset.theme = k; LS.qrn_theme = k; document.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', s.dataset.theme === k)) };
 let fs = +LS.qrn_fs || 2; const setFs = d => { fs = Math.min(3.6, Math.max(1.2, fs + d)); root.style.setProperty('--fs', fs + 'rem'); LS.qrn_fs = fs };
-$('#top').innerHTML = `<a class="brand" href="#/">قرآن</a><span id="tt"></span><nav><button id="bTr" class="rd" title="ترجمه آیه‌ها">ترجمه</button><button id="bMi" class="rd" title="کوچک‌تر">A−</button><button id="bPl" class="rd" title="بزرگ‌تر">A+</button><button id="bTh" title="پوسته">◐</button><a id="bAi" href="#/ai" title="هوش مصنوعی">✦</a><button id="bUs" title="حساب">☺</button></nav><div id="thm" hidden>${THEMES.map(([k, n]) => `<button class="sw" data-theme="${k}" title="${n}"></button>`).join('')}</div>`;
+const ic = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+$('#top').innerHTML = `<a class="brand" href="#/">قرآن</a><span id="tt"></span>`;
+document.body.insertAdjacentHTML('beforeend', `<nav id="dock"><a id="bHm" href="#/" title="خانه">${ic('<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>')}</a><button id="bTr" class="rd" title="ترجمه آیه‌ها">${ic('<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>')}</button><button id="bMi" class="rd" title="کوچک‌تر"><span dir="ltr">A−</span></button><button id="bPl" class="rd" title="بزرگ‌تر"><span dir="ltr">A+</span></button><button id="bTh" title="پوسته">${ic('<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 11c0-5-4.5-9-10-9z"/>')}</button><a id="bAi" href="#/ai" title="هوش مصنوعی">${ic('<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>')}</a><button id="bUs" title="حساب">${ic('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')}</button></nav><div id="thm" hidden>${THEMES.map(([k, n]) => `<button class="sw" data-theme="${k}" title="${n}"></button>`).join('')}</div>`);
 $('#bTr').onclick = () => { LS.qrn_tr = document.body.classList.toggle('tr') ? '1' : '0' };
 $('#bMi').onclick = () => setFs(-.2); $('#bPl').onclick = () => setFs(.2);
 $('#bTh').onclick = () => $('#thm').hidden = !$('#thm').hidden;

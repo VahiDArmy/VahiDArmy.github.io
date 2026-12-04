@@ -1,12 +1,9 @@
 -- ============ SETUP (once) ============
 -- 1. Supabase > SQL Editor: run this whole file (safe to re-run).
--- 2. Authentication > Users > Add user (your email + password, tick "Auto Confirm User"),
---    then Authentication > turn off new sign-ups.
--- 3. Run this one line with your email (it makes you the only account allowed to write):
---      insert into qrn_c_owner select id from auth.users where email = 'YOU@EXAMPLE.COM' on conflict do nothing;
--- 4. Push this folder to GitHub (put 1.json ... 114.json in /content) and enable Pages.
--- 5. Open the site, sign in (face icon), open the star icon, paste your OpenRouter key,
---    press "دریافت مدل‌های رایگان".
+-- 2. Open the site and sign up (person icon). The FIRST account that signs in becomes the only owner
+--    (if Supabase asks to confirm the email: confirm it, or turn "Confirm email" off under Authentication).
+-- 3. Push the folder to GitHub (1.json ... 114.json in /content) and enable Pages.
+-- 4. Star icon > paste your OpenRouter key > "دریافت مدل‌های رایگان".
 
 -- ---- owner lock ----
 create table if not exists qrn_c_owner (user_id uuid primary key references auth.users(id) on delete cascade);
@@ -14,6 +11,17 @@ alter table qrn_c_owner enable row level security;
 create or replace function qrn_c_is_owner() returns boolean
 language sql stable security definer set search_path = public
 as $$ select exists (select 1 from public.qrn_c_owner where user_id = auth.uid()) $$;
+
+create or replace function qrn_c_claim_owner() returns boolean
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if auth.uid() is null then return false; end if;
+  if not exists (select 1 from public.qrn_c_owner) then insert into public.qrn_c_owner(user_id) values (auth.uid()); end if;
+  return exists (select 1 from public.qrn_c_owner where user_id = auth.uid());
+end $$;
+revoke all on function qrn_c_claim_owner() from public, anon;
+grant execute on function qrn_c_claim_owner() to authenticated;
 
 -- ---- saved word translations (key = surah, ayah, word index inside the ayah) ----
 create table if not exists qrn_c_words (
