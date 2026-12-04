@@ -1,277 +1,294 @@
-/**
- * app.js — bootstrap: sidebar, top bar, routing, keyboard.
- */
-import { store } from './store.js';
-import { getIndex } from './content.js';
-import { initReader, renderSurah, jumpAyah } from './reader.js';
-import { startRouter } from './router.js';
-import { mountPendingIndicator } from './review.js';
-import { openSettings } from './settings.js';
-import { openAdmin } from './admin.js';
-import { openBookmarks } from './bookmarks.js';
-import { el, icon, faNum, toast, on, emit, debounce } from './utils.js';
+/* =========================================================================
+   app.js — chrome, router, theme, keyboard, global wiring
+   ========================================================================= */
 
-const $ = (id) => document.getElementById(id);
+import { CONFIG } from './config.js';
+import { getSettings, patchSettings, onSettings } from './store.js';
+import { icon, esc, closeSheet, isSheetOpen } from './ui.js';
+import { initAuth, currentSession, onSession, openAuthSheet, openAccountSheet, userInitial } from './auth.js';
+import { mountHome } from './views/home.js';
+import { mountSurahs } from './views/surahs.js';
+import { mountReader } from './views/reader.js';
+import { mountSaved } from './views/saved.js';
+import { mountSettings } from './views/settings.js';
 
-let indexRows = [];
+const NAV = [
+  { key: 'home', label: 'خانه', iconName: 'home' },
+  { key: 'surahs', label: 'سوره‌ها', iconName: 'book' },
+  { key: 'saved', label: 'ذخیره‌ها', iconName: 'bookmark' },
+  { key: 'settings', label: 'تنظیمات', iconName: 'settings' }
+];
 
-/* ------------------------------------------------------------------ */
-/* Sidebar                                                             */
-/* ------------------------------------------------------------------ */
+const ROUTES = {
+  home: mountHome,
+  surahs: mountSurahs,
+  read: mountReader,
+  saved: mountSaved,
+  settings: mountSettings
+};
 
-async function buildSidebar() {
-  const list = $('surah-list');
+let activePage = 'home';
+let currentUnmount = null;
+let progressTimer = 0;
+
+/* ---- chrome ----------------------------------------------------------- */
+
+function authChip() {
+  const session = currentSession();
+  if (session) {
+    return `<button class="authchip" type="button" data-auth-button aria-label="حساب کاربری">
+      <span class="authchip__dot">${esc(userInitial())}</span>
+      <span class="authchip__label" dir="ltr">${esc(session.user?.email || 'حساب من')}</span>
+    </button>`;
+  }
+  return `<button class="authchip" type="button" data-auth-button aria-label="ورود">
+    <span class="authchip__dot">${icon('user')}</span>
+    <span class="authchip__label">ورود</span>
+  </button>`;
+}
+
+function headerHTML(page) {
+  const settings = getSettings();
+  const isLight = settings.theme === 'light';
+  return `<div class="container topbar__inner">
+    <a class="brand" href="?page=home" data-nav aria-label="${esc(CONFIG.appName)}">
+      <span class="brand__mark"><span></span></span>
+      <span class="brand__text">
+        <span class="brand__name">${esc(CONFIG.appName)}</span>
+        <span class="brand__sub">مصحف شخصی · RTL</span>
+      </span>
+    </a>
+
+    <nav class="nav" aria-label="ناوبری">
+      ${NAV.map((item) => `<a class="nav__link" href="?page=${item.key}" data-nav
+        ${page === item.key ? 'aria-current="page"' : ''}>${item.label}</a>`).join('')}
+    </nav>
+
+    <form class="topbar__search" id="global-search" role="search">
+      ${icon('search')}
+      <input type="search" name="q" placeholder="جستجوی سوره…" autocomplete="off"
+             aria-label="جستجوی سوره" />
+    </form>
+
+    <button class="iconbtn" type="button" data-theme-toggle
+            aria-label="${isLight ? 'حالت تاریک' : 'حالت روشن'}"
+            title="${isLight ? 'حالت تاریک' : 'حالت روشن'}">
+      ${icon(isLight ? 'moon' : 'sun')}
+    </button>
+
+    ${authChip()}
+  </div>`;
+}
+
+function tabbarHTML(page) {
+  return NAV.map((item) => `<a class="tabbar__link" href="?page=${item.key}" data-nav
+    ${page === item.key ? 'aria-current="page"' : ''}>
+    ${icon(item.iconName)}
+    <span>${item.label}</span>
+  </a>`).join('');
+}
+
+function footerHTML() {
+  return `<div class="container footer__inner">
+    <div class="footer__brand">
+      <span class="brand__mark"><span></span></span>
+      <div>
+        <div class="brand__name">${esc(CONFIG.appName)}</div>
+        <p class="footer__note">
+          متن و ترجمه از پوشهٔ <span class="mono">content/</span> خوانده می‌شود؛
+          ترجمهٔ واژه‌ها به‌درخواست با مدل‌های آزاد OpenRouter ساخته و در Supabase ذخیره می‌شود.
+        </p>
+      </div>
+    </div>
+    <div class="footer__links">
+      <a href="?page=surahs" data-nav>فهرست سوره‌ها</a>
+      <a href="?page=saved" data-nav>کلمات ذخیره‌شده</a>
+      <a href="?page=settings" data-nav>تنظیمات و مدل‌ها</a>
+    </div>
+  </div>`;
+}
+
+function renderChrome(page) {
+  const topbar = document.getElementById('topbar');
+  const tabbar = document.getElementById('tabbar');
+  const footer = document.getElementById('footer');
+  if (topbar) topbar.innerHTML = headerHTML(page);
+  if (tabbar) tabbar.innerHTML = tabbarHTML(page);
+  if (footer) footer.innerHTML = footerHTML();
+}
+
+/* ---- theme / visual settings ----------------------------------------- */
+
+export function applyVisuals() {
+  const settings = getSettings();
+  const html = document.documentElement;
+  html.dataset.theme = settings.theme === 'light' ? 'light' : 'dark';
+  html.dataset.quran = settings.quranFont === 'scheherazade' ? 'scheherazade' : 'amiri';
+  html.style.setProperty('--read-scale', String(settings.scale || 1));
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', settings.theme === 'light' ? '#f4ede0' : '#07090e');
+}
+
+function toggleTheme() {
+  const next = getSettings().theme === 'light' ? 'dark' : 'light';
+  patchSettings({ theme: next });
+  applyVisuals();
+  renderChrome(activePage);
+}
+
+/* ---- router ----------------------------------------------------------- */
+
+function currentParams() {
+  return new URLSearchParams(window.location.search);
+}
+
+export function navigate(url, { replace = false } = {}) {
+  let next;
   try {
-    indexRows = await getIndex();
-  } catch (err) {
-    console.error(err);
-    list.replaceChildren(el('div', { class: 'empty' }, el('p', { text: 'فهرست سوره‌ها بارگذاری نشد.' })));
+    next = new URL(url, window.location.href);
+  } catch {
     return;
   }
+  if (next.origin !== window.location.origin) {
+    window.location.assign(next.href);
+    return;
+  }
+  const target = next.pathname + next.search;
+  if (replace) window.history.replaceState(null, '', target);
+  else window.history.pushState(null, '', target);
+  render();
+}
 
-  $('surah-count').textContent = faNum(indexRows.length);
-  renderSurahList(indexRows);
+function startProgress() {
+  const element = document.getElementById('progress');
+  const bar = element?.firstElementChild;
+  if (!element || !bar) return;
+  window.clearTimeout(progressTimer);
+  element.classList.add('is-on');
+  bar.style.width = '12%';
+  window.setTimeout(() => { bar.style.width = '46%'; }, 90);
+  window.setTimeout(() => { bar.style.width = '72%'; }, 420);
+}
 
-  const filter = $('surah-filter');
-  filter.addEventListener('input', debounce(() => {
-    const query = normalise(filter.value);
-    if (!query) return renderSurahList(indexRows);
-    const filtered = indexRows.filter((row) =>
-      normalise(row.fa).includes(query) ||
-      normalise(row.ar).includes(query) ||
-      normalise(row.en).includes(query) ||
-      String(row.n) === query ||
-      faNum(row.n) === query);
-    renderSurahList(filtered);
-  }, 120));
+function endProgress() {
+  const element = document.getElementById('progress');
+  const bar = element?.firstElementChild;
+  if (!element || !bar) return;
+  bar.style.width = '100%';
+  progressTimer = window.setTimeout(() => {
+    element.classList.remove('is-on');
+    bar.style.width = '0%';
+  }, 260);
+}
 
-  filter.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      const first = list.querySelector('.surah-item');
-      if (first) {
-        window.location.hash = `#/s/${first.dataset.surah}`;
-        filter.blur();
-      }
+export async function render() {
+  const params = currentParams();
+  const requested = params.get('page') || 'home';
+  const page = Object.prototype.hasOwnProperty.call(ROUTES, requested) ? requested : 'home';
+
+  activePage = page;
+  if (typeof currentUnmount === 'function') {
+    try { currentUnmount(); } catch (error) { console.warn(error); }
+  }
+  currentUnmount = null;
+  closeSheet();
+  renderChrome(page);
+
+  const root = document.getElementById('view');
+  if (!root) return;
+  window.scrollTo(0, 0);
+  startProgress();
+
+  try {
+    const unmount = await ROUTES[page](root, params, { navigate, page });
+    if (typeof unmount === 'function') currentUnmount = unmount;
+  } catch (error) {
+    console.error('[app] view failed', error);
+    root.innerHTML = `<div class="container">
+      <div class="empty mt-3">
+        <span class="empty__icon">${icon('info')}</span>
+        <h3 class="empty__title">این صفحه بارگذاری نشد</h3>
+        <p class="empty__text">${esc(error?.message || 'خطای نامشخص')}</p>
+        <a class="btn btn--ghost" href="?page=home" data-nav>بازگشت به خانه</a>
+      </div>
+    </div>`;
+  }
+
+  endProgress();
+}
+
+/* ---- global wiring ---------------------------------------------------- */
+
+function bindGlobal() {
+  document.addEventListener('click', (event) => {
+    const navLink = event.target.closest('a[data-nav]');
+    if (navLink && !event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) {
+      event.preventDefault();
+      if (navLink.hasAttribute('data-close')) closeSheet();
+      navigate(navLink.getAttribute('href'));
+      return;
+    }
+
+    if (event.target.closest('[data-theme-toggle]')) {
+      toggleTheme();
+      return;
+    }
+
+    const authButton = event.target.closest('[data-auth-button]');
+    if (authButton) {
+      if (currentSession()) openAccountSheet();
+      else openAuthSheet();
     }
   });
-}
 
-function normalise(text) {
-  return String(text || '')
-    .replace(/[ىي]/g, 'ی')
-    .replace(/ك/g, 'ک')
-    .replace(/[\u064B-\u065F\u0670]/g, '')
-    .trim()
-    .toLowerCase();
-}
-
-function renderSurahList(rows) {
-  const list = $('surah-list');
-  if (!rows.length) {
-    list.replaceChildren(el('div', { class: 'empty' }, el('p', { text: 'سوره‌ای با این نام پیدا نشد.' })));
-    return;
-  }
-  list.replaceChildren(...rows.map((row) => el('button', {
-    class: 'surah-item',
-    type: 'button',
-    dataset: { surah: String(row.n) },
-    'aria-label': `سورهٔ ${row.fa}`,
-    on: {
-      click: () => {
-        window.location.hash = `#/s/${row.n}`;
-        closeDrawer();
-      },
-    },
-  },
-  el('span', { class: 'surah-item__no', text: faNum(row.n) }),
-  el('span', { class: 'surah-item__body' },
-    el('span', { class: 'surah-item__name', text: row.fa }),
-    el('span', { class: 'surah-item__meta' }, el('i', { text: row.rev }), el('i', { text: row.en })),
-  ),
-  el('span', { class: 'surah-item__count', text: faNum(row.count) }),
-  )));
-
-  const current = Number((window.location.hash.match(/^#\/s\/(\d+)/) || [])[1]);
-  if (current) highlightSidebar(current);
-}
-
-function highlightSidebar(n) {
-  const list = $('surah-list');
-  for (const item of list.querySelectorAll('.surah-item')) {
-    const isActive = Number(item.dataset.surah) === Number(n);
-    item.classList.toggle('is-active', isActive);
-    if (isActive) item.setAttribute('aria-current', 'true');
-    else item.removeAttribute('aria-current');
-  }
-  const active = list.querySelector('.surah-item.is-active');
-  if (active) active.scrollIntoView({ block: 'nearest' });
-}
-
-/* ------------------------------------------------------------------ */
-/* Drawer                                                              */
-/* ------------------------------------------------------------------ */
-
-const drawerQuery = window.matchMedia('(max-width: 960px)');
-
-function openDrawer() {
-  if (!drawerQuery.matches) return;
-  $('sidebar').classList.add('is-open');
-  $('scrim').hidden = false;
-  $('btn-menu').setAttribute('aria-expanded', 'true');
-}
-
-function closeDrawer() {
-  $('sidebar').classList.remove('is-open');
-  $('scrim').hidden = true;
-  $('btn-menu').setAttribute('aria-expanded', 'false');
-}
-
-function toggleDrawer() {
-  if ($('sidebar').classList.contains('is-open')) closeDrawer();
-  else openDrawer();
-}
-
-drawerQuery.addEventListener('change', (event) => {
-  if (!event.matches) closeDrawer();
-});
-
-/* ------------------------------------------------------------------ */
-/* Routing                                                             */
-/* ------------------------------------------------------------------ */
-
-function handleRoute(route) {
-  if (route.name !== 'surah') return;
-  highlightSidebar(route.surah);
-  renderSurah(route.surah, { ayah: route.ayah });
-  const meta = indexRows.find((row) => Number(row.n) === Number(route.surah));
-  document.title = `${meta?.fa || 'سوره'} — قرآن کریم`;
-  closeDrawer();
-}
-
-/* ------------------------------------------------------------------ */
-/* Top bar                                                             */
-/* ------------------------------------------------------------------ */
-
-function syncTranslationChip() {
-  const chip = $('btn-translation');
-  const on2 = Boolean(store.get('showTranslation'));
-  chip.setAttribute('aria-pressed', on2 ? 'true' : 'false');
-  chip.title = on2 ? 'پنهان‌کردن ترجمه (T)' : 'نمایش ترجمه (T)';
-}
-
-function wireTopbar() {
-  $('btn-translation').addEventListener('click', () => {
-    store.set({ showTranslation: !store.get('showTranslation') });
-    syncTranslationChip();
-  });
-  syncTranslationChip();
-
-  $('btn-bookmarks').addEventListener('click', () => openBookmarks());
-  $('btn-admin').addEventListener('click', () => openAdmin());
-  $('btn-settings').addEventListener('click', () => openSettings());
-  $('btn-menu').addEventListener('click', toggleDrawer);
-  $('scrim').addEventListener('click', closeDrawer);
-
-  const sidebar = $('sidebar');
-  sidebar.addEventListener('click', (event) => {
-    if (event.target.closest('.surah-item')) closeDrawer();
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (form instanceof HTMLFormElement && form.id === 'global-search') {
+      event.preventDefault();
+      const input = form.querySelector('input[name="q"]');
+      const query = String(input?.value || '').trim();
+      navigate(`?page=surahs${query ? '&q=' + encodeURIComponent(query) : ''}`);
+    }
   });
 
-  on('ui:open-settings', () => openSettings());
-  on('ui:open-admin', () => openAdmin());
-  window.addEventListener('qrn:open-settings', () => openSettings());
-  window.addEventListener('qrn:open-admin', () => openAdmin());
-}
-
-/* ------------------------------------------------------------------ */
-/* Keyboard                                                            */
-/* ------------------------------------------------------------------ */
-
-function wireShortcuts() {
   document.addEventListener('keydown', (event) => {
-    const target = event.target;
-    const typing = target instanceof HTMLElement &&
-      (target.matches('input, textarea, select') || target.isContentEditable);
-    if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = document.activeElement?.tagName?.toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || tag === 'select' ||
+      document.activeElement?.isContentEditable;
 
-    const sheetOpen = !$('sheet-layer').hidden;
-    if (event.key === 'Escape') {
-      closeDrawer();
+    if (event.key === 'Escape' && isSheetOpen()) {
+      closeSheet();
       return;
     }
-    if (sheetOpen) return;
-
-    const key = event.key.toLowerCase();
-
-    if (key === 't') {
-      event.preventDefault();
-      store.set({ showTranslation: !store.get('showTranslation') });
-      syncTranslationChip();
-      return;
-    }
-    if (key === 'b') {
-      event.preventDefault();
-      openBookmarks();
-      return;
-    }
-    if (key === 'j') {
-      event.preventDefault();
-      jumpAyah(1);
-      return;
-    }
-    if (key === 'k') {
-      event.preventDefault();
-      jumpAyah(-1);
-      return;
-    }
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      const current = Number((window.location.hash.match(/^#\/s\/(\d+)/) || [])[1]) || 1;
-      const next = event.key === 'ArrowLeft'
-        ? Math.min(114, current + 1)
-        : Math.max(1, current - 1);
-      if (next !== current) {
+    if (event.key === '/' && !typing) {
+      const search = document.querySelector('#global-search input, #hero-search input');
+      if (search) {
         event.preventDefault();
-        window.location.hash = `#/s/${next}`;
+        search.focus();
+        search.select?.();
       }
-      return;
     }
-    if (event.key === '/') {
-      event.preventDefault();
-      openDrawer();
-      setTimeout(() => $('surah-filter').focus(), 120);
-    }
+  });
+
+  window.addEventListener('popstate', () => render());
+
+  onSettings(() => {
+    applyVisuals();
+    renderChrome(activePage);
+  });
+
+  onSession(() => {
+    renderChrome(activePage);
   });
 }
 
-/* ------------------------------------------------------------------ */
-/* Boot                                                                */
-/* ------------------------------------------------------------------ */
+/* ---- boot ------------------------------------------------------------- */
 
-function boot() {
-  store.init();
-  initReader();
-  wireTopbar();
-  wireShortcuts();
-  mountPendingIndicator();
-
-  buildSidebar().then(() => {
-    startRouter(handleRoute);
-    if (!store.available) {
-      toast('حافظهٔ مرورگر در دسترس نیست؛ تنظیمات و ترجمه‌های محلی ذخیره نمی‌شوند.', { type: 'warn', timeout: 8000 });
-    }
-  }).catch((err) => {
-    console.error(err);
-    $('view').replaceChildren(el('div', { class: 'reader' },
-      el('div', { class: 'reader-error' },
-        el('strong', { text: 'راه‌اندازی ناموفق بود' }),
-        el('span', { text: err.message || 'خطای نامشخص' }),
-      ),
-    ));
-  });
+async function boot() {
+  applyVisuals();
+  bindGlobal();
+  await initAuth();
+  await render();
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', boot);
-} else {
-  boot();
-}
+boot();

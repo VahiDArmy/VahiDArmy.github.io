@@ -1,186 +1,194 @@
-/**
- * supabase.js — minimal PostgREST client (no SDK, plain fetch).
- *
- * Tables:
- *   qrn_fb_word_history — append-only word meanings (source of truth)
- *   ai_models           — shared catalogue of free OpenRouter models
- *
- * The publishable key is used as both `apikey` and bearer token; RLS policies
- * (see tools/schema.sql) allow anonymous read + insert only.
- */
-import { CONFIG, SCHEMA_HINT } from './config.js';
-import { store } from './store.js';
+/* =========================================================================
+   supabase.js — auth (magic link), ai_models registry, saved word meanings
+   ========================================================================= */
+
+import { CONFIG, SUPABASE_CDN } from './config.js';
+import { getSettings } from './store.js';
+
+let clientPromise = null;
+let loadedWithKey = null;
 
 export function credentials() {
-  const url = (store.get('supabaseUrl') || CONFIG.supabase.url).replace(/\/+$/, '');
-  const key = store.get('supabaseKey') || CONFIG.supabase.key;
-  return { url, key, configured: Boolean(url && key) };
+  const settings = getSettings();
+  const url = String(settings.sbUrl || CONFIG.supabaseUrl || '').replace(/\/+$/, '');
+  const key = String(settings.sbKey || CONFIG.supabaseKey || '').trim();
+  return { url, key };
 }
 
-function baseHeaders(extra = {}) {
-  const { key } = credentials();
-  return {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-    'Content-Type': 'application/json',
-    ...extra,
-  };
-}
-
-async function rest(path, options = {}) {
-  const { method = 'GET', body, prefer, signal, extraHeaders } = options;
+export function hasCredentials() {
   const { url, key } = credentials();
-  if (!url || !key) {
-    return { ok: false, status: 0, error: 'تنظیمات Supabase ناقص است.', code: 'CONFIG' };
-  }
+  return Boolean(url && key);
+}
 
-  let res;
+export async function getClient() {
+  if (!hasCredentials()) return null;
+  const { url, key } = credentials();
+  if (clientPromise && loadedWithKey === key) return clientPromise;
+
+  loadedWithKey = key;
+  clientPromise = (async () => {
+    try {
+      const module = await import(/* @vite-ignore */ SUPABASE_CDN);
+      const createClient = module.createClient ?? module.default?.createClient;
+      if (typeof createClient !== 'function') throw new Error('createClient missing');
+      return createClient(url, key, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          flowType: 'pkce'
+        }
+      });
+    } catch (error) {
+      console.warn('[supabase] client unavailable', error);
+      return null;
+    }
+  })();
+
+  return clientPromise;
+}
+
+/* ---- auth ------------------------------------------------------------- */
+
+export async function getSession() {
+  const client = await getClient();
+  if (!client) return null;
   try {
-    res = await fetch(`${url}/rest/v1/${path}`, {
-      method,
-      headers: baseHeaders({ ...(prefer ? { Prefer: prefer } : {}), ...(extraHeaders || {}) }),
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal,
+    const { data } = await client.auth.getSession();
+    return data?.session ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function signInWithEmail(email) {
+  const client = await getClient();
+  if (!client) throw new Error('اتصال به Supabase تنظیم نشده است.');
+  const redirectTo = window.location.origin + window.location.pathname;
+  const { error } = await client.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: redirectTo, shouldCreateUser: true }
+  });
+  if (error) throw error;
+  return true;
+}
+
+export async function signOut() {
+  const client = await getClient();
+  if (!client) return;
+  await client.auth.signOut();
+}
+
+export function onAuthChange(callback) {
+  let unsubscribe = () => {};
+  getClient().then((client) => {
+    if (!client) return;
+    const { data } = client.auth.onAuthStateChange((event, session) => {
+      callback(session, event);
     });
-  } catch (err) {
-    if (err?.name === 'AbortError') return { ok: false, aborted: true, error: 'لغو شد' };
-    return { ok: false, status: 0, error: 'اتصال به Supabase برقرار نشد.', code: 'NETWORK', raw: err };
-  }
-
-  const text = await res.text();
-  let data = null;
-  if (text) {
-    try { data = JSON.parse(text); } catch { data = text; }
-  }
-
-  if (!res.ok) {
-    const code = typeof data === 'object' ? data?.code : undefined;
-    let message = (typeof data === 'object' && (data?.message || data?.hint || data?.details)) || `HTTP ${res.status}`;
-    if (code === 'PGRST205' || code === '42P01' || res.status === 404) message = SCHEMA_HINT;
-    else if (res.status === 401 || res.status === 403) {
-      message = 'دسترسی Supabase رد شد. کلید publishable و سیاست‌های RLS را بررسی کنید.';
-    } else if (code === '42501') {
-      message = 'اجازهٔ نوشتن وجود ندارد؛ سیاست insert در tools/schema.sql را اجرا کنید.';
-    }
-    return { ok: false, status: res.status, code, error: message, data };
-  }
-
-  return { ok: true, status: res.status, data };
+    unsubscribe = () => data?.subscription?.unsubscribe?.();
+  }).catch(() => {});
+  return () => unsubscribe();
 }
 
-/* ------------------------------------------------------------------ */
-/* Word meanings                                                      */
-/* ------------------------------------------------------------------ */
+/* ---- ai_models -------------------------------------------------------- */
 
-const WORD_COLUMNS = 'surah,ayah,word,meaning,source,model,created_at';
+export async function fetchModels() {
+  const client = await getClient();
+  if (!client) throw new Error('اتصال به Supabase تنظیم نشده است.');
+  const { data, error } = await client
+    .from(CONFIG.tableModels)
+    .select('*')
+    .order('is_active', { ascending: false })
+    .order('sort_order', { ascending: true })
+    .order('name', { ascending: true });
+  if (error) throw error;
+  return data ?? [];
+}
 
-/** Fetch every stored meaning for a surah (paginated, 1000 rows/page). */
-export async function fetchSurahWords(surah, { signal } = {}) {
-  const rows = [];
-  const pageSize = 1000;
-  for (let offset = 0; offset < 40000; offset += pageSize) {
-    const query = `select=${WORD_COLUMNS}&surah=eq.${encodeURIComponent(surah)}` +
-      `&order=created_at.asc&limit=${pageSize}&offset=${offset}`;
-    const res = await rest(`${CONFIG.tables.wordHistory}?${query}`, { signal });
-    if (!res.ok) return { ok: false, error: res.error, code: res.code, rows };
-    const page = Array.isArray(res.data) ? res.data : [];
-    rows.push(...page);
-    if (page.length < pageSize) break;
+export async function upsertModels(rows) {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  const client = await getClient();
+  if (!client) throw new Error('اتصال به Supabase تنظیم نشده است.');
+  const { data, error } = await client
+    .from(CONFIG.tableModels)
+    .upsert(rows, { onConflict: 'id' })
+    .select();
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function updateModel(id, patch) {
+  const client = await getClient();
+  if (!client) throw new Error('اتصال به Supabase تنظیم نشده است.');
+  const { data, error } = await client
+    .from(CONFIG.tableModels)
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteModel(id) {
+  const client = await getClient();
+  if (!client) throw new Error('اتصال به Supabase تنظیم نشده است.');
+  const { error } = await client.from(CONFIG.tableModels).delete().eq('id', id);
+  if (error) throw error;
+  return true;
+}
+
+/* ---- saved word meanings --------------------------------------------- */
+
+export async function fetchMeanings() {
+  const client = await getClient();
+  if (!client) throw new Error('اتصال به Supabase تنظیم نشده است.');
+  const { data, error } = await client
+    .from(CONFIG.tableMeanings)
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function findMeaning(surah, ayah, wordIndex) {
+  const client = await getClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from(CONFIG.tableMeanings)
+    .select('*')
+    .eq('surah', surah)
+    .eq('ayah', ayah)
+    .eq('word_index', wordIndex)
+    .maybeSingle();
+  if (error && error.code !== 'PGRST116') {
+    console.warn('[supabase] findMeaning', error);
   }
-  return { ok: true, rows };
+  return data ?? null;
 }
 
-/** Newest-first history for a single word. */
-export async function fetchWordHistory(surah, ayah, word, limit = 12) {
-  const query = `select=${WORD_COLUMNS}&surah=eq.${surah}&ayah=eq.${ayah}&word=eq.${word}` +
-    `&order=created_at.desc&limit=${limit}`;
-  const res = await rest(`${CONFIG.tables.wordHistory}?${query}`);
-  if (!res.ok) return { ok: false, error: res.error, rows: [] };
-  return { ok: true, rows: Array.isArray(res.data) ? res.data : [] };
+export async function saveMeaning(row) {
+  const client = await getClient();
+  if (!client) throw new Error('برای ذخیره باید وارد شوید.');
+  const payload = {
+    ...row,
+    updated_at: new Date().toISOString()
+  };
+  const { data, error } = await client
+    .from(CONFIG.tableMeanings)
+    .upsert(payload, { onConflict: 'user_id,surah,ayah,word_index' })
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? null;
 }
 
-/**
- * Append confirmed meanings. Insert-only by design: the newest row per
- * (surah, ayah, word) wins, which keeps redo + history without UPDATE rights.
- * @param {Array<{surah:number,ayah:number,word:number,meaning:string,source?:string,model?:string}>} rows
- */
-export async function saveWordRows(rows, { signal } = {}) {
-  const clean = (rows || [])
-    .filter((row) => row && row.surah && row.ayah && Number.isInteger(Number(row.word)) && row.meaning)
-    .map((row) => ({
-      surah: Number(row.surah),
-      ayah: Number(row.ayah),
-      word: Number(row.word),
-      meaning: String(row.meaning).trim(),
-      source: row.source === 'manual' ? 'manual' : 'ai',
-      model: row.model || null,
-    }));
-  if (!clean.length) return { ok: true, inserted: 0 };
-
-  let inserted = 0;
-  const chunkSize = 400;
-  for (let i = 0; i < clean.length; i += chunkSize) {
-    const chunk = clean.slice(i, i + chunkSize);
-    const res = await rest(CONFIG.tables.wordHistory, {
-      method: 'POST',
-      body: chunk,
-      prefer: 'return=minimal',
-      signal,
-    });
-    if (!res.ok) {
-      return { ok: false, error: res.error, code: res.code, inserted, failedChunk: chunk };
-    }
-    inserted += chunk.length;
-  }
-  return { ok: true, inserted };
-}
-
-/** Quick connectivity/schema probe used by the settings panel. */
-export async function checkConnection() {
-  const query = `select=surah&limit=1`;
-  const res = await rest(`${CONFIG.tables.wordHistory}?${query}`);
-  if (res.ok) {
-    return { ok: true, message: 'اتصال به Supabase برقرار است و جدول‌ها در دسترس‌اند.' };
-  }
-  return { ok: false, message: res.error || 'اتصال ناموفق بود.', status: res.status };
-}
-
-/* ------------------------------------------------------------------ */
-/* AI model catalogue (shared, un-prefixed table)                      */
-/* ------------------------------------------------------------------ */
-
-export async function fetchModelCatalogue() {
-  const query = 'select=*&order=id.asc&limit=2000';
-  const res = await rest(`${CONFIG.tables.aiModels}?${query}`);
-  if (!res.ok) return { ok: false, error: res.error, rows: [] };
-  return { ok: true, rows: Array.isArray(res.data) ? res.data : [] };
-}
-
-export async function pushModels(models) {
-  const rows = (models || []).map((model) => ({
-    id: model.id,
-    name: model.name || model.id,
-    context_length: model.context || null,
-    modality: model.modality || null,
-    prompt_price: model.promptPrice || null,
-    completion_price: model.completionPrice || null,
-    is_free: true,
-    supports_reasoning: Boolean(model.reasoning),
-    reasoning_mandatory: Boolean(model.reasoningMandatory),
-    last_seen_at: new Date().toISOString(),
-  }));
-  if (!rows.length) return { ok: true, inserted: 0 };
-
-  let inserted = 0;
-  for (let i = 0; i < rows.length; i += 200) {
-    const chunk = rows.slice(i, i + 200);
-    const res = await rest(CONFIG.tables.aiModels, {
-      method: 'POST',
-      body: chunk,
-      prefer: 'return=minimal,resolution=ignore-duplicates',
-    });
-    if (!res.ok) return { ok: false, error: res.error, inserted };
-    inserted += chunk.length;
-  }
-  return { ok: true, inserted };
+export async function deleteMeaning(id) {
+  const client = await getClient();
+  if (!client) throw new Error('اتصال به Supabase تنظیم نشده است.');
+  const { error } = await client.from(CONFIG.tableMeanings).delete().eq('id', id);
+  if (error) throw error;
+  return true;
 }

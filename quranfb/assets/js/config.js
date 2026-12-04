@@ -1,32 +1,24 @@
-/**
- * config.js — static configuration.
- *
- * The Supabase key below is the *publishable* (anon) key: it is designed to be
- * shipped in public clients and is protected by row level security. Never put a
- * service-role key in this file.
- */
+/* =========================================================================
+   config.js — the only place that knows where things live
+   ========================================================================= */
 
 export const CONFIG = {
-  supabase: {
-    url: 'https://kehylspimkjheqlsvepd.supabase.co',
-    key: 'sb_publishable__KcpgRwSLxHi3OpcQCghMQ_n_JpfGxI',
-  },
-  tables: {
-    wordHistory: 'qrn_fb_word_history',
-    aiModels: 'ai_models',
-  },
-  content: {
-    index: 'content/index.json',
-    surah: (n) => `content/${n}.json`,
-  },
-  openrouter: {
-    base: 'https://openrouter.ai/api/v1',
-    models: 'https://openrouter.ai/api/v1/models',
-    referer: 'https://github.com/',
-    title: 'Quran Reader — Persian Word Meanings',
-  },
-  translationName: 'آیتی',
+  appName: 'قرآن کریم',
+
+  // Supabase project. The URL is public; the publishable key is a *client* key
+  // and is never committed by the agent. Paste it below if you want it baked
+  // into the deployed build, or leave blank and enter it once in
+  // «تنظیمات → اتصال» (it is then kept in this browser's localStorage only).
+  supabaseUrl: 'https://woeaiehftthdmkoaqubf.supabase.co',
+  supabaseKey: '',
+
+  openRouterUrl: 'https://openrouter.ai/api/v1',
+
+  contentBase: 'content/',
+
+  storagePrefix: 'qrn.',
+  tableModels: 'ai_models',
+  tableMeanings: 'qrn_fb_word_meanings'
 };
 
-export const SCHEMA_HINT =
-  'جدول‌های Supabase ساخته نشده‌اند. فایل tools/schema.sql را در SQL Editor پروژه اجرا کنید.';
+export const SUPABASE_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';

@@ -1,15 +1,11 @@
 {
-  "name": "quran-fa-reader",
+  "name": "quran-personal",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "خواندن قرآن کریم به فارسی با معنای دقیق واژه‌به‌واژه با هوش مصنوعی",
+  "description": "مصحف شخصی قرآن کریم — RTL، vanilla JS، ترجمهٔ واژه در بافت آیه با هوش مصنوعی",
   "scripts": {
-    "start": "node tools/serve.mjs 3001",
-    "check": "node tools/check.mjs",
-    "build:content": "node tools/build-content.mjs"
-  },
-  "engines": {
-    "node": ">=18"
+    "serve": "python3 -m http.server 5173 --bind 0.0.0.0",
+    "build-index": "node tools/build-index.mjs"
   }
 }
