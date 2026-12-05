@@ -1,82 +1,253 @@
 /* ==========================================================================
-   Word-by-word translation — clickable words + compact popup
+   Word-by-word translation
+   1. The word itself  — a tapped word lights up like a neon tube
+   2. The popup        — compact card anchored under (or over) the word
    ========================================================================== */
+
+/* ---------- 1. Words ---------- */
 .qw {
   cursor: pointer;
-  border-radius: 6px;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color .15s ease;
+  transition: color .25s ease, text-shadow .25s ease;
 }
-.qw:hover { background: var(--neon-glow); }
-.qw:focus-visible { outline: 2px solid var(--neon); outline-offset: 1px; }
-.qw.is-active { background: var(--neon-glow); box-shadow: 0 0 0 2px var(--neon-glow); }
-/* A confirmed translation exists for this word: faint dotted baseline */
-.qw.has-tr {
-  background-image: repeating-linear-gradient(to left, var(--neon) 0 3px, transparent 3px 6px);
+
+/* A confirmed translation exists: a faint dotted baseline */
+.qw.has-tr:not(.is-active) {
+  background-image: repeating-linear-gradient(to left, color-mix(in srgb, var(--neon) 75%, transparent) 0 3px, transparent 3px 6px);
   background-size: 100% 2px;
   background-position: 0 94%;
   background-repeat: no-repeat;
 }
-.qw.has-tr:hover, .qw.has-tr.is-active { background-color: var(--neon-glow); }
 
+/* Hover only tints the word; keyboard focus shows a light glow.
+   The tapped word gets the full neon effect below. */
+@media (hover: hover) {
+  .qw:hover { color: var(--word-glow); }
+}
+.qw:focus-visible { outline: none; color: var(--word-glow); text-shadow: 0 0 10px var(--word-glow-halo); }
+
+.qw.is-active {
+  color: var(--word-glow);
+  text-shadow:
+    0 0 1px  var(--word-glow-core),
+    0 0 3px  var(--word-glow-core),
+    0 0 9px  var(--word-glow-halo),
+    0 0 20px var(--word-glow-halo),
+    0 0 38px var(--word-glow-soft),
+    0 0 64px var(--word-glow-soft);
+}
+
+/* The tube flickers on once, then breathes slowly */
+@media (prefers-reduced-motion: no-preference) {
+  .qw.is-active { animation: qw-ignite .75s ease-out 1, qw-breathe 2.8s ease-in-out .75s infinite alternate; }
+}
+@keyframes qw-ignite {
+  0%   { opacity: .3; }
+  9%   { opacity: 1; }
+  15%  { opacity: .5; }
+  24%  { opacity: 1; }
+  31%  { opacity: .78; }
+  40%, 100% { opacity: 1; }
+}
+@keyframes qw-breathe {
+  from {
+    text-shadow:
+      0 0 1px  var(--word-glow-core),
+      0 0 2px  var(--word-glow-core),
+      0 0 7px  var(--word-glow-halo),
+      0 0 15px var(--word-glow-halo),
+      0 0 28px var(--word-glow-soft),
+      0 0 48px var(--word-glow-soft);
+  }
+  to {
+    text-shadow:
+      0 0 1px  var(--word-glow-core),
+      0 0 4px  var(--word-glow-core),
+      0 0 11px var(--word-glow-halo),
+      0 0 24px var(--word-glow-halo),
+      0 0 46px var(--word-glow-soft),
+      0 0 76px var(--word-glow-soft);
+  }
+}
+
+/* ---------- 2. Popup ---------- */
 .wt-pop {
+  --wt-edge: var(--border);
+  --wt-dy: 14px;                 /* the shadow falls away from the word, never onto it */
   position: fixed;
   z-index: 260;
-  max-width: min(300px, calc(100vw - 16px));
-  min-width: 120px;
-  padding: 8px 10px;
-  background: var(--card-2);
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 168px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 10px 12px;
   color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-glass-lg);
+  background: var(--card-2);
+  border: 1px solid var(--wt-edge);
+  border-radius: var(--radius-md);
+  box-shadow:
+    0 var(--wt-dy) 26px -10px var(--shadow-ink),
+    0 0 26px -10px var(--neon-glow),
+    inset 0 1px 0 rgba(255, 255, 255, .05);
+  font-family: var(--font-ui);
   font-size: .85rem;
   line-height: 1.6;
 }
+@supports (color: color-mix(in srgb, red, blue)) {
+  .wt-pop { --wt-edge: color-mix(in srgb, var(--neon) 42%, var(--border)); }
+}
+.wt-pop.is-above { --wt-dy: -14px; }
 .wt-pop[hidden] { display: none; }
-/* little arrow pointing at the word */
+.wt-pop[data-state="edit"] { width: min(300px, calc(100vw - 16px)); }
+
+/* the edge that faces the word is "lit" by it */
+.wt-pop::after {
+  content: '';
+  position: absolute;
+  top: -1px; left: 18px; right: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--neon), transparent);
+  opacity: .75;
+  pointer-events: none;
+}
+.wt-pop.is-above::after { top: auto; bottom: -1px; }
+
+/* pointer toward the word */
 .wt-pop::before {
   content: '';
   position: absolute;
-  top: -5px;
+  top: -6px;
   left: calc(var(--wt-arrow-x, 50%) - 5px);
-  width: 8px; height: 8px;
-  background: inherit;
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
+  width: 10px; height: 10px;
+  background: var(--card-2);
+  border-top: 1px solid var(--wt-edge);
+  border-left: 1px solid var(--wt-edge);
+  border-top-left-radius: 3px;
   transform: rotate(45deg);
 }
 .wt-pop.is-above::before {
-  top: auto; bottom: -5px;
-  border-top: 0; border-left: 0;
-  border-bottom: 1px solid var(--border);
-  border-right: 1px solid var(--border);
+  top: auto; bottom: -6px;
+  border: 0;
+  border-bottom: 1px solid var(--wt-edge);
+  border-right: 1px solid var(--wt-edge);
+  border-radius: 0 0 3px 0;
 }
-.wt-pop__main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
-.wt-pop__word { font-family: var(--font-quran); font-size: 1.05rem; color: var(--text-faint); }
-.wt-pop__text { font-weight: 700; color: var(--text); }
-.wt-pop__muted { color: var(--text-faint); font-size: .8rem; }
-.wt-pop__hint { flex-basis: 100%; font-size: .72rem; color: var(--violet); }
-.wt-pop__error { flex-basis: 100%; font-size: .76rem; color: var(--danger); }
-.wt-pop__row { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
-.wt-pop__input {
-  flex: 1 1 140px; min-width: 0;
-  padding: 6px 10px;
-  font-family: inherit; font-size: 16px; /* 16px keeps iOS from zooming in */
-  color: var(--text); background: var(--surface);
-  border: 1px solid var(--border); border-radius: 8px;
+
+@media (prefers-reduced-motion: no-preference) {
+  .wt-pop.is-entering { animation: wt-in-below .2s cubic-bezier(.2, .8, .25, 1) both; transform-origin: var(--wt-arrow-x, 50%) 0; }
+  .wt-pop.is-entering.is-above { animation-name: wt-in-above; transform-origin: var(--wt-arrow-x, 50%) 100%; }
 }
-.wt-pop__input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--neon-glow); }
+@keyframes wt-in-below {
+  from { opacity: 0; transform: translateY(-6px) scale(.94); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes wt-in-above {
+  from { opacity: 0; transform: translateY(6px) scale(.94); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ---------- layout inside the popup ---------- */
+.wt-pop__main { display: flex; flex-direction: column; gap: 8px; }
+.wt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+
+.wt-word {
+  font-family: var(--font-quran);
+  font-size: 1.2rem;
+  line-height: 1.7;
+  color: var(--word-glow);
+  text-shadow: 0 0 10px var(--word-glow-soft);
+}
+.wt-result { flex: 1 1 auto; min-width: 0; font-size: 1.02rem; font-weight: 700; line-height: 1.7; color: var(--text); overflow-wrap: anywhere; }
+.wt-muted  { color: var(--text-faint); font-size: .8rem; }
+.wt-tools  { display: inline-flex; gap: 2px; margin-inline-start: auto; }
+
+.wt-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 1px 9px;
+  font-size: .7rem; font-weight: 600;
+  color: var(--violet);
+  background: var(--violet-glow);
+  border-radius: 999px;
+}
+
+.wt-error {
+  padding: 5px 10px;
+  font-size: .76rem;
+  color: var(--danger);
+  background: rgba(240, 120, 127, .12);
+  border-radius: 10px;
+}
+[data-theme="light"] .wt-error { background: rgba(194, 56, 76, .1); }
+
+.wt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- controls ---------- */
+.wt-ico { flex: none; }
 
 .wt-btn {
-  padding: 3px 10px;
-  font-family: inherit; font-size: .76rem; font-weight: 600;
-  color: var(--text-dim); background: var(--surface);
-  border: 1px solid var(--border); border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 30px; padding: 0 13px;
+  font: 600 .78rem/1 var(--font-ui);
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
   cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease, transform .12s ease, box-shadow .18s ease, filter .18s ease;
 }
-.wt-btn:hover { color: var(--text); border-color: var(--neon); }
-.wt-btn--primary { color: var(--on-accent); background: var(--neon); border-color: var(--neon); }
-.wt-btn--primary:hover { color: var(--on-accent); filter: brightness(1.08); }
-.wt-btn--danger { color: var(--danger); }
-.wt-btn--danger:hover { border-color: var(--danger); color: var(--danger); }
+.wt-btn:hover { color: var(--neon); border-color: var(--neon); }
+.wt-btn:active { transform: scale(.96); }
+.wt-btn:focus-visible, .wt-icon-btn:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+
+.wt-btn--primary {
+  color: var(--on-accent);
+  background: var(--neon);
+  background: linear-gradient(135deg, var(--neon), color-mix(in srgb, var(--neon) 68%, #fff));
+  border-color: transparent;
+  box-shadow: 0 4px 14px -5px var(--neon);
+}
+.wt-btn--primary:hover { color: var(--on-accent); border-color: transparent; filter: brightness(1.08); box-shadow: 0 6px 18px -5px var(--neon); }
+
+.wt-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; padding: 0;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease, transform .12s ease;
+}
+.wt-icon-btn:hover { color: var(--neon); border-color: var(--neon); }
+.wt-icon-btn:active { transform: scale(.92); }
+.wt-icon-btn--danger:hover { color: var(--danger); border-color: var(--danger); }
+.wt-tools .wt-icon-btn { width: 28px; height: 28px; background: transparent; border-color: transparent; }
+.wt-tools .wt-icon-btn:hover { background: var(--surface-2); border-color: transparent; }
+.wt-tools .wt-icon-btn--danger:hover { color: var(--danger); }
+
+.wt-input {
+  display: block; width: 100%; box-sizing: border-box;
+  padding: 7px 12px;
+  font-family: inherit; font-size: 16px; /* 16px keeps iOS from zooming in */
+  color: var(--text);
+  background: var(--read-bg);
+  border: 1px solid var(--read-border);
+  border-radius: 12px;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.wt-input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--neon-glow); }
+
+/* three pulsing dots while the model works */
+.wt-loading { display: inline-flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: .8rem; }
+.wt-dots { display: inline-flex; gap: 4px; }
+.wt-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--neon); opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  .wt-dots i { animation: wt-dot 1s ease-in-out infinite; }
+  .wt-dots i:nth-child(2) { animation-delay: .15s; }
+  .wt-dots i:nth-child(3) { animation-delay: .3s; }
+}
+@keyframes wt-dot {
+  0%, 100% { opacity: .3; transform: scale(.8); }
+  50%      { opacity: 1;  transform: scale(1.15); box-shadow: 0 0 8px var(--neon); }
+}

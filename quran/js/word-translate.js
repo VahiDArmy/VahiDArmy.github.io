@@ -140,6 +140,8 @@ const WordTranslate = (function () {
     pop = document.createElement('div');
     pop.className = 'wt-pop';
     pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'ترجمهٔ کلمه');
+    pop.setAttribute('aria-live', 'polite');
     pop.dir = 'rtl';
     pop.hidden = true;
     document.body.appendChild(pop);
@@ -167,9 +169,12 @@ const WordTranslate = (function () {
     active = { el, span, ctx, index, word: ctx.words[index], state: 'view', draft: '', proposed: false, model: null, error: '' };
     span.classList.add('is-active');
     ensurePop();
-    render();
     pop.hidden = false;
-    place();
+    render();
+    // replay the entrance animation for this word
+    pop.classList.remove('is-entering');
+    void pop.offsetWidth;
+    pop.classList.add('is-entering');
     syncAuth();
   }
 
@@ -187,45 +192,62 @@ const WordTranslate = (function () {
 
   function esc(s) { return UI.escapeHtml(s); }
 
+  // Small line icons (same stroke style as the rest of the site)
+  const ICONS = {
+    sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>',
+    pencil:  '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
+    trash:   '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
+    check:   '<path d="M20 6L9 17l-5-5"/>',
+    retry:   '<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/>',
+    close:   '<path d="M18 6L6 18M6 6l12 12"/>',
+  };
+  const icon = (name) => `<svg class="wt-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  const button = (act, label, ico, cls) => `<button type="button" class="wt-btn${cls ? ' ' + cls : ''}" data-act="${act}">${ico ? icon(ico) : ''}<span>${label}</span></button>`;
+  const iconButton = (act, label, ico, cls) => `<button type="button" class="wt-icon-btn${cls ? ' ' + cls : ''}" data-act="${act}" aria-label="${label}" title="${label}">${icon(ico)}</button>`;
+
   function render() {
     if (!active || !pop) return;
     const a = active;
     const saved = savedFor(a.ctx, a.index);
-    const head = `<span class="wt-pop__word">${esc(a.word)}</span>`;
-    let body = '';
+    const word = `<span class="wt-word">${esc(a.word)}</span>`;
+    const error = a.error ? `<div class="wt-error" role="alert">${esc(a.error)}</div>` : '';
+    let html = '';
 
     if (a.state === 'loading') {
-      body = `<span class="wt-pop__muted">در حال ترجمه…</span>
-              <button type="button" class="wt-btn" data-act="close">لغو</button>`;
+      html = `<div class="wt-row">${word}
+                <span class="wt-loading"><span class="wt-dots" aria-hidden="true"><i></i><i></i><i></i></span>در حال ترجمه…</span>
+                <span class="wt-tools">${iconButton('close', 'لغو', 'close')}</span>
+              </div>`;
     } else if (a.state === 'edit') {
-      body = `
-        ${a.proposed ? '<div class="wt-pop__hint">پیشنهاد — هنوز ذخیره نشده</div>' : ''}
-        <input type="text" class="wt-pop__input" value="${esc(a.draft)}" maxlength="${MAX_LEN}" autocomplete="off" spellcheck="false" aria-label="ترجمهٔ کلمه">
-        ${a.error ? `<div class="wt-pop__error">${esc(a.error)}</div>` : ''}
-        <div class="wt-pop__row">
-          <button type="button" class="wt-btn wt-btn--primary" data-act="confirm">تأیید</button>
-          <button type="button" class="wt-btn" data-act="ai">${a.proposed ? 'تلاش دوباره' : 'ترجمه با هوش مصنوعی'}</button>
-          <button type="button" class="wt-btn" data-act="cancel">انصراف</button>
-        </div>`;
+      html = `<div class="wt-row">${word}${a.proposed ? `<span class="wt-chip">${icon('sparkle')}پیشنهاد · هنوز ذخیره نشده</span>` : ''}</div>
+              <input type="text" class="wt-input" value="${esc(a.draft)}" maxlength="${MAX_LEN}" autocomplete="off" spellcheck="false" aria-label="ترجمهٔ کلمه">
+              ${error}
+              <div class="wt-actions">
+                ${button('confirm', 'تأیید', 'check', 'wt-btn--primary')}
+                ${a.proposed ? button('ai', 'تلاش دوباره', 'retry') : button('ai', 'ترجمه با هوش مصنوعی', 'sparkle')}
+                ${button('cancel', 'انصراف')}
+              </div>`;
     } else if (saved) {
-      body = `<span class="wt-pop__text">${esc(saved.translation)}</span>
-              ${loggedIn ? `<button type="button" class="wt-btn" data-act="edit">ویرایش</button>
-              <button type="button" class="wt-btn wt-btn--danger" data-act="delete">حذف</button>` : ''}`;
+      html = `<div class="wt-row">${word}
+                <span class="wt-result">${esc(saved.translation)}</span>
+                ${loggedIn ? `<span class="wt-tools">${iconButton('edit', 'ویرایش', 'pencil')}${iconButton('delete', 'حذف', 'trash', 'wt-icon-btn--danger')}</span>` : ''}
+              </div>`;
     } else if (loggedIn) {
-      body = `${a.error ? `<div class="wt-pop__error">${esc(a.error)}</div>` : ''}
-              <div class="wt-pop__row">
-                <button type="button" class="wt-btn wt-btn--primary" data-act="ai">ترجمه با هوش مصنوعی</button>
-                <button type="button" class="wt-btn" data-act="manual">نوشتن دستی</button>
+      html = `${error}
+              <div class="wt-row">${word}
+                ${button('ai', 'ترجمه با هوش مصنوعی', 'sparkle', 'wt-btn--primary')}
+                ${iconButton('manual', 'نوشتن دستی', 'pencil')}
               </div>`;
     } else {
-      body = `<span class="wt-pop__muted">ترجمه‌ای ثبت نشده است.</span>`;
+      html = `<div class="wt-row">${word}<span class="wt-muted">ترجمه‌ای ثبت نشده است.</span></div>`;
     }
 
-    pop.innerHTML = `<div class="wt-pop__main">${head}${body}</div>`;
+    pop.dataset.state = a.state;
+    pop.innerHTML = `<div class="wt-pop__main">${html}</div>`;
     wire();
     place();
     if (a.state === 'edit') {
-      const input = pop.querySelector('.wt-pop__input');
+      const input = pop.querySelector('.wt-input');
       if (input && document.activeElement !== input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
     }
   }
@@ -234,9 +256,9 @@ const WordTranslate = (function () {
     pop.querySelectorAll('[data-act]').forEach((b) => {
       b.addEventListener('click', () => act(b.getAttribute('data-act')));
     });
-    const input = pop.querySelector('.wt-pop__input');
+    const input = pop.querySelector('.wt-input');
     if (input) {
-      input.addEventListener('input', () => { active.draft = input.value; if (active.error) { active.error = ''; const e = pop.querySelector('.wt-pop__error'); if (e) e.remove(); } });
+      input.addEventListener('input', () => { active.draft = input.value; if (active.error) { active.error = ''; const e = pop.querySelector('.wt-error'); if (e) { e.remove(); place(); } } });
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); act('confirm'); }
       });
@@ -320,23 +342,40 @@ const WordTranslate = (function () {
     requestAnimationFrame(() => { rafPending = false; place(); });
   }
 
+  // The lowest y the popup may reach: above the floating tab bar on phones.
+  function bottomLimit() {
+    const vh = window.innerHeight;
+    const bar = document.querySelector('.mobile-tabbar');
+    if (bar && bar.getClientRects().length) {
+      const top = bar.getBoundingClientRect().top;
+      if (top > 0 && top < vh) return top - 8;
+    }
+    return vh - 8;
+  }
+
   function place() {
     if (!active || !pop) return;
     const rect = active.span.getBoundingClientRect();
-    const vw = window.innerWidth; const vh = window.innerHeight;
-    const offscreen = rect.bottom < 0 || rect.top > vh;
+    const vw = window.innerWidth;
+    const limit = bottomLimit();
+    const offscreen = rect.bottom < 0 || rect.top > limit;
     pop.style.visibility = offscreen ? 'hidden' : 'visible';
 
     const pw = pop.offsetWidth; const ph = pop.offsetHeight;
     let x = rect.left + rect.width / 2 - pw / 2;
     x = Math.max(8, Math.min(x, vw - pw - 8));
+
+    // Prefer below the word; go above it only when below does not fit.
     let y = rect.bottom + 6;
     let above = false;
-    if (y + ph > vh - 8 && rect.top - ph - 6 >= 8) { y = rect.top - ph - 6; above = true; }
+    if (y + ph > limit) {
+      if (rect.top - ph - 6 >= 8) { y = rect.top - ph - 6; above = true; }
+      else y = Math.max(8, limit - ph);   // neither side fits: stay inside the screen
+    }
     pop.style.left = x + 'px';
     pop.style.top = y + 'px';
     pop.classList.toggle('is-above', above);
-    const arrow = Math.max(12, Math.min(rect.left + rect.width / 2 - x, pw - 12));
+    const arrow = Math.max(14, Math.min(rect.left + rect.width / 2 - x, pw - 14));
     pop.style.setProperty('--wt-arrow-x', arrow + 'px');
   }
 

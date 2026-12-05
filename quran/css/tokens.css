@@ -27,6 +27,12 @@
   --success: #6fc0c4;
   --on-accent: #0f2427;
 
+  /* Word-by-word translation: the tapped word lights up like a neon tube */
+  --word-glow-core: #ffffff;                 /* white-hot centre of the tube */
+  --word-glow: #b8f7fb;                      /* colour of the lit letters */
+  --word-glow-halo: rgba(60, 220, 232, 0.95);
+  --word-glow-soft: rgba(60, 220, 232, 0.5);
+
   --radius-sm: 10px;
   --radius-md: 16px;
   --radius-lg: 26px;
@@ -52,6 +58,7 @@
   --glass-blur-strong: none;
   --shadow-glass: 0 6px 18px rgba(8, 12, 15, 0.28);
   --shadow-glass-lg: 0 18px 44px rgba(8, 12, 15, 0.45);
+  --shadow-ink: rgba(8, 12, 15, 0.5);
   --shadow-card: var(--shadow-glass);
 
   /* Text-dense surfaces */
@@ -86,8 +93,14 @@
   --success: #2b6a70;
   --on-accent: #ffffff;
 
+  --word-glow-core: rgba(43, 150, 160, 0.35); /* no white-hot centre on a light page */
+  --word-glow: #1a6169;
+  --word-glow-halo: rgba(43, 150, 160, 0.6);
+  --word-glow-soft: rgba(43, 150, 160, 0.28);
+
   --shadow-glass: 0 6px 18px rgba(70, 55, 45, 0.12);
   --shadow-glass-lg: 0 18px 44px rgba(70, 55, 45, 0.2);
+  --shadow-ink: rgba(70, 55, 45, 0.24);
 
   --read-bg: #f6f1ec;
   --read-bg-strong: #ffffff;
