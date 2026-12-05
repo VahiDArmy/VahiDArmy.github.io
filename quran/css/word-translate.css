@@ -1,0 +1,82 @@
+/* ==========================================================================
+   Word-by-word translation — clickable words + compact popup
+   ========================================================================== */
+.qw {
+  cursor: pointer;
+  border-radius: 6px;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .15s ease;
+}
+.qw:hover { background: var(--neon-glow); }
+.qw:focus-visible { outline: 2px solid var(--neon); outline-offset: 1px; }
+.qw.is-active { background: var(--neon-glow); box-shadow: 0 0 0 2px var(--neon-glow); }
+/* A confirmed translation exists for this word: faint dotted baseline */
+.qw.has-tr {
+  background-image: repeating-linear-gradient(to left, var(--neon) 0 3px, transparent 3px 6px);
+  background-size: 100% 2px;
+  background-position: 0 94%;
+  background-repeat: no-repeat;
+}
+.qw.has-tr:hover, .qw.has-tr.is-active { background-color: var(--neon-glow); }
+
+.wt-pop {
+  position: fixed;
+  z-index: 260;
+  max-width: min(300px, calc(100vw - 16px));
+  min-width: 120px;
+  padding: 8px 10px;
+  background: var(--card-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-glass-lg);
+  font-size: .85rem;
+  line-height: 1.6;
+}
+.wt-pop[hidden] { display: none; }
+/* little arrow pointing at the word */
+.wt-pop::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: calc(var(--wt-arrow-x, 50%) - 5px);
+  width: 8px; height: 8px;
+  background: inherit;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+.wt-pop.is-above::before {
+  top: auto; bottom: -5px;
+  border-top: 0; border-left: 0;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+.wt-pop__main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.wt-pop__word { font-family: var(--font-quran); font-size: 1.05rem; color: var(--text-faint); }
+.wt-pop__text { font-weight: 700; color: var(--text); }
+.wt-pop__muted { color: var(--text-faint); font-size: .8rem; }
+.wt-pop__hint { flex-basis: 100%; font-size: .72rem; color: var(--violet); }
+.wt-pop__error { flex-basis: 100%; font-size: .76rem; color: var(--danger); }
+.wt-pop__row { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.wt-pop__input {
+  flex: 1 1 140px; min-width: 0;
+  padding: 6px 10px;
+  font-family: inherit; font-size: 16px; /* 16px keeps iOS from zooming in */
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.wt-pop__input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--neon-glow); }
+
+.wt-btn {
+  padding: 3px 10px;
+  font-family: inherit; font-size: .76rem; font-weight: 600;
+  color: var(--text-dim); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 999px;
+  cursor: pointer;
+}
+.wt-btn:hover { color: var(--text); border-color: var(--neon); }
+.wt-btn--primary { color: var(--on-accent); background: var(--neon); border-color: var(--neon); }
+.wt-btn--primary:hover { color: var(--on-accent); filter: brightness(1.08); }
+.wt-btn--danger { color: var(--danger); }
+.wt-btn--danger:hover { border-color: var(--danger); color: var(--danger); }
