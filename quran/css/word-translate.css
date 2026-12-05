@@ -162,25 +162,30 @@
 .wt-muted  { color: var(--text-faint); font-size: .8rem; }
 .wt-tools  { display: inline-flex; gap: 2px; margin-inline-start: auto; }
 
-.wt-chip {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 1px 9px;
-  font-size: .7rem; font-weight: 600;
-  color: var(--violet);
-  background: var(--violet-glow);
-  border-radius: 999px;
-}
-
 .wt-error {
-  padding: 5px 10px;
-  font-size: .76rem;
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 6px 10px;
+  font-size: .78rem;
+  line-height: 1.55;
   color: var(--danger);
   background: rgba(240, 120, 127, .12);
   border-radius: 10px;
 }
 [data-theme="light"] .wt-error { background: rgba(194, 56, 76, .1); }
+/* the exact technical reason: small, selectable, never cut off */
+.wt-error code {
+  font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: start;
+  color: inherit;
+  opacity: .85;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
 
-.wt-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* input + confirm button on one line */
+.wt-field { display: flex; align-items: center; gap: 8px; }
+.wt-field .wt-input { flex: 1 1 auto; min-width: 0; }
 
 /* ---------- controls ---------- */
 .wt-ico { flex: none; }
@@ -239,7 +244,6 @@
 .wt-input:focus { outline: none; border-color: var(--neon); box-shadow: 0 0 0 3px var(--neon-glow); }
 
 /* three pulsing dots while the model works */
-.wt-loading { display: inline-flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: .8rem; }
 .wt-dots { display: inline-flex; gap: 4px; }
 .wt-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--neon); opacity: .5; }
 @media (prefers-reduced-motion: no-preference) {

@@ -412,6 +412,16 @@ const Store = (function () {
   }
 
   // ---------- ترجمهٔ کلمه‌به‌کلمه ----------
+  // An error with two parts: `message` is a short Persian sentence for the
+  // person, `detail` is the exact technical reason (status code, server text…).
+  function wordError(message, detail, status) {
+    const err = new Error(message);
+    err.isWordError = true;
+    err.detail = detail || '';
+    err.status = status || null;
+    return err;
+  }
+
   // Only translations the person confirmed are stored. Key: surah + ayah + word position.
   async function getWordTranslations(surah, ayah) {
     const { data, error } = await sb.from('word_translations').select('word_index, word_ar, translation').eq('surah', surah).eq('ayah', ayah);
@@ -421,7 +431,7 @@ const Store = (function () {
 
   async function saveWordTranslation({ surah, ayah, wordIndex, word, translation, model }) {
     const { data: { session } } = await sb.auth.getSession();
-    if (!session?.user?.id) throw new Error('برای ثبت ترجمه باید وارد حساب شوید');
+    if (!session?.user?.id) throw wordError('برای ثبت ترجمه باید وارد حساب شوید');
     const { data, error } = await sb.from('word_translations').upsert({
       surah, ayah, word_index: wordIndex, word_ar: word, translation, model: model || null,
       user_id: session.user.id, updated_at: new Date().toISOString(),
@@ -435,26 +445,64 @@ const Store = (function () {
     if (error) throw error;
   }
 
+  // The browser reports every network-level failure as the same "Failed to
+  // fetch". This works out which one it really is.
+  async function explainNetworkFailure(url, original) {
+    const reason = String((original && original.message) || original);
+    const detail = `${reason} — POST ${url}`;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return wordError('دستگاه به اینترنت وصل نیست', detail);
+    }
+    // Does the project answer at all? (no-cors: any HTTP answer counts, only a
+    // real network failure rejects.)
+    let hostReachable = true;
+    try { await fetch(`${CONFIG.SUPABASE_URL}/auth/v1/health`, { mode: 'no-cors' }); } catch (e) { hostReachable = false; }
+    if (!hostReachable) {
+      return wordError('به سرور Supabase نمی‌رسد؛ اینترنت یا فیلترشکن را بررسی کنید', detail);
+    }
+    return wordError('تابع «word-translate» روی Supabase پاسخ نمی‌دهد؛ یا ساخته نشده یا هنگام اجرا خطا می‌دهد', detail);
+  }
+
+  function summaryForStatus(status) {
+    if (status === 401 || status === 403) return 'نشست شما معتبر نیست؛ دوباره وارد شوید';
+    if (status === 404) return 'تابع «word-translate» روی Supabase پیدا نشد';
+    if (status === 429) return 'تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید';
+    if (status >= 500) return 'سرور خطا برگرداند';
+    return 'پاسخ نامعتبر از سرور';
+  }
+
   // Asks the model for a PROPOSAL. Nothing is saved until the person confirms it.
   async function proposeWordTranslation({ surah, ayah, words, index, ayahTranslation, model, signal }) {
     const { data: { session } } = await sb.auth.getSession();
-    if (!session?.access_token) throw new Error('برای ترجمه با هوش مصنوعی باید وارد حساب شوید');
+    if (!session?.access_token) throw wordError('برای ترجمه با هوش مصنوعی باید وارد حساب شوید');
+
+    const url = `${CONFIG.SUPABASE_URL}/functions/v1/word-translate`;
     let res;
+    let text;
     try {
-      res = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/word-translate`, {
+      res = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}`, 'apikey': CONFIG.SUPABASE_ANON_KEY },
         body: JSON.stringify({ surah, ayah, words, index, ayahTranslation, model }),
         signal,
       });
+      text = await res.text();
     } catch (e) {
       if (e && e.name === 'AbortError') throw e;
-      throw new Error('ارتباط با سرور برقرار نشد');
+      throw await explainNetworkFailure(url, e);
     }
+
     let json = null;
-    try { json = await res.json(); } catch (e) {}
-    if (!res.ok || !json || typeof json.translation !== 'string') {
-      throw new Error((json && json.error) || 'پاسخی دریافت نشد');
+    try { json = JSON.parse(text); } catch (e) {}
+
+    if (!res.ok) {
+      // our function answers { error, detail }; Supabase's own gateway answers { message } or { msg }
+      const said = json && (json.detail || json.message || json.msg || json.error_description);
+      const summary = (json && typeof json.error === 'string' && json.error) || summaryForStatus(res.status);
+      throw wordError(summary, `HTTP ${res.status}${said ? ' — ' + said : (!json && text ? ' — ' + text.slice(0, 200) : '')}`, res.status);
+    }
+    if (!json || typeof json.translation !== 'string') {
+      throw wordError('پاسخ نامعتبر از سرور', `HTTP ${res.status} — ${String(text).slice(0, 200) || 'empty body'}`, res.status);
     }
     return { translation: json.translation, model: json.model || null };
   }

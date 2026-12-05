@@ -1,11 +1,14 @@
 // Proposes a Persian translation for ONE Quranic word.
-// The answer is only a proposal: the site saves nothing until the person confirms.
+// The answer is only a proposal: the site saves nothing until the person confirms it.
 //
-// Deploy:   supabase functions deploy word-translate
-// Secrets:  supabase secrets set OPENROUTER_API_KEY=...
-// (SUPABASE_URL and SUPABASE_ANON_KEY are provided automatically.)
-
-import { createClient } from 'npm:@supabase/supabase-js@2';
+// Setup in the Supabase dashboard:
+//   1. Edge Functions → Deploy a new function → name it exactly "word-translate"
+//   2. Paste this whole file and deploy
+//   3. Edge Functions → Secrets → add OPENROUTER_API_KEY (skip if it already exists)
+//
+// There are no imports on purpose: nothing can fail while the function starts,
+// and every failure below answers with JSON { error, detail } plus CORS headers,
+// so the site can show exactly what went wrong.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -27,8 +30,42 @@ Rules
 5. Write plain, current Persian that reads naturally when joined with its neighbours. Do not copy neighbouring words from the reference translation.
 6. Reply with only a JSON object: {"translation": "<Persian text>"}. The value contains Persian words only: no Latin letters, no digits, no quotation marks, brackets or colons, no final punctuation, no line breaks.`;
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+function reply(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  });
+}
+
+// error: a short Persian sentence for the person; detail: the raw technical reason.
+function fail(status: number, error: string, detail?: string): Response {
+  return reply({ error, detail }, status);
+}
+
+// Only a signed-in user may spend model quota.
+async function signedInUser(req: Request): Promise<string | null> {
+  const auth = req.headers.get('Authorization') ?? '';
+  if (!/^bearer\s+\S+/i.test(auth)) return 'no Authorization header';
+  const base = Deno.env.get('SUPABASE_URL');
+  if (!base) return 'SUPABASE_URL is not available to the function';
+  const apikey = Deno.env.get('SUPABASE_ANON_KEY') ?? req.headers.get('apikey') ?? '';
+  const res = await fetch(`${base}/auth/v1/user`, { headers: { Authorization: auth, apikey } });
+  if (!res.ok) return `auth server answered ${res.status}`;
+  const user = await res.json().catch(() => null);
+  return user?.id ? null : 'the token does not belong to a user';
+}
+
+function problemWith(body: any): string | null {
+  if (!body || typeof body !== 'object') return 'body must be a JSON object';
+  const { surah, ayah, words, index } = body;
+  if (!Number.isInteger(surah) || surah < 1 || surah > 114) return 'surah must be a number from 1 to 114';
+  if (!Number.isInteger(ayah) || ayah < 1) return 'ayah must be a positive number';
+  if (!Array.isArray(words) || words.length < 1 || words.length > 250) return 'words must be a list of 1 to 250 items';
+  if (!words.every((w: unknown) => typeof w === 'string' && w.length > 0 && w.length <= 60)) {
+    return 'every word must be text of 1 to 60 characters';
+  }
+  if (!Number.isInteger(index) || index < 0 || index >= words.length) return 'index is outside the list of words';
+  return null;
 }
 
 function extractTranslation(content: string): string | null {
@@ -45,32 +82,21 @@ function extractTranslation(content: string): string | null {
   }
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (req.method !== 'POST') return json({ error: 'درخواست نامعتبر است' }, 405);
+async function handle(req: Request): Promise<Response> {
+  if (req.method !== 'POST') return fail(405, 'درخواست نامعتبر است', `method ${req.method} is not allowed`);
 
-  // Only signed-in users may spend model quota.
-  const authHeader = req.headers.get('Authorization') ?? '';
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: userData } = await supabase.auth.getUser();
-  if (!userData?.user) return json({ error: 'برای ترجمه باید وارد حساب شوید' }, 401);
+  const authProblem = await signedInUser(req);
+  if (authProblem) return fail(401, 'برای ترجمه باید وارد حساب شوید', authProblem);
 
   let body: any;
-  try { body = await req.json(); } catch { return json({ error: 'درخواست نامعتبر است' }, 400); }
+  try { body = await req.json(); } catch { return fail(400, 'درخواست نامعتبر است', 'the body is not valid JSON'); }
+  const problem = problemWith(body);
+  if (problem) return fail(400, 'درخواست نامعتبر است', problem);
 
-  const { surah, ayah, words, index, ayahTranslation, model } = body ?? {};
-  if (
-    !Number.isInteger(surah) || surah < 1 || surah > 114 ||
-    !Number.isInteger(ayah) || ayah < 1 ||
-    !Array.isArray(words) || words.length < 1 || words.length > 250 ||
-    !words.every((w: unknown) => typeof w === 'string' && w.length > 0 && w.length <= 60) ||
-    !Number.isInteger(index) || index < 0 || index >= words.length
-  ) {
-    return json({ error: 'درخواست نامعتبر است' }, 400);
-  }
+  const key = Deno.env.get('OPENROUTER_API_KEY');
+  if (!key) return fail(500, 'کلید سرویس هوش مصنوعی روی سرور تنظیم نشده است', 'the secret OPENROUTER_API_KEY is not set');
 
+  const { surah, ayah, words, index, ayahTranslation, model } = body;
   const modelId = typeof model === 'string' && /^[\w\-./:]{1,100}$/.test(model) ? model : DEFAULT_MODEL;
   const reference = typeof ayahTranslation === 'string' ? ayahTranslation.slice(0, 1500) : '';
 
@@ -86,10 +112,7 @@ Deno.serve(async (req) => {
   try {
     res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${Deno.env.get('OPENROUTER_API_KEY')}`,
-      },
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
       body: JSON.stringify({
         model: modelId,
         temperature: 0.1,
@@ -101,16 +124,37 @@ Deno.serve(async (req) => {
       }),
       signal: AbortSignal.timeout(30000),
     });
-  } catch {
-    return json({ error: 'پاسخی از مدل نرسید؛ دوباره تلاش کنید' }, 504);
+  } catch (e) {
+    return fail(504, 'پاسخی از مدل نرسید', `${modelId}: ${e instanceof Error ? e.message : e}`);
   }
 
-  if (!res.ok) return json({ error: 'مدل در دسترس نیست؛ دوباره تلاش کنید یا مدل دیگری برگزینید' }, 502);
+  const raw = await res.text();
+  if (!res.ok) return fail(502, 'سرویس هوش مصنوعی خطا برگرداند', `OpenRouter ${res.status}, model ${modelId}: ${raw.slice(0, 300)}`);
 
-  const data = await res.json().catch(() => null);
-  const content = data?.choices?.[0]?.message?.content;
-  const translation = typeof content === 'string' ? extractTranslation(content) : null;
-  if (!translation) return json({ error: 'پاسخ مناسبی دریافت نشد؛ دوباره تلاش کنید' }, 502);
+  let data: any = null;
+  try { data = JSON.parse(raw); } catch { /* handled below */ }
+  // OpenRouter reports some provider failures inside a 200 answer
+  if (data?.error) return fail(502, 'سرویس هوش مصنوعی خطا برگرداند', `OpenRouter, model ${modelId}: ${JSON.stringify(data.error).slice(0, 300)}`);
 
-  return json({ translation, model: data?.model ?? modelId });
+  const choice = data?.choices?.[0];
+  const content = choice?.message?.content;
+  if (typeof content !== 'string' || !content.trim()) {
+    return fail(502, 'مدل پاسخ خالی داد', `model ${data?.model ?? modelId}, finish_reason ${choice?.finish_reason ?? 'unknown'}`);
+  }
+
+  const translation = extractTranslation(content);
+  if (!translation) return fail(502, 'پاسخ مدل قابل استفاده نبود', `the model said: ${content.slice(0, 200)}`);
+
+  return reply({ translation, model: data?.model ?? modelId });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  try {
+    return await handle(req);
+  } catch (e) {
+    // Without this, an unexpected error would answer without CORS headers and
+    // the browser would only report a vague network failure.
+    return fail(500, 'خطای داخلی در تابع ترجمه', e instanceof Error ? e.message : String(e));
+  }
 });
