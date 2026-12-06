@@ -1,5 +1,4 @@
 import { getSetting, setSetting, exportWorkspace, importWorkspace, clearAll } from '../db.js';
-import { lockVault, isUnlocked } from '../crypto.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 let container = null;
@@ -38,7 +37,6 @@ async function renderUI() {
             <button class="btn btn-block" data-action="import">⤒ Import workspace</button>
             <input type="file" id="file-import" accept="application/json" hidden>
           </div>
-          ${!isUnlocked() ? `<p class="muted" style="font-size:12px; margin-top:8px;">⚠️ Vault is locked. Export will not decrypt keys.</p>` : ''}
         </div>
         <div class="card">
           <h3 class="card__title">Install</h3>
@@ -50,7 +48,7 @@ async function renderUI() {
           <p class="card__sub" style="margin-bottom:10px;">Irreversible actions. All local data will be wiped.</p>
           <button class="btn btn-danger btn-block" data-action="wipe">Delete all data</button>
         </div>
-        <div class="muted center" style="font-size:12px; padding:12px 0;">AI Key Lab · v0.6 · Local-first, zero server</div>
+        <div class="muted center" style="font-size:12px; padding:12px 0;">AI Key Lab · v0.8 · Local-first, zero server</div>
       </div>
     </div>
   `;
@@ -97,7 +95,6 @@ function wireEvents() {
       if (confirm('Delete EVERYTHING permanently? Keys, threads, prompts, results — all gone.')) {
         if (confirm('Are you absolutely sure? This cannot be undone.')) {
           await clearAll();
-          lockVault();
           App.toast('All data deleted', { type: 'info' });
           setTimeout(() => location.reload(), 800);
         }

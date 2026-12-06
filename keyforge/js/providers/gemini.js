@@ -1,32 +1,22 @@
-/* AI Key Lab — Google Gemini Adapter
-   Handles native Google AI Studio API endpoints and thinking configs.
-   Filters out non-text models (TTS, embeddings, etc.) from the chat list.
-*/
-
-import { parseErrorResponse } from './base.js';
+import { parseErrorResponse, safeFetch } from './base.js';
 
 export const id = 'gemini';
 export const name = 'Google Gemini';
 export const baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
 
 export async function fetchModels(apiKey) {
-  const res = await fetch(`${baseUrl}/models?key=${apiKey}`);
+  const res = await safeFetch(`${baseUrl}/models?key=${apiKey}`);
   if (!res.ok) throw await parseErrorResponse(res);
   
   const data = await res.json();
   return data.models
     .filter(m => {
-      // Must support generateContent
       if (!m.supportedGenerationMethods?.includes('generateContent')) return false;
-      
       const modelId = m.name.toLowerCase();
-      
-      // Exclude TTS, embedding, and image-specific models
       if (modelId.includes('tts')) return false;
       if (modelId.includes('embedding')) return false;
       if (modelId.includes('aqa')) return false;
       if (modelId.includes('imagen')) return false;
-      
       return true;
     })
     .map(m => ({
@@ -43,7 +33,6 @@ export async function fetchModels(apiKey) {
 }
 
 export async function* chatStream(apiKey, { model, messages, reasoningEnabled = true }) {
-  // Convert standard OpenAI messages to Gemini format
   const contents = messages.map(m => ({
     role: m.role === 'assistant' ? 'model' : 'user',
     parts: [{ text: m.content }]
@@ -51,12 +40,11 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
 
   const payload = { contents };
   
-  // Gemini thinking / reasoning support
   if (reasoningEnabled && (model.includes('thinking') || model.includes('gemini-2.5'))) {
     payload.generationConfig = { thinkingConfig: { includeThoughts: true } };
   }
 
-  const res = await fetch(`${baseUrl}/models/${model}:streamGenerateContent?key=${apiKey}&alt=sse`, {
+  const res = await safeFetch(`${baseUrl}/models/${model}:streamGenerateContent?key=${apiKey}&alt=sse`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -101,7 +89,7 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
                }
              }
           }
-        } catch (e) { /* ignore partial json */ }
+        } catch (e) { /* ignore */ }
       }
     }
   }
@@ -111,8 +99,6 @@ export async function testKey(apiKey) {
   const start = performance.now();
   try {
     const models = await fetchModels(apiKey);
-    
-    // Prioritize known fast, text-capable models for testing
     const testModel = models.find(m => m.id === 'gemini-1.5-flash')
                    || models.find(m => m.id === 'gemini-2.0-flash')
                    || models.find(m => m.id.includes('flash'))
@@ -120,7 +106,7 @@ export async function testKey(apiKey) {
                    
     if (!testModel) throw new Error('No suitable text models found for this API key.');
 
-    const res = await fetch(`${baseUrl}/models/${testModel.id}:generateContent?key=${apiKey}`, {
+    const res = await safeFetch(`${baseUrl}/models/${testModel.id}:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -130,7 +116,6 @@ export async function testKey(apiKey) {
     });
 
     if (!res.ok) throw await parseErrorResponse(res);
-    
     return { success: true, latency: Math.round(performance.now() - start), model: testModel.id };
   } catch (err) {
     return { success: false, latency: Math.round(performance.now() - start), error: err.message, type: err.type };

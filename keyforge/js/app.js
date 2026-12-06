@@ -1,4 +1,4 @@
-/* AI Key Lab — app bootstrap (Phase 5) */
+/* AI Key Lab — app bootstrap (Phase 8: No Crypto) */
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -24,7 +24,7 @@ const el = {
 const state = {
   view: 'chat',
   installed: false,
-  vault: { locked: true, configured: false },
+  vault: { locked: false, configured: true },
 };
 
 const VIEW_META = {
@@ -72,8 +72,7 @@ const App = {
     const dot = el.vaultDot;
     dot.className = 'dot';
     if (!configured) { dot.classList.add('dot--muted'); el.vaultLabel.textContent = 'No keys'; }
-    else if (locked) { dot.classList.add('dot--warn'); el.vaultLabel.textContent = 'Locked'; }
-    else { dot.classList.add('dot--ok'); el.vaultLabel.textContent = 'Unlocked'; }
+    else { dot.classList.add('dot--ok'); el.vaultLabel.textContent = 'Keys Saved'; }
     if (label) el.vaultLabel.textContent = label;
   },
 
@@ -143,7 +142,6 @@ const COMMANDS = [
   { id: 'nav-vault',    label: 'Go to Vault',           run: () => App.navigate('vault') },
   { id: 'nav-prompts',  label: 'Go to Prompt Library',  run: () => App.navigate('prompts') },
   { id: 'nav-settings', label: 'Go to Settings',        run: () => App.navigate('settings') },
-  { id: 'lock-vault',   label: 'Lock vault',            run: () => { import('./crypto.js').then((m) => m.lockVault()); App.toast('Vault locked', { type: 'info' }); App.navigate('vault'); } },
   { id: 'toast-test',   label: 'Show a test toast',     run: () => App.toast('Palette is working', { type: 'ok' }) },
 ];
 
@@ -250,7 +248,7 @@ async function registerViews() {
 window.addEventListener('hashchange', onHashChange);
 
 (async function boot() {
-  App.setVaultStatus({ locked: true, configured: false });
+  App.setVaultStatus({ locked: false, configured: true });
   await registerViews();
   const initial = (location.hash || '#chat').slice(1);
   renderView(VIEW_META[initial] ? initial : 'chat', { force: true });

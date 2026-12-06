@@ -1,11 +1,11 @@
-import { parseErrorResponse } from './base.js';
+import { parseErrorResponse, safeFetch } from './base.js';
 
 export const id = 'groq';
 export const name = 'Groq';
 export const baseUrl = 'https://api.groq.com/openai/v1';
 
 export async function fetchModels(apiKey) {
-  const res = await fetch(`${baseUrl}/models`, {
+  const res = await safeFetch(`${baseUrl}/models`, {
     headers: { 'Authorization': `Bearer ${apiKey}` }
   });
   if (!res.ok) throw await parseErrorResponse(res);
@@ -28,7 +28,7 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
   const payload = { model, messages, stream: true };
   if (reasoningEnabled) payload.reasoning_effort = 'medium';
 
-  const res = await fetch(`${baseUrl}/chat/completions`, {
+  const res = await safeFetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -55,7 +55,6 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
         
         try {
           const data = JSON.parse(dataStr);
-          
           if (data.x_groq && data.x_groq.usage) {
             yield { type: 'usage', usage: data.x_groq.usage };
           } else if (data.usage) {
@@ -79,7 +78,7 @@ export async function testKey(apiKey) {
     const models = await fetchModels(apiKey);
     const testModel = models.find(m => m.id.includes('llama-3.1-8b')) || models[0];
     
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await safeFetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: testModel.id, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: 5 })

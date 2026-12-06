@@ -1,5 +1,4 @@
 import { listSecrets, putTestResult, ulid } from '../db.js';
-import { isUnlocked, decryptJSON } from '../crypto.js';
 import { testKey as runProviderTest } from '../providers/index.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -13,22 +12,8 @@ let batchId = null;
 
 export default async function renderLab(target) {
   container = target;
-  if (!isUnlocked()) { renderLocked(); return; }
   secrets = await listSecrets();
   renderUI();
-}
-
-function renderLocked() {
-  container.innerHTML = `
-    <div class="view__scroll">
-      <div class="empty">
-        <div class="empty__orb" aria-hidden="true"></div>
-        <h1 class="empty__title">Vault locked</h1>
-        <p class="empty__sub">Unlock the vault to run batch tests against your keys.</p>
-        <button class="btn btn-primary" data-goto="vault">Go to Vault</button>
-      </div>
-    </div>
-  `;
 }
 
 function renderUI() {
@@ -137,8 +122,7 @@ async function runBatch() {
     renderResults();
 
     try {
-      const { apiKey } = await decryptJSON(secret.envelope);
-      const res = await runProviderTest(secret.provider, apiKey);
+      const res = await runProviderTest(secret.provider, secret.apiKey);
       if (res.success) {
         entry.status = 'pass';
         entry.latency = res.latency;

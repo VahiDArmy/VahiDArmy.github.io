@@ -1,9 +1,6 @@
 import {
-  getSetting, setSetting, listSecrets, putSecret, deleteSecret, countSecrets, ulid,
+  listSecrets, putSecret, deleteSecret, ulid,
 } from '../db.js';
-import {
-  createVault, unlockVault, lockVault, isUnlocked, encryptJSON, decryptJSON, passphraseStrength,
-} from '../crypto.js';
 import { testKey as runProviderTest } from '../providers/index.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -31,176 +28,12 @@ const PROVIDER_PRESETS = [
 
 export default async function renderVault(target) {
   container = target;
-  container.innerHTML = renderLoading();
-  await refresh();
-}
-
-async function refresh() {
-  const salt = await getSetting('vault.salt', null);
-  const verifier = await getSetting('vault.verifier', null);
-  const configured = !!(salt && verifier);
-
-  if (!configured) {
-    App.setVaultStatus({ locked: false, configured: false });
-    renderSetup();
-    return;
-  }
-
-  if (!isUnlocked()) {
-    App.setVaultStatus({ locked: true, configured: true });
-    renderLocked();
-    return;
-  }
-
-  App.setVaultStatus({ locked: false, configured: true });
+  App.setVaultStatus({ locked: false, configured: true }); // Always unlocked now
   secrets = await listSecrets();
-  renderUnlocked();
+  renderUI();
 }
 
-function renderLoading() {
-  return `<div class="view__scroll"><div class="stack"><div class="shimmer" style="height:64px"></div><div class="shimmer" style="height:120px"></div><div class="shimmer" style="height:120px"></div></div></div>`;
-}
-
-function renderSetup() {
-  container.innerHTML = `
-    <div class="view__scroll">
-      <div class="empty">
-        <div class="empty__orb" aria-hidden="true"></div>
-        <h1 class="empty__title">Create your vault</h1>
-        <p class="empty__sub">API keys are encrypted at rest with AES-GCM 256-bit and a passphrase you choose. The passphrase is never stored anywhere. If you forget it, the keys cannot be recovered.</p>
-        <button class="btn btn-primary btn-block" data-action="setup-start">Set passphrase</button>
-        <p class="muted" style="font-size:12px">${PROVIDER_PRESETS.length} providers supported</p>
-      </div>
-    </div>
-  `;
-  container.addEventListener('click', (e) => {
-    if (e.target.closest('[data-action="setup-start"]')) renderSetupForm();
-  }, { once: true });
-}
-
-function renderSetupForm() {
-  container.innerHTML = `
-    <div class="view__scroll">
-      <div class="stack">
-        <div class="card card--pad-lg">
-          <h2 class="card__title">Choose a passphrase</h2>
-          <p class="card__sub" style="margin-bottom:14px">Minimum 8 characters. Longer is stronger. There is no recovery.</p>
-          <div class="stack-sm">
-            <div class="field">
-              <label class="field__label" for="vault-pass">Passphrase</label>
-              <input class="input" id="vault-pass" type="password" autocomplete="new-password" placeholder="At least 8 characters" />
-              <div class="field__hint" id="vault-strength">—</div>
-            </div>
-            <div class="field">
-              <label class="field__label" for="vault-pass2">Confirm passphrase</label>
-              <input class="input" id="vault-pass2" type="password" autocomplete="new-password" placeholder="Repeat passphrase" />
-            </div>
-            <div class="field__hint" style="color:var(--warn)">⚠️ If you forget this passphrase, your keys cannot be recovered.</div>
-            <div class="row" style="gap:10px;margin-top:6px">
-              <button class="btn btn-ghost grow" data-action="setup-cancel">Cancel</button>
-              <button class="btn btn-primary grow" data-action="setup-create">Create vault</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const pass = $('#vault-pass');
-  const pass2 = $('#vault-pass2');
-  const strength = $('#vault-strength');
-
-  pass.addEventListener('input', () => {
-    const s = passphraseStrength(pass.value);
-    const colors = ['var(--danger)', 'var(--danger)', 'var(--warn)', 'var(--warn)', 'var(--ok)', 'var(--ok)', 'var(--ok)'];
-    strength.textContent = pass.value ? `${s.label} (${s.score}/6)` : '—';
-    strength.style.color = colors[s.score] || 'var(--muted)';
-  });
-
-  container.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-action="setup-cancel"]')) { renderSetup(); return; }
-    if (e.target.closest('[data-action="setup-create"]')) {
-      const p1 = pass.value;
-      const p2 = pass2.value;
-      if (p1.length < 8) { App.toast('Passphrase must be at least 8 characters', { type: 'warn' }); return; }
-      if (p1 !== p2) { App.toast('Passphrases do not match', { type: 'warn' }); return; }
-
-      const btn = e.target.closest('[data-action="setup-create"]');
-      btn.disabled = true;
-      btn.textContent = 'Creating…';
-
-      try {
-        const { salt, verifier } = await createVault(p1);
-        await setSetting('vault.salt', salt);
-        await setSetting('vault.verifier', verifier);
-        App.toast('Vault created — unlocked for this session', { type: 'ok' });
-        await refresh();
-      } catch (err) {
-        App.toast('Could not create vault: ' + err.message, { type: 'danger' });
-        btn.disabled = false;
-        btn.textContent = 'Create vault';
-      }
-    }
-  }, { once: false });
-}
-
-async function renderLocked() {
-  const salt = await getSetting('vault.salt');
-  const verifier = await getSetting('vault.verifier');
-
-  container.innerHTML = `
-    <div class="view__scroll">
-      <div class="empty">
-        <div class="empty__orb" aria-hidden="true" style="filter:grayscale(0.3) brightness(0.8)"></div>
-        <h1 class="empty__title">Vault locked</h1>
-        <p class="empty__sub">Enter your passphrase to decrypt your API keys. Nothing is sent to a server.</p>
-        <div class="stack-sm" style="width:100%;max-width:360px;text-align:left">
-          <div class="field">
-            <label class="field__label" for="unlock-pass">Passphrase</label>
-            <input class="input" id="unlock-pass" type="password" autocomplete="current-password" placeholder="Your vault passphrase" />
-          </div>
-          <button class="btn btn-primary btn-block" data-action="unlock">Unlock</button>
-          <button class="btn btn-ghost btn-block" data-action="reset-vault">Forgot passphrase? Reset vault</button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const pass = $('#unlock-pass');
-  pass.focus();
-
-  pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(salt, verifier, pass.value); });
-
-  container.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-action="unlock"]')) unlock(salt, verifier, pass.value);
-    if (e.target.closest('[data-action="reset-vault"]')) {
-      if (confirm('This will delete all stored keys and vault metadata. This cannot be undone. Continue?')) {
-        await setSetting('vault.salt', null);
-        await setSetting('vault.verifier', null);
-        lockVault();
-        App.toast('Vault reset. Existing encrypted keys are no longer decryptable.', { type: 'warn' });
-        await refresh();
-      }
-    }
-  });
-
-  async function unlock(saltB64, verifierPayload, passphrase) {
-    if (!passphrase) { App.toast('Enter your passphrase', { type: 'warn' }); return; }
-    const btn = $('[data-action="unlock"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Unlocking…'; }
-
-    const ok = await unlockVault(passphrase, saltB64, verifierPayload);
-    if (ok) {
-      App.toast('Vault unlocked', { type: 'ok' });
-      await refresh();
-    } else {
-      App.toast('Wrong passphrase', { type: 'danger' });
-      if (btn) { btn.disabled = false; btn.textContent = 'Unlock'; }
-    }
-  }
-}
-
-function renderUnlocked() {
+function renderUI() {
   const byProvider = groupByProvider(secrets);
 
   container.innerHTML = `
@@ -209,21 +42,19 @@ function renderUnlocked() {
         <div class="row-between">
           <div>
             <h2 style="margin:0;font-size:18px;font-weight:700;letter-spacing:-0.01em">Key Vault</h2>
-            <p class="muted" style="margin:2px 0 0;font-size:13px">${secrets.length} key${secrets.length === 1 ? '' : 's'} · encrypted at rest</p>
+            <p class="muted" style="margin:2px 0 0;font-size:13px">${secrets.length} key${secrets.length === 1 ? '' : 's'} saved locally</p>
           </div>
           <button class="btn btn-sm btn-primary" data-action="add-key">+ Add key</button>
         </div>
         ${secrets.length === 0 ? renderEmptyKeys() : Object.entries(byProvider).map(([providerId, list]) => renderProviderGroup(providerId, list)).join('')}
         <div class="hr"></div>
         <div class="row" style="gap:10px">
-          <button class="btn btn-sm btn-ghost grow" data-action="lock">🔒 Lock vault</button>
-          <button class="btn btn-sm btn-ghost grow" data-action="export">⤓ Export</button>
+          <button class="btn btn-sm btn-ghost grow" data-action="export">⤓ Export Workspace</button>
         </div>
       </div>
     </div>
   `;
-
-  wireUnlockedEvents();
+  wireEvents();
 }
 
 function renderEmptyKeys() {
@@ -231,7 +62,7 @@ function renderEmptyKeys() {
     <div class="empty" style="min-height:40vh;padding:24px 12px">
       <div style="font-size:40px;line-height:1">🔑</div>
       <h3 style="margin:0;font-size:16px;font-weight:650">No keys yet</h3>
-      <p class="empty__sub" style="font-size:13px">Add a free API key for any supported provider. Keys stay encrypted in your browser.</p>
+      <p class="empty__sub" style="font-size:13px">Add a free API key for any supported provider.</p>
       <button class="btn btn-primary" data-action="add-key">Add your first key</button>
     </div>
   `;
@@ -288,13 +119,10 @@ function renderKeyCard(secret) {
   `;
 }
 
-function wireUnlockedEvents() {
+function wireEvents() {
   container.addEventListener('click', async (e) => {
     const addKey = e.target.closest('[data-action="add-key"]');
     if (addKey) { renderAddKeySheet(); return; }
-
-    const lock = e.target.closest('[data-action="lock"]');
-    if (lock) { lockVault(); App.toast('Vault locked', { type: 'info' }); await refresh(); return; }
 
     const copy = e.target.closest('[data-action="copy-key"]');
     if (copy) {
@@ -302,11 +130,10 @@ function wireUnlockedEvents() {
       const secret = secrets.find((s) => s.id === id);
       if (!secret) return;
       try {
-        const { apiKey } = await decryptJSON(secret.envelope);
-        await navigator.clipboard.writeText(apiKey);
+        await navigator.clipboard.writeText(secret.apiKey);
         App.toast('Key copied to clipboard', { type: 'ok' });
       } catch {
-        App.toast('Could not decrypt key — is the vault locked?', { type: 'danger' });
+        App.toast('Could not copy', { type: 'danger' });
       }
       return;
     }
@@ -322,8 +149,7 @@ function wireUnlockedEvents() {
       testBtn.disabled = true;
 
       try {
-        const { apiKey } = await decryptJSON(secret.envelope);
-        const result = await runProviderTest(secret.provider, apiKey);
+        const result = await runProviderTest(secret.provider, secret.apiKey);
         secret.lastTestResult = result;
         secret.lastTestedAt = new Date().toISOString();
         await putSecret(secret);
@@ -331,11 +157,12 @@ function wireUnlockedEvents() {
         if (result.success) App.toast(`Test passed in ${result.latency}ms`, { type: 'ok' });
         else App.toast(`Test failed: ${result.error}`, { type: 'danger' });
       } catch (err) {
-        App.toast('Decryption failed', { type: 'danger' });
+        App.toast(err.message, { type: 'danger' });
       } finally {
         testBtn.innerHTML = icon;
         testBtn.disabled = false;
-        await refresh();
+        secrets = await listSecrets();
+        renderUI();
       }
       return;
     }
@@ -346,7 +173,8 @@ function wireUnlockedEvents() {
       if (confirm('Delete this key permanently?')) {
         await deleteSecret(id);
         App.toast('Key deleted', { type: 'info' });
-        await refresh();
+        secrets = await listSecrets();
+        renderUI();
       }
       return;
     }
@@ -379,7 +207,7 @@ function renderAddKeySheet() {
             <div class="field">
               <label class="field__label" for="add-key">API key</label>
               <input class="input mono" id="add-key" type="password" placeholder="Paste your key" autocomplete="off" spellcheck="false" />
-              <div class="field__hint" id="add-hint">Key is encrypted before storage.</div>
+              <div class="field__hint" id="add-hint">Key is stored locally.</div>
             </div>
             <div class="row" style="gap:10px;margin-top:6px">
               <button class="btn btn-ghost grow" data-close>Cancel</button>
@@ -398,7 +226,7 @@ function renderAddKeySheet() {
 
   function updateHint() {
     const p = PROVIDER_PRESETS.find((x) => x.id === providerSel.value);
-    hint.textContent = p ? `Expected format: ${p.keyHint}` : 'Key is encrypted before storage.';
+    hint.textContent = p ? `Expected format: ${p.keyHint}` : 'Key is stored locally.';
   }
   providerSel.addEventListener('change', updateHint);
   updateHint();
@@ -413,22 +241,27 @@ function renderAddKeySheet() {
     const apiKey = keyInput.value.trim();
 
     if (!apiKey) { App.toast('Paste an API key', { type: 'warn' }); return; }
-    if (!isUnlocked()) { App.toast('Vault is locked', { type: 'danger' }); return; }
 
     const btn = overlay.querySelector('[data-save]');
     btn.disabled = true;
-    btn.textContent = 'Encrypting…';
+    btn.textContent = 'Saving…';
 
     try {
-      const envelope = await encryptJSON({ apiKey });
       const secret = {
-        id: ulid(), provider, label: label || null, maskedHint: maskForHint(apiKey), envelope,
-        createdAt: new Date().toISOString(), lastTestedAt: null, lastTestResult: null,
+        id: ulid(), 
+        provider, 
+        label: label || null, 
+        maskedHint: maskForHint(apiKey), 
+        apiKey,
+        createdAt: new Date().toISOString(), 
+        lastTestedAt: null, 
+        lastTestResult: null,
       };
       await putSecret(secret);
       App.toast('Key saved', { type: 'ok' });
       close();
-      await refresh();
+      secrets = await listSecrets();
+      renderUI();
     } catch (err) {
       App.toast('Could not save key: ' + err.message, { type: 'danger' });
       btn.disabled = false;

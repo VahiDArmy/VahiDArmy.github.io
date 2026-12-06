@@ -1,18 +1,11 @@
-/* AI Key Lab — Custom OpenAI-compatible Adapter
-   For providers not natively integrated.
-*/
-
-import { parseErrorResponse } from './base.js';
+import { parseErrorResponse, safeFetch } from './base.js';
 
 export const id = 'custom';
 export const name = 'Custom OpenAI-compatible';
-
-// Note: In a real app, baseUrl would be configurable per key.
-// For this phase, we default to a mock or require the user to supply it later.
 const baseUrl = 'https://api.openai.com/v1'; 
 
 export async function fetchModels(apiKey) {
-  const res = await fetch(`${baseUrl}/models`, {
+  const res = await safeFetch(`${baseUrl}/models`, {
     headers: { 'Authorization': `Bearer ${apiKey}` }
   });
   if (!res.ok) throw await parseErrorResponse(res);
@@ -24,7 +17,7 @@ export async function fetchModels(apiKey) {
 }
 
 export async function* chatStream(apiKey, { model, messages }) {
-  const res = await fetch(`${baseUrl}/chat/completions`, {
+  const res = await safeFetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, messages, stream: true })

@@ -2,7 +2,6 @@ import {
   listSecrets, listThreads, putThread, listMessagesByThread, putMessage, deleteMessage, ulid,
   getSetting,
 } from '../db.js';
-import { isUnlocked, decryptJSON } from '../crypto.js';
 import { getProvider } from '../providers/index.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -25,9 +24,7 @@ export default async function renderChat(target) {
 
 async function loadData() {
   keys = await listSecrets();
-  if (isUnlocked()) {
-    models = await fetchAllModels();
-  }
+  models = await fetchAllModels();
 }
 
 async function fetchAllModels() {
@@ -35,14 +32,13 @@ async function fetchAllModels() {
   const seen = new Set();
   for (const key of keys) {
     try {
-      const { apiKey } = await decryptJSON(key.envelope);
       const provider = getProvider(key.provider);
       if (!provider) continue;
-      const pModels = await provider.fetchModels(apiKey);
+      const pModels = await provider.fetchModels(key.apiKey);
       for (const m of pModels) {
         if (!seen.has(m.id)) {
           seen.add(m.id);
-          result.push({ ...m, providerId: key.provider, keyId: key.id, apiKey });
+          result.push({ ...m, providerId: key.provider, keyId: key.id, apiKey: key.apiKey });
         }
       }
     } catch (e) { /* ignore */ }
@@ -96,11 +92,6 @@ function renderUI() {
 function renderComposer() {
   const composer = $('#chat-composer');
   if (!composer) return;
-
-  if (!isUnlocked()) {
-    composer.innerHTML = `<div class="row-between"><span class="muted" style="font-size:13px;">Vault locked.</span><button class="btn btn-sm btn-primary" data-goto="vault">Unlock</button></div>`;
-    return;
-  }
 
   if (!activeThread) {
     composer.innerHTML = `<div class="center muted" style="padding:10px; font-size:13px;">Start a new thread to begin.</div>`;
@@ -263,7 +254,6 @@ async function handleRetry(msgId) {
   const idx = messages.findIndex(m => m.id === msgId);
   if (idx === -1) return;
   
-  const failedMsg = messages[idx];
   let userMsg = null;
   for (let i = idx - 1; i >= 0; i--) {
     if (messages[i].role === 'user') { userMsg = messages[i]; break; }
@@ -310,7 +300,6 @@ function wireEvents() {
 }
 
 async function createThread() {
-  if (!isUnlocked()) { App.toast('Unlock vault first', { type: 'warn' }); return; }
   if (models.length === 0) { App.toast('No models available. Add a key first.', { type: 'warn' }); return; }
 
   const defaultModel = models.find(m => m.id === 'openrouter/free') || models[0];
@@ -435,7 +424,6 @@ async function sendMessage(retryText = null) {
   try {
     const secret = keys.find(k => k.id === activeThread.keyId);
     if (!secret) throw new Error('Key not found');
-    const { apiKey } = await decryptJSON(secret.envelope);
     const provider = getProvider(activeThread.providerId);
     if (!provider) throw new Error('Provider not found');
 
@@ -448,7 +436,7 @@ async function sendMessage(retryText = null) {
     let reasoningStart = 0;
     let reasoningEnd = 0;
 
-    const stream = provider.chatStream(apiKey, {
+    const stream = provider.chatStream(secret.apiKey, {
       model: activeThread.modelId,
       messages: ctxMessages,
       reasoningEnabled: globalReasoningEnabled,
