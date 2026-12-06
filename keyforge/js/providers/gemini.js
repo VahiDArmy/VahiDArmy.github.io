@@ -1,5 +1,6 @@
 /* AI Key Lab — Google Gemini Adapter
    Handles native Google AI Studio API endpoints and thinking configs.
+   Filters out non-text models (TTS, embeddings, etc.) from the chat list.
 */
 
 import { parseErrorResponse } from './base.js';
@@ -14,13 +15,26 @@ export async function fetchModels(apiKey) {
   
   const data = await res.json();
   return data.models
-    .filter(m => m.supportedGenerationMethods.includes('generateContent'))
+    .filter(m => {
+      // Must support generateContent
+      if (!m.supportedGenerationMethods?.includes('generateContent')) return false;
+      
+      const modelId = m.name.toLowerCase();
+      
+      // Exclude TTS, embedding, and image-specific models
+      if (modelId.includes('tts')) return false;
+      if (modelId.includes('embedding')) return false;
+      if (modelId.includes('aqa')) return false;
+      if (modelId.includes('imagen')) return false;
+      
+      return true;
+    })
     .map(m => ({
       id: m.name.replace('models/', ''),
-      name: m.displayName,
-      contextLength: m.inputTokenLimit,
+      name: m.displayName || m.name.replace('models/', ''),
+      contextLength: m.inputTokenLimit || 8192,
       reasoning: {
-        supported: m.name.includes('thinking') || m.name.includes('gemini-2.0'),
+        supported: m.name.includes('thinking') || m.name.includes('gemini-2.0') || m.name.includes('gemini-2.5'),
         mandatory: false,
         supportsEffort: false
       },
@@ -37,8 +51,8 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
 
   const payload = { contents };
   
-  // Gemini 2.0 Flash Thinking / 1.5 Pro reasoning support
-  if (reasoningEnabled && model.includes('thinking')) {
+  // Gemini thinking / reasoning support
+  if (reasoningEnabled && (model.includes('thinking') || model.includes('gemini-2.5'))) {
     payload.generationConfig = { thinkingConfig: { includeThoughts: true } };
   }
 
@@ -66,6 +80,17 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
       if (line.startsWith('data: ')) {
         try {
           const data = JSON.parse(line.slice(6));
+          
+          if (data.usageMetadata) {
+            yield { 
+              type: 'usage', 
+              usage: { 
+                prompt_tokens: data.usageMetadata.promptTokenCount, 
+                completion_tokens: data.usageMetadata.candidatesTokenCount 
+              } 
+            };
+          }
+
           const parts = data.candidates?.[0]?.content?.parts;
           if (parts) {
              for (const part of parts) {
@@ -76,7 +101,7 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
                }
              }
           }
-        } catch (e) { console.warn(e); }
+        } catch (e) { /* ignore partial json */ }
       }
     }
   }
@@ -86,8 +111,15 @@ export async function testKey(apiKey) {
   const start = performance.now();
   try {
     const models = await fetchModels(apiKey);
-    const testModel = models.find(m => m.id.includes('flash')) || models[0];
     
+    // Prioritize known fast, text-capable models for testing
+    const testModel = models.find(m => m.id === 'gemini-1.5-flash')
+                   || models.find(m => m.id === 'gemini-2.0-flash')
+                   || models.find(m => m.id.includes('flash'))
+                   || models[0];
+                   
+    if (!testModel) throw new Error('No suitable text models found for this API key.');
+
     const res = await fetch(`${baseUrl}/models/${testModel.id}:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
