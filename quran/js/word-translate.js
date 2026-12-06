@@ -132,7 +132,6 @@ const WordTranslate = (function () {
       return;
     }
     if (!el.isConnected) return;
-    el.querySelectorAll('.qw').forEach((s) => paintSpan(ctx, s));
     if (active && active.el === el) render();
   }
 
@@ -140,11 +139,6 @@ const WordTranslate = (function () {
     const r = ctx.saved.get(index);
     // اگر متن آیه عوض شده باشد، ترجمهٔ قدیمی دیگر به این کلمه تعلق ندارد
     return r && r.word_ar === ctx.words[index] ? r : null;
-  }
-
-  function paintSpan(ctx, span) {
-    const i = Number(span.dataset.i);
-    span.classList.toggle('has-tr', !!savedFor(ctx, i));
   }
 
   // ---------------------------------------------------------------
@@ -207,17 +201,7 @@ const WordTranslate = (function () {
 
   function esc(s) { return UI.escapeHtml(s); }
 
-  // Small line icons (same stroke style as the rest of the site)
-  const ICONS = {
-    sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>',
-    pencil:  '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
-    trash:   '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
-    check:   '<path d="M20 6L9 17l-5-5"/>',
-    retry:   '<path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/>',
-    close:   '<path d="M18 6L6 18M6 6l12 12"/>',
-  };
-  const icon = (name) => `<svg class="wt-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
-  const button = (act, label, ico, cls) => `<button type="button" class="wt-btn${cls ? ' ' + cls : ''}" data-act="${act}">${ico ? icon(ico) : ''}<span>${label}</span></button>`;
+  const icon = (name) => UI.icon(name);
   const iconButton = (act, label, ico, cls) => `<button type="button" class="wt-icon-btn${cls ? ' ' + cls : ''}" data-act="${act}" aria-label="${label}" title="${label}">${icon(ico)}</button>`;
 
   function errorBlock(summary, detail) {
@@ -225,38 +209,37 @@ const WordTranslate = (function () {
     return `<div class="wt-error" role="alert"><span>${esc(summary)}</span>${detail ? `<code dir="auto">${esc(detail)}</code>` : ''}</div>`;
   }
 
+  // The popup never repeats the Arabic word: it is already lit in the verse.
   function render() {
     if (!active || !pop) return;
     const a = active;
     const saved = savedFor(a.ctx, a.index);
-    const word = `<span class="wt-word">${esc(a.word)}</span>`;
     const error = errorBlock(a.error, a.errorDetail);
     let html = '';
 
     if (a.state === 'loading') {
-      html = `<div class="wt-row">${word}<span class="wt-dots" role="status" aria-label="در حال ترجمه"><i></i><i></i><i></i></span></div>`;
+      html = `<div class="wt-row"><span class="wt-dots" role="status" aria-label="در حال ترجمه"><i></i><i></i><i></i></span></div>`;
     } else if (a.state === 'edit') {
-      html = `<div class="wt-row">${word}
+      html = `<div class="wt-field">
+                <input type="text" class="wt-input" value="${esc(a.draft)}" maxlength="${MAX_LEN}" autocomplete="off" spellcheck="false" aria-label="ترجمهٔ کلمه">
+                ${iconButton('confirm', 'تأیید', 'check', 'wt-icon-btn--primary')}
                 <span class="wt-tools">
-                  ${a.proposed ? iconButton('ai', 'تلاش دوباره', 'retry') : iconButton('ai', 'ترجمه با هوش مصنوعی', 'sparkle')}
+                  ${iconButton('ai', a.proposed ? 'تلاش دوباره' : 'ترجمه با هوش مصنوعی', a.proposed ? 'retry' : 'sparkle')}
+                  ${iconButton('chat', 'گفتگو با هوش مصنوعی', 'chat', 'wt-icon-btn--quiet')}
                   ${iconButton('cancel', 'انصراف', 'close')}
                 </span>
               </div>
-              <div class="wt-field">
-                <input type="text" class="wt-input" value="${esc(a.draft)}" maxlength="${MAX_LEN}" autocomplete="off" spellcheck="false" aria-label="ترجمهٔ کلمه">
-                ${button('confirm', 'تأیید', 'check', 'wt-btn--primary')}
-              </div>
               ${error}`;
     } else if (saved) {
-      html = `<div class="wt-row">${word}
+      html = `<div class="wt-row">
                 <span class="wt-result">${esc(saved.translation)}</span>
                 ${loggedIn ? `<span class="wt-tools">${iconButton('edit', 'ویرایش', 'pencil')}${iconButton('delete', 'حذف', 'trash', 'wt-icon-btn--danger')}</span>` : ''}
               </div>`;
     } else if (loggedIn) {
       const shown = a.error ? error : (a.ctx.loadError ? errorBlock(a.ctx.loadError.summary, a.ctx.loadError.detail) : '');
-      html = `<div class="wt-row">${word}${button('ai', 'ترجمه با هوش مصنوعی', 'sparkle', 'wt-btn--primary')}</div>${shown}`;
+      html = `<div class="wt-row">${iconButton('ai', 'ترجمه با هوش مصنوعی', 'sparkle', 'wt-icon-btn--primary')}${iconButton('chat', 'گفتگو با هوش مصنوعی', 'chat', 'wt-icon-btn--quiet')}</div>${shown}`;
     } else {
-      html = `<div class="wt-row">${word}<span class="wt-muted">ترجمه‌ای ثبت نشده است.</span></div>`;
+      html = `<div class="wt-row"><span class="wt-muted">ترجمه‌ای ثبت نشده است.</span></div>`;
     }
 
     pop.dataset.state = a.state;
@@ -292,6 +275,21 @@ const WordTranslate = (function () {
     const a = active;
     if (name === 'close' || name === 'cancel') { close(); return; }
 
+    if (name === 'chat') {
+      try { await Lazy.ensureWordChat(); }
+      catch (e) {
+        setError(a, 'بارگذاری بخش هوش مصنوعی ناموفق بود', e && e.message);
+        if (active === a) render();
+        return;
+      }
+      if (active !== a) return;
+      const saved = savedFor(a.ctx, a.index);
+      const prefill = a.state === 'edit' && a.draft ? a.draft : (saved ? saved.translation : '');
+      close();
+      WordChat.open({ ctx: a.ctx, index: a.index, word: a.word, saved: { translation: prefill } });
+      return;
+    }
+
     if (name === 'edit') {
       const saved = savedFor(a.ctx, a.index);
       a.state = 'edit'; a.draft = saved ? saved.translation : ''; a.proposed = false; setError(a); render(); return;
@@ -301,7 +299,6 @@ const WordTranslate = (function () {
       try {
         await Store.deleteWordTranslation(a.ctx.surah, a.ctx.ayah, a.index);
         a.ctx.saved.delete(a.index);
-        paintSpan(a.ctx, a.span);
         a.state = 'view'; setError(a);
       } catch (e) {
         const x = explain(e, 'حذف ترجمه انجام نشد');
@@ -352,7 +349,6 @@ const WordTranslate = (function () {
           translation: checked.value, model: a.proposed ? a.model : null,
         });
         a.ctx.saved.set(a.index, row);
-        paintSpan(a.ctx, a.span);
         a.state = 'view'; a.proposed = false; setError(a);
       } catch (e) {
         const x = explain(e, 'ذخیرهٔ ترجمه انجام نشد');
@@ -408,5 +404,5 @@ const WordTranslate = (function () {
     pop.style.setProperty('--wt-arrow-x', arrow + 'px');
   }
 
-  return { tokenize, markup, bind, close, cleanTranslation };
+  return { tokenize, markup, bind, close, cleanTranslation, checkTranslation };
 })();

@@ -11,14 +11,6 @@
   transition: color .25s ease, text-shadow .25s ease;
 }
 
-/* A confirmed translation exists: a faint dotted baseline */
-.qw.has-tr:not(.is-active) {
-  background-image: repeating-linear-gradient(to left, color-mix(in srgb, var(--neon) 75%, transparent) 0 3px, transparent 3px 6px);
-  background-size: 100% 2px;
-  background-position: 0 94%;
-  background-repeat: no-repeat;
-}
-
 /* Hover only tints the word; keyboard focus shows a light glow.
    The tapped word gets the full neon effect below. */
 @media (hover: hover) {
@@ -78,7 +70,6 @@
   z-index: 260;
   box-sizing: border-box;
   width: max-content;
-  min-width: 168px;
   max-width: min(320px, calc(100vw - 16px));
   padding: 10px 12px;
   color: var(--text);
@@ -98,7 +89,7 @@
 }
 .wt-pop.is-above { --wt-dy: -14px; }
 .wt-pop[hidden] { display: none; }
-.wt-pop[data-state="edit"] { width: min(300px, calc(100vw - 16px)); }
+.wt-pop[data-state="edit"] { width: min(330px, calc(100vw - 16px)); }
 
 /* the edge that faces the word is "lit" by it */
 .wt-pop::after {
@@ -151,13 +142,6 @@
 .wt-pop__main { display: flex; flex-direction: column; gap: 8px; }
 .wt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 
-.wt-word {
-  font-family: var(--font-quran);
-  font-size: 1.2rem;
-  line-height: 1.7;
-  color: var(--word-glow);
-  text-shadow: 0 0 10px var(--word-glow-soft);
-}
 .wt-result { flex: 1 1 auto; min-width: 0; font-size: 1.02rem; font-weight: 700; line-height: 1.7; color: var(--text); overflow-wrap: anywhere; }
 .wt-muted  { color: var(--text-faint); font-size: .8rem; }
 .wt-tools  { display: inline-flex; gap: 2px; margin-inline-start: auto; }
@@ -188,7 +172,6 @@
 .wt-field .wt-input { flex: 1 1 auto; min-width: 0; }
 
 /* ---------- controls ---------- */
-.wt-ico { flex: none; }
 
 .wt-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -227,6 +210,20 @@
 .wt-icon-btn:hover { color: var(--neon); border-color: var(--neon); }
 .wt-icon-btn:active { transform: scale(.92); }
 .wt-icon-btn--danger:hover { color: var(--danger); border-color: var(--danger); }
+/* the round gradient button: the one thing the popup asks you to press */
+.wt-icon-btn--primary {
+  width: 36px; height: 36px;
+  color: var(--on-accent);
+  background: var(--neon);
+  background: linear-gradient(135deg, var(--neon), color-mix(in srgb, var(--neon) 68%, #fff));
+  border-color: transparent;
+  box-shadow: 0 4px 14px -5px var(--neon);
+}
+.wt-icon-btn--primary:hover { color: var(--on-accent); border-color: transparent; filter: brightness(1.08); box-shadow: 0 6px 18px -5px var(--neon); }
+.wt-field .wt-icon-btn--primary { width: 34px; height: 34px; }
+/* the opener of the advanced AI panel: there when you look for it, quiet otherwise */
+.wt-icon-btn--quiet { width: 28px; height: 28px; color: var(--text-faint); background: transparent; border-color: transparent; opacity: .75; }
+.wt-icon-btn--quiet:hover { opacity: 1; }
 .wt-tools .wt-icon-btn { width: 28px; height: 28px; background: transparent; border-color: transparent; }
 .wt-tools .wt-icon-btn:hover { background: var(--surface-2); border-color: transparent; }
 .wt-tools .wt-icon-btn--danger:hover { color: var(--danger); }

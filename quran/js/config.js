@@ -13,4 +13,7 @@ const CONFIG = {
   ],
 
   AI_FUNCTION_DEFAULT: 'clever-worker',
+
+  // Address used by the "direct" AI mode (the phone talks to OpenRouter itself)
+  OPENROUTER_BASE_URL: 'https://openrouter.ai/api/v1',
 };

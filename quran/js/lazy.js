@@ -37,6 +37,14 @@ const Lazy = (function () {
     return workReady;
   }
 
+  // The direct-AI panel of the word popup: only fetched when someone opens it
+  let wordChatReady = null;
+  function ensureWordChat() {
+    if (wordChatReady) return wordChatReady;
+    wordChatReady = loadScripts(['js/direct-ai.js', 'js/word-chat.js']).catch((e) => { wordChatReady = null; throw e; });
+    return wordChatReady;
+  }
+
   let relationsReady = null;
   function ensureRelations() {
     if (relationsReady) return relationsReady;
@@ -66,5 +74,5 @@ const Lazy = (function () {
     io.observe(el);
   }
 
-  return { loadScript, loadScripts, ensureWork, ensureRelations, whenVisible };
+  return { loadScript, loadScripts, ensureWork, ensureWordChat, ensureRelations, whenVisible };
 })();

@@ -64,6 +64,7 @@
 /* 4. AYAH FRAME & TRANSLATION */
 .sticky-ayah { position: sticky; top: 8px; z-index: 20; background: var(--bg-solid); padding: 4px 0 10px; margin-bottom: 6px; }
 .edit-banner { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 8px 14px; border-radius: 999px; background: var(--violet-glow); color: var(--violet); font-size: .8rem; }
+.edit-banner[hidden] { display: none; }   /* `display: flex` above would otherwise override the hidden attribute */
 .edit-banner button { background: none; border: none; color: var(--violet); font-size: .78rem; text-decoration: underline; cursor: pointer; }
 
 .ayah-frame { position: relative; border-radius: var(--radius-lg); padding: 2px; }
@@ -884,3 +885,6 @@ a.tag-pill:hover { filter: brightness(1.2); }
 }
 /* Clickable toast (used by new-comment notifications) */
 .toast.toast--link .toast__inner { pointer-events: auto; cursor: pointer; }
+
+/* Line icons (UI.icon) */
+.ui-ico { flex: none; }
