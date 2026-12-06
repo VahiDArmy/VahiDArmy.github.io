@@ -1,12 +1,5 @@
-/* AI Key Lab — app bootstrap (Phase 2)
-   Changes from Phase 1:
-   - Dynamically imports and registers the Vault view.
-   - Vault status pill is driven by the vault view itself.
-*/
+/* AI Key Lab — app bootstrap (Phase 2 fix) */
 
-/* ------------------------------------------------------------------ */
-/* DOM refs                                                            */
-/* ------------------------------------------------------------------ */
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -28,9 +21,6 @@ const el = {
   toasts:     $('#toasts'),
 };
 
-/* ------------------------------------------------------------------ */
-/* State                                                               */
-/* ------------------------------------------------------------------ */
 const state = {
   view: 'chat',
   installed: false,
@@ -47,9 +37,6 @@ const VIEW_META = {
 
 const views = new Map();
 
-/* ------------------------------------------------------------------ */
-/* Public App API                                                      */
-/* ------------------------------------------------------------------ */
 const App = {
   state,
   el,
@@ -100,9 +87,6 @@ const App = {
 };
 window.App = App;
 
-/* ------------------------------------------------------------------ */
-/* Routing                                                             */
-/* ------------------------------------------------------------------ */
 function setActiveTab(name) {
   $$('.tabbar__item').forEach((btn) => {
     const on = btn.dataset.nav === name;
@@ -142,9 +126,6 @@ function onHashChange() {
   renderView(VIEW_META[name] ? name : 'chat');
 }
 
-/* ------------------------------------------------------------------ */
-/* Placeholder views (fallback; replaced as phases land)              */
-/* ------------------------------------------------------------------ */
 function placeholderFor(name) {
   const copy = {
     chat:     { title: 'Start a conversation', sub: 'Pick a model, add a key in the Vault, and test reasoning live. Reasoning is on by default — mandatory models stay locked on.', cta: 'Open Vault', ctaView: 'vault' },
@@ -170,18 +151,12 @@ document.addEventListener('click', (e) => {
   if (goto && goto.dataset.goto) App.navigate(goto.dataset.goto);
 });
 
-/* ------------------------------------------------------------------ */
-/* Tab bar wiring                                                      */
-/* ------------------------------------------------------------------ */
 el.tabbar.addEventListener('click', (e) => {
   const btn = e.target.closest('.tabbar__item');
   if (!btn) return;
   App.navigate(btn.dataset.nav);
 });
 
-/* ------------------------------------------------------------------ */
-/* Command palette                                                     */
-/* ------------------------------------------------------------------ */
 const COMMANDS = [
   { id: 'nav-chat',     label: 'Go to Chat',            run: () => App.navigate('chat') },
   { id: 'nav-lab',      label: 'Go to Test Lab',        run: () => App.navigate('lab') },
@@ -249,9 +224,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && paletteOpen) closePalette();
 });
 
-/* ------------------------------------------------------------------ */
-/* PWA                                                               */
-/* ------------------------------------------------------------------ */
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   App.toast('Install AI Key Lab from your browser menu', { type: 'info', timeout: 5000 });
@@ -262,29 +234,23 @@ window.addEventListener('appinstalled', () => {
 });
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
 }
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                             */
-/* ------------------------------------------------------------------ */
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[c]));
 }
 
-/* ------------------------------------------------------------------ */
-/* Boot: register views                                                */
-/* ------------------------------------------------------------------ */
+// RELATIVE IMPORT PATH FIXED HERE
 async function registerViews() {
   try {
-    const vault = await import('../js/views/vault.js');
+    const vault = await import('./views/vault.js');
     App.registerView('vault', vault.default);
   } catch (err) {
     console.error('Could not load vault view', err);
-    // Fallback: leave placeholder
   }
 }
 

@@ -6,14 +6,16 @@
 */
 const VERSION = 'v1';
 const SHELL_CACHE = `shell-${VERSION}`;
+
+// RELATIVE PATHS FIXED HERE
 const SHELL_ASSETS = [
-  '/',
-  '/index.html',
-  '/styles.css',
-  '/manifest.webmanifest',
-  '/js/app.js',
-  '/icons/icon.svg',
-  '/icons/maskable.svg'
+  './',
+  './index.html',
+  './styles.css',
+  './manifest.webmanifest',
+  './js/app.js',
+  './icons/icon.svg',
+  './icons/maskable.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -40,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   // Navigation: network-first, fall back to cached shell.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => caches.match('/index.html'))
+      fetch(req).catch(() => caches.match('./index.html'))
     );
     return;
   }
