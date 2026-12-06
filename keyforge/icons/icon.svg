@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AI Key Lab">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d78ff"/>
+      <stop offset="0.55" stop-color="#9b7dff"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b0e14"/>
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="url(#g)" opacity="0.14"/>
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="url(#g)" stroke-opacity="0.35" stroke-width="2"/>
+  <circle cx="256" cy="200" r="150" fill="url(#glow)"/>
+  <path d="M256 108l28 63 68 12-50 47 14 68-60-33-60 33 14-68-50-47 68-12z"
+        fill="url(#g)" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M180 352h152" stroke="url(#g)" stroke-width="14" stroke-linecap="round" opacity="0.9"/>
+  <path d="M212 388h88" stroke="url(#g)" stroke-width="10" stroke-linecap="round" opacity="0.65"/>
+</svg>
