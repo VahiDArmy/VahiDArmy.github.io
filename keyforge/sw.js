@@ -1,13 +1,7 @@
-/* AI Key Lab — service worker
-   Strategy:
-   - Shell assets: stale-while-revalidate (instant load, background refresh).
-   - Navigation requests: network-first, fall back to cached shell.
-   - Never caches API responses (keys and provider traffic must not be intercepted).
-*/
-const VERSION = 'v1';
+/* AI Key Lab — service worker (bumped to v3 for Phase 5) */
+const VERSION = 'v3';
 const SHELL_CACHE = `shell-${VERSION}`;
 
-// RELATIVE PATHS FIXED HERE
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -35,19 +29,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
-
-  // Only handle same-origin GETs. Never touch provider API calls.
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Navigation: network-first, fall back to cached shell.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req).catch(() => caches.match('./index.html'))
-    );
+    event.respondWith(fetch(req).catch(() => caches.match('./index.html')));
     return;
   }
 
-  // Assets: stale-while-revalidate.
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req).then((res) => {

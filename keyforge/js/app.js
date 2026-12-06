@@ -1,4 +1,4 @@
-/* AI Key Lab — app bootstrap (Phase 4) */
+/* AI Key Lab — app bootstrap (Phase 5) */
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -111,7 +111,7 @@ function renderView(name, { force = false } = {}) {
   if (render) {
     render(container, { force });
   } else {
-    container.innerHTML = placeholderFor(name);
+    container.innerHTML = `<div class="view__scroll"><div class="center muted" style="padding:40px;">Loading…</div></div>`;
   }
 
   if (changed) {
@@ -124,25 +124,6 @@ function renderView(name, { force = false } = {}) {
 function onHashChange() {
   const name = (location.hash || '#chat').slice(1);
   renderView(VIEW_META[name] ? name : 'chat');
-}
-
-function placeholderFor(name) {
-  const copy = {
-    lab:      { title: 'Test Lab', sub: 'Run a batch matrix of keys × models. Latency, streaming, reasoning acceptance, and error taxonomy — exportable.', cta: 'Add a key first', ctaView: 'vault' },
-    prompts:  { title: 'Prompt Library', sub: 'Save and reuse system prompts and test prompts across threads. Coming in Phase 5.', cta: 'Back to Chat', ctaView: 'chat' },
-    settings: { title: 'Settings', sub: 'Reasoning defaults, theme accents, PWA install, export/import workspace, and more. Coming in Phase 5.', cta: 'Back to Chat', ctaView: 'chat' },
-  }[name] || { title: name, sub: '', cta: null };
-
-  return `
-    <div class="view__scroll">
-      <div class="empty">
-        <div class="empty__orb" aria-hidden="true"></div>
-        <h1 class="empty__title">${copy.title}</h1>
-        <p class="empty__sub">${copy.sub}</p>
-        ${copy.cta ? `<button class="btn btn-primary" data-goto="${copy.ctaView ?? ''}">${copy.cta}</button>` : ''}
-      </div>
-    </div>
-  `;
 }
 
 document.addEventListener('click', (e) => {
@@ -249,11 +230,18 @@ function escapeHtml(str) {
 
 async function registerViews() {
   try {
-    const vault = await import('./views/vault.js');
+    const [vault, chat, lab, prompts, settings] = await Promise.all([
+      import('./views/vault.js'),
+      import('./views/chat.js'),
+      import('./views/lab.js'),
+      import('./views/prompts.js'),
+      import('./views/settings.js'),
+    ]);
     App.registerView('vault', vault.default);
-    
-    const chat = await import('./views/chat.js');
     App.registerView('chat', chat.default);
+    App.registerView('lab', lab.default);
+    App.registerView('prompts', prompts.default);
+    App.registerView('settings', settings.default);
   } catch (err) {
     console.error('Could not load view', err);
   }
