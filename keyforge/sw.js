@@ -1,5 +1,5 @@
-/* AI Key Lab — service worker (bumped to v3 for Phase 5) */
-const VERSION = 'v3';
+/* AI Key Lab — service worker (bumped to v4 for Phase 6) */
+const VERSION = 'v4';
 const SHELL_CACHE = `shell-${VERSION}`;
 
 const SHELL_ASSETS = [

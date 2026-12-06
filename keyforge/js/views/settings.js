@@ -1,14 +1,7 @@
-/* AI Key Lab — Settings
-   Global preferences, workspace export/import, danger zone.
-*/
-
-import {
-  getSetting, setSetting, exportWorkspace, importWorkspace, clearAll,
-} from '../db.js';
+import { getSetting, setSetting, exportWorkspace, importWorkspace, clearAll } from '../db.js';
 import { lockVault, isUnlocked } from '../crypto.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
-
 let container = null;
 
 export default async function renderSettings(target) {
@@ -26,7 +19,6 @@ async function renderUI() {
           <h2 style="margin:0;font-size:18px;font-weight:700;letter-spacing:-0.01em">Settings</h2>
           <p class="muted" style="margin:2px 0 0;font-size:13px">Preferences and workspace management.</p>
         </div>
-
         <div class="card">
           <h3 class="card__title">Reasoning</h3>
           <p class="card__sub" style="margin-bottom:10px;">Control how reasoning traces appear in chat.</p>
@@ -38,7 +30,6 @@ async function renderUI() {
             <div class="switch" role="switch" aria-checked="${alwaysExpand}" id="sw-expand" tabindex="0"></div>
           </div>
         </div>
-
         <div class="card">
           <h3 class="card__title">Workspace</h3>
           <p class="card__sub" style="margin-bottom:10px;">Back up your keys, threads, prompts, and test results.</p>
@@ -49,26 +40,20 @@ async function renderUI() {
           </div>
           ${!isUnlocked() ? `<p class="muted" style="font-size:12px; margin-top:8px;">⚠️ Vault is locked. Export will not decrypt keys.</p>` : ''}
         </div>
-
         <div class="card">
           <h3 class="card__title">Install</h3>
           <p class="card__sub" style="margin-bottom:10px;">Add AI Key Lab to your home screen for quick access.</p>
           <button class="btn btn-block" data-action="install">Install as app</button>
         </div>
-
         <div class="card" style="border-color:rgba(248,113,113,0.4);">
           <h3 class="card__title" style="color:var(--danger);">Danger Zone</h3>
           <p class="card__sub" style="margin-bottom:10px;">Irreversible actions. All local data will be wiped.</p>
           <button class="btn btn-danger btn-block" data-action="wipe">Delete all data</button>
         </div>
-
-        <div class="muted center" style="font-size:12px; padding:12px 0;">
-          AI Key Lab · v0.5 · Local-first, zero server
-        </div>
+        <div class="muted center" style="font-size:12px; padding:12px 0;">AI Key Lab · v0.6 · Local-first, zero server</div>
       </div>
     </div>
   `;
-
   wireEvents();
 }
 
@@ -99,18 +84,15 @@ function wireEvents() {
       App.toast('Workspace exported', { type: 'ok' });
       return;
     }
-
     if (e.target.closest('[data-action="import"]')) {
       const input = $('#file-import');
       if (input) input.click();
       return;
     }
-
     if (e.target.closest('[data-action="install"]')) {
       App.toast('Use your browser menu → Add to Home Screen', { type: 'info', timeout: 5000 });
       return;
     }
-
     if (e.target.closest('[data-action="wipe"]')) {
       if (confirm('Delete EVERYTHING permanently? Keys, threads, prompts, results — all gone.')) {
         if (confirm('Are you absolutely sure? This cannot be undone.')) {

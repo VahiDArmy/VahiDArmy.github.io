@@ -1,16 +1,6 @@
-/* AI Key Lab — Test Lab
-   Batch matrix of keys × models with concurrency control, live results,
-   error taxonomy, and exportable report.
-*/
-
-import {
-  listSecrets,
-  listTestResultsByBatch,
-  putTestResult,
-  ulid,
-} from '../db.js';
+import { listSecrets, putTestResult, ulid } from '../db.js';
 import { isUnlocked, decryptJSON } from '../crypto.js';
-import { getProvider, listProviders, testKey as runProviderTest } from '../providers/index.js';
+import { testKey as runProviderTest } from '../providers/index.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -23,10 +13,7 @@ let batchId = null;
 
 export default async function renderLab(target) {
   container = target;
-  if (!isUnlocked()) {
-    renderLocked();
-    return;
-  }
+  if (!isUnlocked()) { renderLocked(); return; }
   secrets = await listSecrets();
   renderUI();
 }
@@ -50,17 +37,12 @@ function renderUI() {
       <div class="stack">
         <div>
           <h2 style="margin:0;font-size:18px;font-weight:700;letter-spacing:-0.01em">Test Lab</h2>
-          <p class="muted" style="margin:2px 0 0;font-size:13px">
-            Run diagnostics across multiple keys concurrently. Measures auth, latency, and error category.
-          </p>
+          <p class="muted" style="margin:2px 0 0;font-size:13px">Run diagnostics across multiple keys concurrently. Measures auth, latency, and error category.</p>
         </div>
-
         <div class="card">
           <h3 class="card__title">1. Select keys</h3>
           <p class="card__sub" style="margin-bottom:10px">Pick which keys to include in the batch.</p>
-          ${secrets.length === 0 ? `
-            <div class="center muted" style="padding:20px 0;">No keys yet. Add one in the Vault.</div>
-          ` : `
+          ${secrets.length === 0 ? `<div class="center muted" style="padding:20px 0;">No keys yet. Add one in the Vault.</div>` : `
             <div class="stack-sm">
               ${secrets.map(s => `
                 <label class="row" style="gap:10px; cursor:pointer; padding:8px 10px; background:var(--surface-2); border-radius:10px; border:1px solid var(--border);">
@@ -78,7 +60,6 @@ function renderUI() {
             </div>
           `}
         </div>
-
         <div class="card">
           <h3 class="card__title">2. Run tests</h3>
           <p class="card__sub" style="margin-bottom:10px">Sequential to respect rate limits. Each test = auth + small completion.</p>
@@ -86,7 +67,6 @@ function renderUI() {
             Run ${selectedKeys.size} test${selectedKeys.size === 1 ? '' : 's'}
           </button>
         </div>
-
         <div class="card" id="results-card" ${results.length === 0 ? 'hidden' : ''}>
           <div class="row-between" style="margin-bottom:10px;">
             <h3 class="card__title" style="margin:0">Results</h3>
@@ -97,7 +77,6 @@ function renderUI() {
       </div>
     </div>
   `;
-
   renderResults();
   wireEvents();
 }
@@ -120,10 +99,7 @@ function wireEvents() {
       secrets.forEach(s => selectedKeys.add(s.id));
       container.querySelectorAll('.chk').forEach(c => c.checked = true);
       const runBtn = container.querySelector('[data-action="run"]');
-      if (runBtn) {
-        runBtn.textContent = `Run ${selectedKeys.size} tests`;
-        runBtn.disabled = false;
-      }
+      if (runBtn) { runBtn.textContent = `Run ${selectedKeys.size} tests`; runBtn.disabled = false; }
     }
     if (e.target.closest('[data-action="clear-all"]')) {
       selectedKeys.clear();
@@ -131,12 +107,8 @@ function wireEvents() {
       const runBtn = container.querySelector('[data-action="run"]');
       if (runBtn) { runBtn.disabled = true; runBtn.textContent = 'Run 0 tests'; }
     }
-    if (e.target.closest('[data-action="run"]')) {
-      await runBatch();
-    }
-    if (e.target.closest('[data-action="export"]')) {
-      exportResults();
-    }
+    if (e.target.closest('[data-action="run"]')) await runBatch();
+    if (e.target.closest('[data-action="export"]')) exportResults();
   });
 }
 
@@ -157,17 +129,9 @@ async function runBatch() {
 
   for (const secret of keyList) {
     const entry = {
-      id: ulid(),
-      batchId,
-      keyId: secret.id,
-      provider: secret.provider,
-      maskedHint: secret.maskedHint,
-      label: secret.label,
-      status: 'running',
-      latency: null,
-      error: null,
-      errorType: null,
-      createdAt: new Date().toISOString(),
+      id: ulid(), batchId, keyId: secret.id, provider: secret.provider,
+      maskedHint: secret.maskedHint, label: secret.label, status: 'running',
+      latency: null, error: null, errorType: null, createdAt: new Date().toISOString(),
     };
     results.push(entry);
     renderResults();
@@ -175,7 +139,6 @@ async function runBatch() {
     try {
       const { apiKey } = await decryptJSON(secret.envelope);
       const res = await runProviderTest(secret.provider, apiKey);
-
       if (res.success) {
         entry.status = 'pass';
         entry.latency = res.latency;
@@ -191,36 +154,27 @@ async function runBatch() {
       entry.error = err.message;
       entry.errorType = 'crypto';
     }
-
     await putTestResult(entry);
     renderResults();
   }
 
   running = false;
-  if (runBtn) {
-    runBtn.disabled = false;
-    runBtn.textContent = 'Run tests again';
-  }
+  if (runBtn) { runBtn.disabled = false; runBtn.textContent = 'Run tests again'; }
 }
 
 function renderResults() {
   const list = $('#results-list');
   if (!list) return;
-
-  if (results.length === 0) {
-    list.innerHTML = '';
-    return;
-  }
+  if (results.length === 0) { list.innerHTML = ''; return; }
 
   const pass = results.filter(r => r.status === 'pass').length;
   const fail = results.filter(r => r.status === 'fail').length;
-  const total = results.length;
 
   list.innerHTML = `
     <div class="row" style="gap:8px; margin-bottom:8px;">
       <span class="badge badge--ok">${pass} pass</span>
       <span class="badge badge--danger">${fail} fail</span>
-      <span class="muted" style="font-size:12px;">${total} total</span>
+      <span class="muted" style="font-size:12px;">${results.length} total</span>
     </div>
     ${results.map(r => renderResultRow(r)).join('')}
   `;
@@ -229,9 +183,8 @@ function renderResults() {
 function renderResultRow(r) {
   let badge = '';
   let detail = '';
-  if (r.status === 'running') {
-    badge = '<span class="badge badge--warn">Running…</span>';
-  } else if (r.status === 'pass') {
+  if (r.status === 'running') badge = '<span class="badge badge--warn">Running…</span>';
+  else if (r.status === 'pass') {
     badge = `<span class="badge badge--ok">Pass · ${r.latency}ms</span>`;
     if (r.model) detail = `<div class="muted" style="font-size:11px; margin-top:2px;">via ${escapeHtml(r.model)}</div>`;
   } else {
@@ -271,9 +224,7 @@ function maskHint(hint) {
   return hint.slice(0, 6) + '…' + hint.slice(-4);
 }
 
-function truncate(s, n) {
-  return s.length > n ? s.slice(0, n) + '…' : s;
-}
+function truncate(s, n) { return s.length > n ? s.slice(0, n) + '…' : s; }
 
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (c) => ({

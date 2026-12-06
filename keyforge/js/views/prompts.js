@@ -1,11 +1,6 @@
-/* AI Key Lab — Prompt Library
-   CRUD for saved prompts. Minimalist — create, list, edit label, copy, delete.
-*/
-
 import { listPrompts, putPrompt, deletePrompt, ulid } from '../db.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
-
 let container = null;
 let prompts = [];
 
@@ -26,16 +21,10 @@ function renderUI() {
           </div>
           <button class="btn btn-sm btn-primary" data-action="new">+ New</button>
         </div>
-
-        ${prompts.length === 0 ? renderEmpty() : `
-          <div class="stack-sm">
-            ${prompts.map(p => renderPromptCard(p)).join('')}
-          </div>
-        `}
+        ${prompts.length === 0 ? renderEmpty() : `<div class="stack-sm">${prompts.map(p => renderPromptCard(p)).join('')}</div>`}
       </div>
     </div>
   `;
-
   wireEvents();
 }
 
@@ -71,24 +60,15 @@ function renderPromptCard(p) {
 
 function wireEvents() {
   container.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-action="new"]')) {
-      openEditor();
-      return;
-    }
-
+    if (e.target.closest('[data-action="new"]')) { openEditor(); return; }
     const copy = e.target.closest('[data-action="copy"]');
     if (copy) {
       const p = prompts.find(x => x.id === copy.dataset.id);
       if (!p) return;
-      try {
-        await navigator.clipboard.writeText(p.content);
-        App.toast('Prompt copied', { type: 'ok' });
-      } catch {
-        App.toast('Copy failed', { type: 'danger' });
-      }
+      try { await navigator.clipboard.writeText(p.content); App.toast('Prompt copied', { type: 'ok' }); }
+      catch { App.toast('Copy failed', { type: 'danger' }); }
       return;
     }
-
     const del = e.target.closest('[data-action="delete"]');
     if (del) {
       if (confirm('Delete this prompt?')) {
@@ -140,17 +120,8 @@ function openEditor() {
   overlay.querySelector('[data-save]').addEventListener('click', async () => {
     const name = overlay.querySelector('#p-name').value.trim();
     const content = overlay.querySelector('#p-content').value.trim();
-    if (!name || !content) {
-      App.toast('Name and content are required', { type: 'warn' });
-      return;
-    }
-    await putPrompt({
-      id: ulid(),
-      name,
-      content,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    });
+    if (!name || !content) { App.toast('Name and content are required', { type: 'warn' }); return; }
+    await putPrompt({ id: ulid(), name, content, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
     close();
     prompts = await listPrompts();
     renderUI();

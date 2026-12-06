@@ -1,9 +1,5 @@
-/* AI Key Lab — Chat
-   Phase 5 update: respects the "always expand reasoning" preference.
-*/
-
 import {
-  listSecrets, listThreads, putThread, listMessagesByThread, putMessage, ulid,
+  listSecrets, listThreads, putThread, listMessagesByThread, putMessage, deleteMessage, ulid,
   getSetting,
 } from '../db.js';
 import { isUnlocked, decryptJSON } from '../crypto.js';
@@ -49,9 +45,7 @@ async function fetchAllModels() {
           result.push({ ...m, providerId: key.provider, keyId: key.id, apiKey });
         }
       }
-    } catch (e) {
-      console.warn('Failed to fetch models for', key.provider, e);
-    }
+    } catch (e) { /* ignore */ }
   }
   return result;
 }
@@ -104,12 +98,7 @@ function renderComposer() {
   if (!composer) return;
 
   if (!isUnlocked()) {
-    composer.innerHTML = `
-      <div class="row-between">
-        <span class="muted" style="font-size:13px;">Vault locked.</span>
-        <button class="btn btn-sm btn-primary" data-goto="vault">Unlock</button>
-      </div>
-    `;
+    composer.innerHTML = `<div class="row-between"><span class="muted" style="font-size:13px;">Vault locked.</span><button class="btn btn-sm btn-primary" data-goto="vault">Unlock</button></div>`;
     return;
   }
 
@@ -174,13 +163,10 @@ function renderComposer() {
     input.style.height = Math.min(input.scrollHeight, 120) + 'px';
   });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   });
 
-  $('#btn-send').addEventListener('click', sendMessage);
+  $('#btn-send').addEventListener('click', () => sendMessage());
 }
 
 function renderMessages() {
@@ -188,13 +174,7 @@ function renderMessages() {
   if (!list) return;
 
   if (!activeThread) {
-    list.innerHTML = `
-      <div class="empty" style="min-height:100%">
-        <div class="empty__orb"></div>
-        <h2 class="empty__title">Ready to chat</h2>
-        <p class="empty__sub">Tap + to start a new thread.</p>
-      </div>
-    `;
+    list.innerHTML = `<div class="empty" style="min-height:100%"><div class="empty__orb"></div><h2 class="empty__title">Ready to chat</h2><p class="empty__sub">Tap + to start a new thread.</p></div>`;
     return;
   }
 
@@ -204,31 +184,38 @@ function renderMessages() {
   }
 
   list.innerHTML = messages.map(m => renderMessage(m)).join('');
-  bindReasoningToggles(list);
+  bindEventsToMessages(list);
   list.scrollTop = list.scrollHeight;
 }
 
-function bindReasoningToggles(root) {
+function bindEventsToMessages(root) {
   root.querySelectorAll('[data-toggle-reasoning]').forEach(btn => {
     btn.addEventListener('click', () => {
       const panel = btn.closest('.msg').querySelector('.reasoning-panel');
       if (panel) panel.hidden = !panel.hidden;
     });
   });
+
+  root.querySelectorAll('[data-action="retry"]').forEach(btn => {
+    btn.addEventListener('click', () => handleRetry(btn.dataset.msgId));
+  });
 }
 
 function renderMessage(msg) {
   const isUser = msg.role === 'user';
   const isStreaming = msg.id === 'streaming';
+  const hasError = msg.error;
 
   let reasoningHtml = '';
   if (msg.reasoning) {
     const durStr = msg.reasoningDuration ? ` · ${msg.reasoningDuration}ms` : '';
+    const tokensStr = msg.usage?.reasoning_tokens ? ` · ${msg.usage.reasoning_tokens} tokens` : '';
     const panelHidden = alwaysExpandReasoning ? '' : 'hidden';
+    
     reasoningHtml = `
       <div class="reasoning-block" style="margin-bottom:8px;">
         <button class="btn btn-sm btn-ghost" data-toggle-reasoning style="padding:2px 8px; font-size:12px; color:var(--accent); background:rgba(109,120,255,0.1);">
-          ✨ Thought process${durStr}
+          ✨ Thought process${durStr}${tokensStr}
         </button>
         <div class="reasoning-panel glass" style="padding:10px; margin-top:6px; font-size:13px; color:var(--text-dim); border-radius:8px;" ${panelHidden}>
           ${formatMarkdown(msg.reasoning)}
@@ -246,6 +233,16 @@ function renderMessage(msg) {
     }
   }
 
+  let errorHtml = '';
+  if (hasError) {
+    errorHtml = `
+      <div style="margin-top:8px; display:flex; gap:8px; align-items:center;">
+        <span style="font-size:12px; color:var(--danger);">${escapeHtml(msg.error)}</span>
+        <button class="btn btn-sm btn-danger" data-action="retry" data-msg-id="${msg.id}">↻ Retry</button>
+      </div>
+    `;
+  }
+
   return `
     <div class="msg ${isUser ? 'msg--user' : 'msg--assistant'}" style="margin-bottom:16px; display:flex; flex-direction:column; align-items:${isUser ? 'flex-end' : 'flex-start'};">
       <div class="row" style="gap:6px; margin-bottom:4px; font-size:11px; color:var(--muted);">
@@ -256,9 +253,29 @@ function renderMessage(msg) {
         ${reasoningHtml}
         <div class="msg__content">${formatMarkdown(msg.content || '')}</div>
         ${isStreaming ? `<span style="display:inline-block; width:6px; height:14px; background:var(--accent); animation:blink 1s infinite; margin-left:2px;"></span>` : ''}
+        ${errorHtml}
       </div>
     </div>
   `;
+}
+
+async function handleRetry(msgId) {
+  const idx = messages.findIndex(m => m.id === msgId);
+  if (idx === -1) return;
+  
+  const failedMsg = messages[idx];
+  let userMsg = null;
+  for (let i = idx - 1; i >= 0; i--) {
+    if (messages[i].role === 'user') { userMsg = messages[i]; break; }
+  }
+  
+  if (!userMsg) return;
+  
+  messages.splice(idx, 1);
+  await deleteMessage(msgId);
+  renderMessages();
+  
+  await sendMessage(userMsg.content);
 }
 
 function wireEvents() {
@@ -305,17 +322,9 @@ async function createThread() {
 
 function newThread(model) {
   return {
-    id: ulid(),
-    title: 'New Chat',
-    model,
-    modelId: model.id,
-    modelName: model.name,
-    providerId: model.providerId,
-    keyId: model.keyId,
-    stickyRouting: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    effort: 'medium',
+    id: ulid(), title: 'New Chat', model, modelId: model.id, modelName: model.name,
+    providerId: model.providerId, keyId: model.keyId, stickyRouting: true,
+    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), effort: 'medium',
   };
 }
 
@@ -345,7 +354,6 @@ async function renderThreadList() {
 
 async function renderModelList() {
   const list = $('#model-list');
-
   if (models.length === 0) {
     list.innerHTML = '<div class="palette__item muted">No models found. Check your keys.</div>';
     return;
@@ -390,37 +398,31 @@ async function renderModelList() {
   });
 }
 
-async function sendMessage() {
+async function sendMessage(retryText = null) {
   if (streaming) return;
   const input = $('#chat-input');
-  const text = input?.value.trim();
+  const text = retryText || input?.value.trim();
   if (!text) return;
 
   if (!activeThread) { App.toast('Select a model first', { type: 'warn' }); return; }
 
-  input.value = '';
-  input.style.height = 'auto';
-
-  const userMsg = {
-    id: ulid(),
-    threadId: activeThread.id,
-    role: 'user',
-    content: text,
-    createdAt: new Date().toISOString(),
-  };
-  messages.push(userMsg);
-  await putMessage(userMsg);
-  renderMessages();
+  if (!retryText) {
+    input.value = '';
+    input.style.height = 'auto';
+    
+    const userMsg = {
+      id: ulid(), threadId: activeThread.id, role: 'user',
+      content: text, createdAt: new Date().toISOString(),
+    };
+    messages.push(userMsg);
+    await putMessage(userMsg);
+    renderMessages();
+  }
 
   const streamMsg = {
-    id: ulid(),
-    threadId: activeThread.id,
-    role: 'assistant',
-    content: '',
-    reasoning: '',
-    model: activeThread.modelId,
-    actualModel: null,
-    createdAt: new Date().toISOString(),
+    id: ulid(), threadId: activeThread.id, role: 'assistant',
+    content: '', reasoning: '', model: activeThread.modelId,
+    actualModel: null, createdAt: new Date().toISOString(),
   };
   messages.push(streamMsg);
 
@@ -433,7 +435,6 @@ async function sendMessage() {
   try {
     const secret = keys.find(k => k.id === activeThread.keyId);
     if (!secret) throw new Error('Key not found');
-
     const { apiKey } = await decryptJSON(secret.envelope);
     const provider = getProvider(activeThread.providerId);
     if (!provider) throw new Error('Provider not found');
@@ -470,6 +471,8 @@ async function sendMessage() {
         if (!reasoningEnd && reasoningStart) reasoningEnd = Date.now();
         streamMsg.content += chunk.text;
         updateStreamingMessage(streamMsg);
+      } else if (chunk.type === 'usage') {
+        streamMsg.usage = chunk.usage;
       }
     }
 
@@ -483,7 +486,7 @@ async function sendMessage() {
     await putThread(activeThread);
   } catch (err) {
     console.error(err);
-    streamMsg.content += `\n\n**[Error: ${err.message}]**`;
+    streamMsg.error = err.message;
     await putMessage(streamMsg);
     App.toast(err.message, { type: 'danger' });
   } finally {
@@ -504,7 +507,7 @@ function updateStreamingMessage(msg) {
     const newMsg = temp.firstElementChild;
     list.replaceChild(newMsg, lastNode);
     list.scrollTop = list.scrollHeight;
-    bindReasoningToggles(newMsg);
+    bindEventsToMessages(newMsg);
   }
 }
 

@@ -1,7 +1,3 @@
-/* AI Key Lab — Groq Adapter
-   Standard OpenAI compatible endpoint with reasoning_effort support.
-*/
-
 import { parseErrorResponse } from './base.js';
 
 export const id = 'groq';
@@ -21,30 +17,20 @@ export async function fetchModels(apiKey) {
     contextLength: m.context_window || 8192,
     reasoning: {
       supported: m.id.includes('deepseek-r1') || m.id.includes('qwq'),
-      mandatory: m.id.includes('deepseek-r1-distill-llama-70b'), // Example
+      mandatory: m.id.includes('deepseek-r1-distill-llama-70b'),
       supportsEffort: false
     },
-    isFree: true // Most Groq models are on a free tier
+    isFree: true
   }));
 }
 
 export async function* chatStream(apiKey, { model, messages, reasoningEnabled = true }) {
-  const payload = {
-    model,
-    messages,
-    stream: true,
-  };
-
-  if (reasoningEnabled) {
-    payload.reasoning_effort = 'medium'; // Groq standard
-  }
+  const payload = { model, messages, stream: true };
+  if (reasoningEnabled) payload.reasoning_effort = 'medium';
 
   const res = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
-    },
+    headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
 
@@ -69,6 +55,13 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
         
         try {
           const data = JSON.parse(dataStr);
+          
+          if (data.x_groq && data.x_groq.usage) {
+            yield { type: 'usage', usage: data.x_groq.usage };
+          } else if (data.usage) {
+            yield { type: 'usage', usage: data.usage };
+          }
+
           const delta = data.choices?.[0]?.delta;
           if (delta) {
             if (delta.reasoning_content) yield { type: 'reasoning', text: delta.reasoning_content };
@@ -89,11 +82,7 @@ export async function testKey(apiKey) {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: testModel.id,
-        messages: [{ role: 'user', content: 'Say OK' }],
-        max_tokens: 5
-      })
+      body: JSON.stringify({ model: testModel.id, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: 5 })
     });
 
     if (!res.ok) throw await parseErrorResponse(res);

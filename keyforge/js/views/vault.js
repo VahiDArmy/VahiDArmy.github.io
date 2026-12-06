@@ -1,36 +1,12 @@
-/* AI Key Lab — Vault view
-   States:
-   - loading        : reading vault metadata from IndexedDB
-   - setup          : no vault configured — create passphrase
-   - locked         : vault exists, passphrase required
-   - unlocked       : key list with add/copy/test/delete
-   - recovery       : (placeholder for export/import)
-*/
-
 import {
-  getSetting,
-  setSetting,
-  listSecrets,
-  putSecret,
-  deleteSecret,
-  countSecrets,
-  ulid,
+  getSetting, setSetting, listSecrets, putSecret, deleteSecret, countSecrets, ulid,
 } from '../db.js';
-
 import {
-  createVault,
-  unlockVault,
-  lockVault,
-  isUnlocked,
-  encryptJSON,
-  decryptJSON,
-  passphraseStrength,
+  createVault, unlockVault, lockVault, isUnlocked, encryptJSON, decryptJSON, passphraseStrength,
 } from '../crypto.js';
-
 import { testKey as runProviderTest } from '../providers/index.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
-
 let container = null;
 let secrets = [];
 
@@ -82,15 +58,7 @@ async function refresh() {
 }
 
 function renderLoading() {
-  return `
-    <div class="view__scroll">
-      <div class="stack">
-        <div class="shimmer" style="height:64px"></div>
-        <div class="shimmer" style="height:120px"></div>
-        <div class="shimmer" style="height:120px"></div>
-      </div>
-    </div>
-  `;
+  return `<div class="view__scroll"><div class="stack"><div class="shimmer" style="height:64px"></div><div class="shimmer" style="height:120px"></div><div class="shimmer" style="height:120px"></div></div></div>`;
 }
 
 function renderSetup() {
@@ -99,17 +67,12 @@ function renderSetup() {
       <div class="empty">
         <div class="empty__orb" aria-hidden="true"></div>
         <h1 class="empty__title">Create your vault</h1>
-        <p class="empty__sub">
-          API keys are encrypted at rest with AES-GCM 256-bit and a passphrase
-          you choose. The passphrase is never stored anywhere. If you forget it,
-          the keys cannot be recovered.
-        </p>
+        <p class="empty__sub">API keys are encrypted at rest with AES-GCM 256-bit and a passphrase you choose. The passphrase is never stored anywhere. If you forget it, the keys cannot be recovered.</p>
         <button class="btn btn-primary btn-block" data-action="setup-start">Set passphrase</button>
         <p class="muted" style="font-size:12px">${PROVIDER_PRESETS.length} providers supported</p>
       </div>
     </div>
   `;
-
   container.addEventListener('click', (e) => {
     if (e.target.closest('[data-action="setup-start"]')) renderSetupForm();
   }, { once: true });
@@ -121,9 +84,7 @@ function renderSetupForm() {
       <div class="stack">
         <div class="card card--pad-lg">
           <h2 class="card__title">Choose a passphrase</h2>
-          <p class="card__sub" style="margin-bottom:14px">
-            Minimum 8 characters. Longer is stronger. There is no recovery.
-          </p>
+          <p class="card__sub" style="margin-bottom:14px">Minimum 8 characters. Longer is stronger. There is no recovery.</p>
           <div class="stack-sm">
             <div class="field">
               <label class="field__label" for="vault-pass">Passphrase</label>
@@ -134,9 +95,7 @@ function renderSetupForm() {
               <label class="field__label" for="vault-pass2">Confirm passphrase</label>
               <input class="input" id="vault-pass2" type="password" autocomplete="new-password" placeholder="Repeat passphrase" />
             </div>
-            <div class="field__hint" style="color:var(--warn)">
-              ⚠️ If you forget this passphrase, your keys cannot be recovered.
-            </div>
+            <div class="field__hint" style="color:var(--warn)">⚠️ If you forget this passphrase, your keys cannot be recovered.</div>
             <div class="row" style="gap:10px;margin-top:6px">
               <button class="btn btn-ghost grow" data-action="setup-cancel">Cancel</button>
               <button class="btn btn-primary grow" data-action="setup-create">Create vault</button>
@@ -159,10 +118,7 @@ function renderSetupForm() {
   });
 
   container.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-action="setup-cancel"]')) {
-      renderSetup();
-      return;
-    }
+    if (e.target.closest('[data-action="setup-cancel"]')) { renderSetup(); return; }
     if (e.target.closest('[data-action="setup-create"]')) {
       const p1 = pass.value;
       const p2 = pass2.value;
@@ -180,7 +136,6 @@ function renderSetupForm() {
         App.toast('Vault created — unlocked for this session', { type: 'ok' });
         await refresh();
       } catch (err) {
-        console.error(err);
         App.toast('Could not create vault: ' + err.message, { type: 'danger' });
         btn.disabled = false;
         btn.textContent = 'Create vault';
@@ -198,9 +153,7 @@ async function renderLocked() {
       <div class="empty">
         <div class="empty__orb" aria-hidden="true" style="filter:grayscale(0.3) brightness(0.8)"></div>
         <h1 class="empty__title">Vault locked</h1>
-        <p class="empty__sub">
-          Enter your passphrase to decrypt your API keys. Nothing is sent to a server.
-        </p>
+        <p class="empty__sub">Enter your passphrase to decrypt your API keys. Nothing is sent to a server.</p>
         <div class="stack-sm" style="width:100%;max-width:360px;text-align:left">
           <div class="field">
             <label class="field__label" for="unlock-pass">Passphrase</label>
@@ -216,14 +169,10 @@ async function renderLocked() {
   const pass = $('#unlock-pass');
   pass.focus();
 
-  pass.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') unlock(salt, verifier, pass.value);
-  });
+  pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(salt, verifier, pass.value); });
 
   container.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-action="unlock"]')) {
-      unlock(salt, verifier, pass.value);
-    }
+    if (e.target.closest('[data-action="unlock"]')) unlock(salt, verifier, pass.value);
     if (e.target.closest('[data-action="reset-vault"]')) {
       if (confirm('This will delete all stored keys and vault metadata. This cannot be undone. Continue?')) {
         await setSetting('vault.salt', null);
@@ -260,15 +209,11 @@ function renderUnlocked() {
         <div class="row-between">
           <div>
             <h2 style="margin:0;font-size:18px;font-weight:700;letter-spacing:-0.01em">Key Vault</h2>
-            <p class="muted" style="margin:2px 0 0;font-size:13px">
-              ${secrets.length} key${secrets.length === 1 ? '' : 's'} · encrypted at rest
-            </p>
+            <p class="muted" style="margin:2px 0 0;font-size:13px">${secrets.length} key${secrets.length === 1 ? '' : 's'} · encrypted at rest</p>
           </div>
           <button class="btn btn-sm btn-primary" data-action="add-key">+ Add key</button>
         </div>
-
         ${secrets.length === 0 ? renderEmptyKeys() : Object.entries(byProvider).map(([providerId, list]) => renderProviderGroup(providerId, list)).join('')}
-
         <div class="hr"></div>
         <div class="row" style="gap:10px">
           <button class="btn btn-sm btn-ghost grow" data-action="lock">🔒 Lock vault</button>
@@ -286,9 +231,7 @@ function renderEmptyKeys() {
     <div class="empty" style="min-height:40vh;padding:24px 12px">
       <div style="font-size:40px;line-height:1">🔑</div>
       <h3 style="margin:0;font-size:16px;font-weight:650">No keys yet</h3>
-      <p class="empty__sub" style="font-size:13px">
-        Add a free API key for any supported provider. Keys stay encrypted in your browser.
-      </p>
+      <p class="empty__sub" style="font-size:13px">Add a free API key for any supported provider. Keys stay encrypted in your browser.</p>
       <button class="btn btn-primary" data-action="add-key">Add your first key</button>
     </div>
   `;
@@ -314,11 +257,8 @@ function renderKeyCard(secret) {
   
   let testBadge = '';
   if (testState) {
-    if (testState.success) {
-      testBadge = `<span class="badge badge--ok">Pass · ${testState.latency}ms</span>`;
-    } else {
-      testBadge = `<span class="badge badge--danger" title="${escapeHtml(testState.error)}">Fail</span>`;
-    }
+    if (testState.success) testBadge = `<span class="badge badge--ok">Pass · ${testState.latency}ms</span>`;
+    else testBadge = `<span class="badge badge--danger" title="${escapeHtml(testState.error)}">Fail</span>`;
   }
 
   return `
@@ -330,9 +270,7 @@ function renderKeyCard(secret) {
             ${secret.label ? `<span class="badge">${escapeHtml(secret.label)}</span>` : ''}
             ${testBadge}
           </div>
-          <div class="muted" style="font-size:12px;margin-top:2px">
-            Added ${formatRelative(secret.createdAt)}
-          </div>
+          <div class="muted" style="font-size:12px;margin-top:2px">Added ${formatRelative(secret.createdAt)}</div>
         </div>
         <div class="row" style="gap:4px">
           <button class="btn-icon" data-action="copy-key" data-key-id="${secret.id}" title="Copy key" aria-label="Copy key">
@@ -386,17 +324,12 @@ function wireUnlockedEvents() {
       try {
         const { apiKey } = await decryptJSON(secret.envelope);
         const result = await runProviderTest(secret.provider, apiKey);
-        
-        // Save result
         secret.lastTestResult = result;
         secret.lastTestedAt = new Date().toISOString();
         await putSecret(secret);
         
-        if (result.success) {
-          App.toast(`Test passed in ${result.latency}ms`, { type: 'ok' });
-        } else {
-          App.toast(`Test failed: ${result.error}`, { type: 'danger' });
-        }
+        if (result.success) App.toast(`Test passed in ${result.latency}ms`, { type: 'ok' });
+        else App.toast(`Test failed: ${result.error}`, { type: 'danger' });
       } catch (err) {
         App.toast('Decryption failed', { type: 'danger' });
       } finally {
@@ -489,21 +422,14 @@ function renderAddKeySheet() {
     try {
       const envelope = await encryptJSON({ apiKey });
       const secret = {
-        id: ulid(),
-        provider,
-        label: label || null,
-        maskedHint: maskForHint(apiKey),
-        envelope,
-        createdAt: new Date().toISOString(),
-        lastTestedAt: null,
-        lastTestResult: null,
+        id: ulid(), provider, label: label || null, maskedHint: maskForHint(apiKey), envelope,
+        createdAt: new Date().toISOString(), lastTestedAt: null, lastTestResult: null,
       };
       await putSecret(secret);
       App.toast('Key saved', { type: 'ok' });
       close();
       await refresh();
     } catch (err) {
-      console.error(err);
       App.toast('Could not save key: ' + err.message, { type: 'danger' });
       btn.disabled = false;
       btn.textContent = 'Save key';
@@ -513,9 +439,7 @@ function renderAddKeySheet() {
 
 function groupByProvider(list) {
   const out = {};
-  for (const s of list) {
-    (out[s.provider] ||= []).push(s);
-  }
+  for (const s of list) (out[s.provider] ||= []).push(s);
   const order = PROVIDER_PRESETS.map((p) => p.id);
   return Object.fromEntries(
     Object.entries(out).sort((a, b) => {
@@ -547,8 +471,7 @@ function formatRelative(iso) {
   if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
   if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
 }
 
 function escapeHtml(str) {
