@@ -1,5 +1,5 @@
-/* AI Key Lab — service worker (bumped to v12 for header menu) */
-const VERSION = 'v12';
+/* AI Key Lab — service worker (bumped to v13 for layout fixes & neon UI) */
+const VERSION = 'v13';
 const SHELL_CACHE = `shell-${VERSION}`;
 
 const SHELL_ASSETS = [

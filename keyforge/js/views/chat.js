@@ -31,7 +31,7 @@ async function fetchAllModels() {
   const result = [];
   const seen = new Set();
   for (const key of keys) {
-    if (!key.apiKey) continue; // Skip legacy keys
+    if (!key.apiKey) continue;
     try {
       const provider = getProvider(key.provider);
       if (!provider) continue;
@@ -49,40 +49,44 @@ async function fetchAllModels() {
 
 function renderUI() {
   container.innerHTML = `
-    <div style="display:flex; flex-direction:column; height:100%;">
-      <div class="chat-header" style="padding:8px 12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); flex:none;">
+    <div class="view" style="display:flex; flex-direction:column; height:100%; width:100%; overflow:hidden;">
+      
+      <div class="chat-header">
         <button class="btn-icon" id="btn-drawer" aria-label="Threads">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
         </button>
-        <button class="chip" id="btn-model-picker">
-          <span>${activeThread?.modelName || 'Select Model'}</span>
+        
+        <button class="chip-model" id="btn-model-picker">
+          <span>${activeThread ? escapeHtml(activeThread.modelName) : 'Select Model'}</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
         </button>
-        <button class="btn-icon" id="btn-new-thread" aria-label="New thread">+</button>
+        
+        <button class="btn-icon" id="btn-new-thread" aria-label="New thread" style="color:var(--accent);">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
       </div>
 
-      <div id="chat-messages" style="flex:1; overflow-y:auto; padding:16px 14px;"></div>
-      
-      <!-- Composer now sits flush at the bottom -->
-      <div id="chat-composer" style="flex:none; padding:12px 14px calc(12px + var(--safe-b)); border-top:1px solid var(--border); background:var(--surface);"></div>
+      <div id="chat-messages"></div>
+      <div id="chat-composer"></div>
     </div>
 
     <div class="overlay" id="drawer-overlay" hidden></div>
-    <div class="drawer glass" id="drawer" hidden>
+    <div class="drawer" id="drawer" hidden>
       <div class="drawer__header">
-        <h2 style="margin:0;font-size:16px;">Threads</h2>
+        <h2 style="margin:0;font-size:16px;font-weight:700;">Threads</h2>
         <button class="btn-icon" id="btn-close-drawer" aria-label="Close">✕</button>
       </div>
       <div class="drawer__list" id="thread-list"></div>
     </div>
 
     <div class="overlay" id="picker-overlay" hidden></div>
-    <div class="palette" id="picker-modal" hidden>
-      <div class="palette__box glass">
-        <div class="palette__search">
-          <input id="model-search" class="palette__input" type="text" placeholder="Search models..." />
+    <div class="palette" id="picker-modal" hidden style="z-index:100; position:fixed; inset:0; display:flex; align-items:flex-start; justify-content:center; padding: calc(var(--safe-t) + 10vh) 16px 16px;">
+      <div class="card" style="width:100%; max-width:560px; padding:0; overflow:hidden; background:var(--surface); border:1px solid var(--border-strong); box-shadow:0 20px 40px rgba(0,0,0,0.8);">
+        <div class="row" style="padding:12px 16px; border-bottom:1px solid var(--border);">
+          <input id="model-search" class="input" style="background:transparent; border:0; padding:0; font-size:16px;" type="text" placeholder="Search models..." />
           <button class="btn-icon" id="btn-close-picker" aria-label="Close">✕</button>
         </div>
-        <div class="palette__list" id="model-list" style="max-height:60vh;"></div>
+        <div id="model-list" style="max-height:60vh; overflow-y:auto; padding:8px;"></div>
       </div>
     </div>
   `;
@@ -108,17 +112,17 @@ function renderComposer() {
   let reasoningUI = '';
   if (hasReasoning) {
     reasoningUI = `
-      <div class="row" style="gap:8px; margin-bottom:8px; justify-content:space-between;">
-        <label class="row" style="gap:6px; font-size:12px; cursor:pointer;">
+      <div class="row-between" style="margin-bottom:12px;">
+        <label class="row" style="gap:8px; font-size:13px; cursor:pointer; font-weight:600; color:var(--text-dim);">
           <div class="switch" id="reasoning-toggle" role="switch" aria-checked="${globalReasoningEnabled}" ${mandatory ? 'disabled' : ''}></div>
           <span>Reasoning</span>
-          ${mandatory ? '<span class="badge badge--lock">Required</span>' : ''}
+          ${mandatory ? '<span class="badge badge--danger">Required</span>' : ''}
         </label>
         ${supportsEffort ? `
-          <select id="reasoning-effort" class="select" style="width:auto; min-height:26px; padding:2px 8px; font-size:12px;">
-            <option value="low" ${activeThread.effort === 'low' ? 'selected' : ''}>Low</option>
-            <option value="medium" ${activeThread.effort === 'medium' ? 'selected' : ''}>Med</option>
-            <option value="high" ${activeThread.effort === 'high' ? 'selected' : ''}>High</option>
+          <select id="reasoning-effort" class="select" style="width:auto; min-height:28px; padding:2px 10px; font-size:12px; font-weight:600; border-radius:8px;">
+            <option value="low" ${activeThread.effort === 'low' ? 'selected' : ''}>Low Effort</option>
+            <option value="medium" ${activeThread.effort === 'medium' ? 'selected' : ''}>Med Effort</option>
+            <option value="high" ${activeThread.effort === 'high' ? 'selected' : ''}>High Effort</option>
           </select>
         ` : ''}
       </div>
@@ -127,9 +131,9 @@ function renderComposer() {
 
   composer.innerHTML = `
     ${reasoningUI}
-    <div class="row" style="align-items:flex-end; gap:8px;">
-      <textarea id="chat-input" class="textarea" rows="1" placeholder="Message..." style="min-height:44px; max-height:120px; resize:none; padding-top:12px;"></textarea>
-      <button class="btn btn-primary btn-icon" id="btn-send" style="width:44px; height:44px; border-radius:14px; flex:none;" aria-label="Send">
+    <div class="row" style="align-items:flex-end; gap:10px;">
+      <textarea id="chat-input" class="input-composer" rows="1" placeholder="Send a message..."></textarea>
+      <button class="btn-send" id="btn-send" aria-label="Send">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       </button>
     </div>
@@ -168,12 +172,12 @@ function renderMessages() {
   if (!list) return;
 
   if (!activeThread) {
-    list.innerHTML = `<div class="empty" style="min-height:100%"><div class="empty__orb"></div><h2 class="empty__title">Ready to chat</h2><p class="empty__sub">Tap + to start a new thread.</p></div>`;
+    list.innerHTML = `<div class="empty" style="min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;"><div class="empty__orb"></div><h2 style="margin-top:16px; font-weight:700;">Ready to chat</h2><p class="muted">Tap + to start a new thread.</p></div>`;
     return;
   }
 
   if (messages.length === 0) {
-    list.innerHTML = `<div class="empty" style="min-height:100%"><p class="empty__sub">No messages yet. Say hello!</p></div>`;
+    list.innerHTML = `<div class="empty" style="min-height:100%; display:flex; align-items:center; justify-content:center;"><p class="muted">No messages yet. Say hello!</p></div>`;
     return;
   }
 
@@ -185,7 +189,7 @@ function renderMessages() {
 function bindEventsToMessages(root) {
   root.querySelectorAll('[data-toggle-reasoning]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const panel = btn.closest('.msg').querySelector('.reasoning-panel');
+      const panel = btn.closest('.reasoning-block').querySelector('.reasoning-panel');
       if (panel) panel.hidden = !panel.hidden;
     });
   });
@@ -207,11 +211,12 @@ function renderMessage(msg) {
     const panelHidden = alwaysExpandReasoning ? '' : 'hidden';
     
     reasoningHtml = `
-      <div class="reasoning-block" style="margin-bottom:8px;">
-        <button class="btn btn-sm btn-ghost" data-toggle-reasoning style="padding:2px 8px; font-size:12px; color:var(--accent); background:rgba(109,120,255,0.1);">
-          ✨ Thought process${durStr}${tokensStr}
+      <div class="reasoning-block">
+        <button class="btn-reasoning" data-toggle-reasoning>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+          Thought process${durStr}${tokensStr}
         </button>
-        <div class="reasoning-panel glass" style="padding:10px; margin-top:6px; font-size:13px; color:var(--text-dim); border-radius:8px;" ${panelHidden}>
+        <div class="reasoning-panel" ${panelHidden}>
           ${formatMarkdown(msg.reasoning)}
         </div>
       </div>
@@ -221,32 +226,35 @@ function renderMessage(msg) {
   let modelBadge = '';
   if (!isUser && msg.model) {
     const actualModel = msg.actualModel || msg.model;
-    modelBadge = `<span class="badge">${escapeHtml(actualModel)}</span>`;
-    if (msg.actualModel && msg.actualModel !== msg.model) {
-      modelBadge += `<span class="badge badge--accent" title="Routed by ${escapeHtml(msg.model)}">Routed</span>`;
+    const isRouted = msg.actualModel && msg.actualModel !== msg.model;
+    
+    modelBadge = `<span class="model-badge" title="${escapeHtml(actualModel)}">${escapeHtml(actualModel)}</span>`;
+    if (isRouted) {
+      modelBadge += `<span class="model-badge model-badge--routed" title="Routed by ${escapeHtml(msg.model)}">Routed</span>`;
     }
   }
 
   let errorHtml = '';
   if (hasError) {
     errorHtml = `
-      <div style="margin-top:8px; display:flex; gap:8px; align-items:center;">
-        <span style="font-size:12px; color:var(--danger);">${escapeHtml(msg.error)}</span>
+      <div style="margin-top:12px; padding:10px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px;">
+        <div style="font-size:13px; color:#ef4444; font-weight:600; margin-bottom:8px;">Error</div>
+        <div style="font-size:13px; color:var(--text-dim); margin-bottom:10px;">${escapeHtml(msg.error)}</div>
         <button class="btn btn-sm btn-danger" data-action="retry" data-msg-id="${msg.id}">↻ Retry</button>
       </div>
     `;
   }
 
   return `
-    <div class="msg ${isUser ? 'msg--user' : 'msg--assistant'}" style="margin-bottom:16px; display:flex; flex-direction:column; align-items:${isUser ? 'flex-end' : 'flex-start'};">
-      <div class="row" style="gap:6px; margin-bottom:4px; font-size:11px; color:var(--muted);">
+    <div class="msg ${isUser ? 'msg--user' : 'msg--assistant'}">
+      <div class="msg__meta">
         <span>${isUser ? 'You' : 'Assistant'}</span>
         ${modelBadge}
       </div>
-      <div class="msg__bubble card ${isUser ? 'card--flat' : ''}" style="max-width:90%; background:${isUser ? 'var(--surface-3)' : 'var(--surface)'}; border-radius:16px; padding:10px 14px; line-height:1.5;">
+      <div class="msg__bubble">
         ${reasoningHtml}
         <div class="msg__content">${formatMarkdown(msg.content || '')}</div>
-        ${isStreaming ? `<span style="display:inline-block; width:6px; height:14px; background:var(--accent); animation:blink 1s infinite; margin-left:2px;"></span>` : ''}
+        ${isStreaming ? `<span style="display:inline-block; width:6px; height:14px; background:var(--accent); animation:blink 1s infinite; margin-left:4px; vertical-align:middle; border-radius:2px;"></span>` : ''}
         ${errorHtml}
       </div>
     </div>
@@ -326,7 +334,7 @@ async function renderThreadList() {
   threads.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 
   list.innerHTML = threads.map(t => `
-    <div class="card" style="margin-bottom:8px; cursor:pointer;" data-thread-id="${t.id}">
+    <div class="card" style="margin-bottom:10px; cursor:pointer;" data-thread-id="${t.id}">
       <div class="card__title truncate">${escapeHtml(t.title)}</div>
       <div class="card__sub truncate">${escapeHtml(t.modelName || '')}</div>
     </div>
@@ -347,7 +355,7 @@ async function renderThreadList() {
 async function renderModelList() {
   const list = $('#model-list');
   if (models.length === 0) {
-    list.innerHTML = '<div class="palette__item muted">No models found. Check your keys.</div>';
+    list.innerHTML = '<div class="muted" style="padding:16px; text-align:center;">No models found. Check your keys.</div>';
     return;
   }
 
@@ -360,10 +368,10 @@ async function renderModelList() {
   });
 
   list.innerHTML = models.map(m => `
-    <button class="palette__item" data-model-id="${m.id}">
+    <button class="dropdown__item" data-model-id="${m.id}" style="background:transparent;">
       <div style="display:flex; flex-direction:column; align-items:flex-start; text-align:left; width:100%;">
-        <div style="font-weight:600; color:var(--text);">${escapeHtml(m.name)}</div>
-        <div style="font-size:12px; color:var(--muted);">${escapeHtml(m.providerId)} ${m.reasoning?.supported ? '✨' : ''}</div>
+        <div style="font-weight:600; color:var(--text); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%;">${escapeHtml(m.name)}</div>
+        <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(m.providerId)} ${m.reasoning?.supported ? '✨' : ''}</div>
       </div>
     </button>
   `).join('');
