@@ -1,3 +1,8 @@
+/* AI Key Lab — OpenRouter Adapter
+   Handles openrouter/free dynamic routing, reasoning mandatory locks,
+   model metadata, and free-tier model fallbacks for diagnostics.
+*/
+
 import { parseErrorResponse } from './base.js';
 
 export const id = 'openrouter';
@@ -76,6 +81,14 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
         try {
           const data = JSON.parse(dataStr);
           
+          // Handle errors that occur during generation (SSE event)
+          if (data.error) {
+             throw new Error(data.error.message || JSON.stringify(data.error));
+          }
+          if (data.choices?.[0]?.error) {
+             throw new Error(data.choices[0].error.message || JSON.stringify(data.choices[0].error));
+          }
+
           if (data.model && !data.model.includes('openrouter/free')) {
              yield { type: 'model_info', actualModel: data.model };
           }
@@ -89,7 +102,9 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
             if (delta.reasoning) yield { type: 'reasoning', text: delta.reasoning };
             if (delta.content) yield { type: 'content', text: delta.content };
           }
-        } catch (e) { /* ignore */ }
+        } catch (e) {
+           if (e.message && !e.message.includes('JSON')) throw e; // rethrow parsed errors
+        }
       }
     }
   }
@@ -101,19 +116,41 @@ export async function testKey(apiKey) {
     const models = await fetchModels(apiKey);
     if (!models.length) throw new Error('No models returned');
     
-    const testModel = models.find(m => m.id.includes('meta-llama/llama-3-8b-instruct:free')) 
-                   || models.find(m => m.isFree) 
-                   || models[0];
+    // Create a fallback list of known free text models to avoid single-provider 429s
+    const freeModels = models.filter(m => m.isFree && !m.id.includes('vision'));
+    const fallbackList = freeModels.slice(0, 3).map(m => m.id);
+    
+    const testModel = fallbackList.length > 0 ? fallbackList[0] : models[0].id;
+    const modelPayload = fallbackList.length > 0 ? fallbackList : testModel;
                    
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
-      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: testModel.id, messages: [{ role: 'user', content: 'Say OK' }], max_tokens: 5 })
+      headers: { 
+        'Authorization': `Bearer ${apiKey}`, 
+        'Content-Type': 'application/json',
+        'HTTP-Referer': window.location.origin,
+        'X-Title': 'AI Key Lab'
+      },
+      body: JSON.stringify({ 
+        model: modelPayload, 
+        messages: [{ role: 'user', content: 'Say OK' }], 
+        max_tokens: 5,
+        stream: false
+      })
     });
 
-    if (!res.ok) throw await parseErrorResponse(res);
-    return { success: true, latency: Math.round(performance.now() - start), model: testModel.id };
+    if (!res.ok) {
+       const err = await parseErrorResponse(res);
+       throw err;
+    }
+
+    const data = await res.json();
+    // Check for errors returned in a 200 body
+    if (data.error) throw new Error(data.error.message || 'Provider returned error');
+    if (data.choices?.[0]?.error) throw new Error(data.choices[0].error.message || 'Provider returned error');
+
+    return { success: true, latency: Math.round(performance.now() - start), model: data.model || testModel };
   } catch (err) {
-    return { success: false, latency: Math.round(performance.now() - start), error: err.message, type: err.type };
+    return { success: false, latency: Math.round(performance.now() - start), error: err.message, type: err.type || 'provider_error' };
   }
 }

@@ -1,5 +1,5 @@
-/* AI Key Lab — service worker (bumped to v4 for Phase 6) */
-const VERSION = 'v4';
+/* AI Key Lab — service worker (bumped to v7 for OpenRouter fixes) */
+const VERSION = 'v7';
 const SHELL_CACHE = `shell-${VERSION}`;
 
 const SHELL_ASSETS = [
