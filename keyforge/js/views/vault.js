@@ -27,13 +27,13 @@ import {
   passphraseStrength,
 } from '../crypto.js';
 
+import { testKey as runProviderTest } from '../providers/index.js';
+
 const $ = (sel, root = document) => root.querySelector(sel);
 
 let container = null;
 let secrets = [];
-let providers = []; // populated in Phase 3; for now use a static list
 
-/* Static provider list for Phase 2 — Phase 3 replaces with real metadata */
 const PROVIDER_PRESETS = [
   { id: 'openrouter', name: 'OpenRouter', keyHint: 'sk-or-v1-…' },
   { id: 'gemini', name: 'Google Gemini', keyHint: 'AIza…' },
@@ -53,9 +53,6 @@ const PROVIDER_PRESETS = [
   { id: 'custom', name: 'Custom OpenAI-compatible', keyHint: 'sk-…' },
 ];
 
-/* ------------------------------------------------------------------ */
-/* Entry point                                                         */
-/* ------------------------------------------------------------------ */
 export default async function renderVault(target) {
   container = target;
   container.innerHTML = renderLoading();
@@ -84,9 +81,6 @@ async function refresh() {
   renderUnlocked();
 }
 
-/* ------------------------------------------------------------------ */
-/* Loading                                                             */
-/* ------------------------------------------------------------------ */
 function renderLoading() {
   return `
     <div class="view__scroll">
@@ -99,9 +93,6 @@ function renderLoading() {
   `;
 }
 
-/* ------------------------------------------------------------------ */
-/* Setup: no vault yet                                                 */
-/* ------------------------------------------------------------------ */
 function renderSetup() {
   container.innerHTML = `
     <div class="view__scroll">
@@ -198,9 +189,6 @@ function renderSetupForm() {
   }, { once: false });
 }
 
-/* ------------------------------------------------------------------ */
-/* Locked: passphrase required                                         */
-/* ------------------------------------------------------------------ */
 async function renderLocked() {
   const salt = await getSetting('vault.salt');
   const verifier = await getSetting('vault.verifier');
@@ -240,7 +228,6 @@ async function renderLocked() {
       if (confirm('This will delete all stored keys and vault metadata. This cannot be undone. Continue?')) {
         await setSetting('vault.salt', null);
         await setSetting('vault.verifier', null);
-        // Note: secrets remain encrypted and undecryptable; offer cleanup in Phase 3.
         lockVault();
         App.toast('Vault reset. Existing encrypted keys are no longer decryptable.', { type: 'warn' });
         await refresh();
@@ -264,9 +251,6 @@ async function renderLocked() {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Unlocked: key management                                            */
-/* ------------------------------------------------------------------ */
 function renderUnlocked() {
   const byProvider = groupByProvider(secrets);
 
@@ -326,6 +310,17 @@ function renderProviderGroup(providerId, list) {
 
 function renderKeyCard(secret) {
   const masked = maskKey(secret.maskedHint || '');
+  const testState = secret.lastTestResult;
+  
+  let testBadge = '';
+  if (testState) {
+    if (testState.success) {
+      testBadge = `<span class="badge badge--ok">Pass · ${testState.latency}ms</span>`;
+    } else {
+      testBadge = `<span class="badge badge--danger" title="${escapeHtml(testState.error)}">Fail</span>`;
+    }
+  }
+
   return `
     <div class="card" data-key-id="${secret.id}">
       <div class="row-between">
@@ -333,10 +328,10 @@ function renderKeyCard(secret) {
           <div class="row" style="gap:6px">
             <span class="mono truncate" style="font-size:14px;font-weight:600">${masked}</span>
             ${secret.label ? `<span class="badge">${escapeHtml(secret.label)}</span>` : ''}
+            ${testBadge}
           </div>
           <div class="muted" style="font-size:12px;margin-top:2px">
             Added ${formatRelative(secret.createdAt)}
-            ${secret.lastTestedAt ? ` · tested ${formatRelative(secret.lastTestedAt)}` : ''}
           </div>
         </div>
         <div class="row" style="gap:4px">
@@ -355,9 +350,6 @@ function renderKeyCard(secret) {
   `;
 }
 
-/* ------------------------------------------------------------------ */
-/* Events for unlocked view                                            */
-/* ------------------------------------------------------------------ */
 function wireUnlockedEvents() {
   container.addEventListener('click', async (e) => {
     const addKey = e.target.closest('[data-action="add-key"]');
@@ -381,9 +373,37 @@ function wireUnlockedEvents() {
       return;
     }
 
-    const test = e.target.closest('[data-action="test-key"]');
-    if (test) {
-      App.toast('Key testing arrives in Phase 3 (provider adapters)', { type: 'info' });
+    const testBtn = e.target.closest('[data-action="test-key"]');
+    if (testBtn) {
+      const id = testBtn.dataset.keyId;
+      const secret = secrets.find((s) => s.id === id);
+      if (!secret) return;
+
+      const icon = testBtn.innerHTML;
+      testBtn.innerHTML = '⏳';
+      testBtn.disabled = true;
+
+      try {
+        const { apiKey } = await decryptJSON(secret.envelope);
+        const result = await runProviderTest(secret.provider, apiKey);
+        
+        // Save result
+        secret.lastTestResult = result;
+        secret.lastTestedAt = new Date().toISOString();
+        await putSecret(secret);
+        
+        if (result.success) {
+          App.toast(`Test passed in ${result.latency}ms`, { type: 'ok' });
+        } else {
+          App.toast(`Test failed: ${result.error}`, { type: 'danger' });
+        }
+      } catch (err) {
+        App.toast('Decryption failed', { type: 'danger' });
+      } finally {
+        testBtn.innerHTML = icon;
+        testBtn.disabled = false;
+        await refresh();
+      }
       return;
     }
 
@@ -397,18 +417,9 @@ function wireUnlockedEvents() {
       }
       return;
     }
-
-    const exp = e.target.closest('[data-action="export"]');
-    if (exp) {
-      App.toast('Use Settings → Export workspace in Phase 5', { type: 'info' });
-      return;
-    }
   });
 }
 
-/* ------------------------------------------------------------------ */
-/* Add-key sheet (glass overlay)                                       */
-/* ------------------------------------------------------------------ */
 function renderAddKeySheet() {
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
@@ -485,6 +496,7 @@ function renderAddKeySheet() {
         envelope,
         createdAt: new Date().toISOString(),
         lastTestedAt: null,
+        lastTestResult: null,
       };
       await putSecret(secret);
       App.toast('Key saved', { type: 'ok' });
@@ -499,15 +511,11 @@ function renderAddKeySheet() {
   });
 }
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                             */
-/* ------------------------------------------------------------------ */
 function groupByProvider(list) {
   const out = {};
   for (const s of list) {
     (out[s.provider] ||= []).push(s);
   }
-  // Stable order: provider preset order, then unknown providers last
   const order = PROVIDER_PRESETS.map((p) => p.id);
   return Object.fromEntries(
     Object.entries(out).sort((a, b) => {
@@ -520,7 +528,6 @@ function groupByProvider(list) {
 
 function maskKey(hint) {
   if (!hint) return '•••• ••••';
-  // Show first 6 + last 4, mask the middle
   const s = String(hint);
   if (s.length <= 10) return s.slice(0, 3) + '••••' + s.slice(-2);
   return s.slice(0, 6) + '…' + s.slice(-4);
