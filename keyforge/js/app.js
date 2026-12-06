@@ -163,7 +163,7 @@ const COMMANDS = [
   { id: 'nav-vault',    label: 'Go to Vault',           run: () => App.navigate('vault') },
   { id: 'nav-prompts',  label: 'Go to Prompt Library',  run: () => App.navigate('prompts') },
   { id: 'nav-settings', label: 'Go to Settings',        run: () => App.navigate('settings') },
-  { id: 'lock-vault',   label: 'Lock vault',            run: () => { import('../js/crypto.js').then((m) => m.lockVault()); App.toast('Vault locked', { type: 'info' }); App.navigate('vault'); } },
+  { id: 'lock-vault',   label: 'Lock vault',            run: () => { import('./crypto.js').then((m) => m.lockVault()); App.toast('Vault locked', { type: 'info' }); App.navigate('vault'); } },
   { id: 'toast-test',   label: 'Show a test toast',     run: () => App.toast('Palette is working', { type: 'ok' }) },
 ];
 
@@ -244,7 +244,6 @@ function escapeHtml(str) {
   }[c]));
 }
 
-// RELATIVE IMPORT PATH FIXED HERE
 async function registerViews() {
   try {
     const vault = await import('./views/vault.js');

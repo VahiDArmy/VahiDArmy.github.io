@@ -4,6 +4,9 @@
    Mobile-first. Safe-area aware.
    ===================================================================== */
 
+/* CRITICAL FIX: Ensure hidden attribute always wins over display: flex */
+[hidden] { display: none !important; }
+
 /* ---------- Tokens ---------- */
 :root {
   --bg: #0b0e14;
@@ -183,7 +186,6 @@ a { color: var(--accent); text-decoration: none; }
   -webkit-overflow-scrolling: touch;
   padding: 16px 14px calc(var(--tabbar-h) + var(--safe-b) + 24px);
 }
-.view[hidden] { display: none; }
 
 /* ---------- Tab bar ---------- */
 .tabbar {
