@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="violet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeyForge · AI Key Lab</title>
+<style>
+:root{
+  --bg:#0a0c12; --bg2:#0f1220; --panel:#141827; --panel2:#1a2032; --panel3:#212840;
+  --line:#242c42; --line2:#2f3852; --txt:#e7eaf3; --muted:#8b93a8; --muted2:#646d85;
+  --accent:#7c5cff; --accent2:#22d3ee; --ok:#34d399; --warn:#fbbf24; --err:#f87171;
+  --r:14px; --r2:10px; --shadow:0 18px 50px rgba(0,0,0,.5);
+}
+[data-theme="light"]{
+  --bg:#f4f6fb; --bg2:#eef1f8; --panel:#ffffff; --panel2:#f7f9fd; --panel3:#eef2fa;
+  --line:#dfe4ef; --line2:#cfd6e6; --txt:#111528; --muted:#606a83; --muted2:#8b93a8;
+  --shadow:0 18px 50px rgba(20,30,60,.14);
+}
+[data-accent="emerald"]{--accent:#10b981;--accent2:#22d3ee}
+[data-accent="amber"]{--accent:#f59e0b;--accent2:#f472b6}
+[data-accent="rose"]{--accent:#f43f5e;--accent2:#8b5cf6}
+[data-accent="cyan"]{--accent:#06b6d4;--accent2:#a78bfa}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Inter,sans-serif;
+  background:var(--bg);color:var(--txt);overflow:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(700px 420px at 12% -8%, color-mix(in srgb,var(--accent) 22%, transparent), transparent 70%),
+    radial-gradient(700px 420px at 92% 4%, color-mix(in srgb,var(--accent2) 16%, transparent), transparent 70%);}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:20px;border:2px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+a{color:var(--accent2)}
+h1,h2,h3,h4,h5,h6{margin:0 0 .5em}
+
+/* ---------- shell ---------- */
+#app{position:relative;z-index:1;display:grid;grid-template-columns:272px minmax(0,1fr) 340px;height:100vh}
+#app.no-inspector{grid-template-columns:272px minmax(0,1fr)}
+#app.no-inspector #inspector{display:none}
+
+/* ---------- sidebar ---------- */
+.sidebar{display:flex;flex-direction:column;gap:10px;padding:14px;background:color-mix(in srgb,var(--panel) 82%, transparent);
+  border-right:1px solid var(--line);backdrop-filter:blur(14px);min-height:0}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 2px 10px}
+.logo{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;font-weight:800;color:#fff;
+  background:linear-gradient(140deg,var(--accent),var(--accent2));box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 45%, transparent)}
+.brand-name{font-weight:800;letter-spacing:.3px;font-size:15px}
+.brand-sub{font-size:11px;color:var(--muted);letter-spacing:.4px;text-transform:uppercase}
+.search-wrap{position:relative}
+.conv-list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:3px;margin:2px -6px;padding:0 6px}
+.conv{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:var(--r2);cursor:pointer;border:1px solid transparent}
+.conv:hover{background:var(--panel2)}
+.conv.active{background:color-mix(in srgb,var(--accent) 16%, var(--panel2));border-color:color-mix(in srgb,var(--accent) 40%, transparent)}
+.conv-title{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-sub{font-size:11px;color:var(--muted2);display:flex;gap:6px;align-items:center}
+.conv-del{opacity:0;margin-left:auto;font-size:11px;color:var(--err)}
+.conv:hover .conv-del{opacity:1}
+.side-foot{display:flex;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
+
+/* ---------- topbar ---------- */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.topbar{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);
+  background:color-mix(in srgb,var(--panel) 70%, transparent);backdrop-filter:blur(14px);flex-wrap:wrap}
+.topbar .grow{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11.5px;
+  border:1px solid var(--line2);background:var(--panel2);color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted2)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.bad{background:var(--err);box-shadow:0 0 8px var(--err)}
+.dot.busy{background:var(--warn);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.25}}
+
+/* ---------- controls ---------- */
+.input,select.input,textarea.input{width:100%;padding:9px 11px;border-radius:var(--r2);background:var(--panel2);
+  border:1px solid var(--line2);outline:none;transition:.15s}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%, transparent)}
+select.input{appearance:none;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;border-radius:var(--r2);
+  background:var(--panel2);border:1px solid var(--line2);font-weight:600;font-size:13px;transition:.15s}
+.btn:hover{background:var(--panel3);transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn.primary{background:linear-gradient(140deg,var(--accent),color-mix(in srgb,var(--accent2) 60%, var(--accent)));
+  border-color:transparent;color:#fff;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 38%, transparent)}
+.btn.danger{color:var(--err);border-color:color-mix(in srgb,var(--err) 45%, transparent)}
+.btn.sm{padding:5px 9px;font-size:12px}
+.btn.block{width:100%}
+.icon-btn{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:15px;
+  background:var(--panel2);border:1px solid var(--line2);transition:.15s}
+.icon-btn:hover{background:var(--panel3);border-color:var(--accent)}
+.switch{position:relative;width:42px;height:23px;border-radius:999px;background:var(--panel3);border:1px solid var(--line2);transition:.2s;flex:none}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:var(--muted);transition:.2s}
+.switch.on{background:color-mix(in srgb,var(--accent) 55%, transparent);border-color:var(--accent)}
+.switch.on::after{left:21px;background:#fff}
+.switch.locked{opacity:.7;cursor:not-allowed}
+.row{display:flex;align-items:center;gap:8px}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.small{font-size:11.5px}
+.muted{color:var(--muted)}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:4px;background:var(--line2);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%, transparent);cursor:pointer}
+
+/* ---------- chat ---------- */
+.chat{flex:1;overflow:auto;padding:22px 20px 8px;display:flex;flex-direction:column;gap:16px;min-height:0;scroll-behavior:smooth}
+.msg{display:flex;gap:11px;max-width:900px;width:100%;margin:0 auto;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.avatar{width:32px;height:32px;flex:none;border-radius:10px;display:grid;place-items:center;font-size:15px;
+  background:var(--panel2);border:1px solid var(--line2)}
+.msg.assistant .avatar{background:linear-gradient(140deg,var(--accent),var(--accent2));color:#fff;border:none}
+.bubble{flex:1;min-width:0}
+.bubble .content{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;overflow-wrap:anywhere}
+.msg.user .bubble .content{background:color-mix(in srgb,var(--accent) 12%, var(--panel));border-color:color-mix(in srgb,var(--accent) 30%, transparent)}
+.meta{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--muted2);padding:5px 3px 0;flex-wrap:wrap}
+.msg-actions{display:flex;gap:2px;margin-left:auto;opacity:0;transition:.15s}
+.msg:hover .msg-actions{opacity:1}
+.msg-actions button{font-size:11px;padding:2px 7px;border-radius:6px;color:var(--muted)}
+.msg-actions button:hover{background:var(--panel3);color:var(--txt)}
+.reasoning{margin-bottom:8px;border:1px dashed color-mix(in srgb,var(--accent2) 45%, var(--line2));
+  border-radius:var(--r2);background:color-mix(in srgb,var(--accent2) 7%, transparent);overflow:hidden}
+.reasoning summary{cursor:pointer;padding:8px 12px;font-size:12px;font-weight:600;color:var(--accent2);
+  display:flex;align-items:center;gap:8px;list-style:none}
+.reasoning summary::-webkit-details-marker{display:none}
+.reasoning-body{padding:0 12px 10px;font-size:12.5px;color:var(--muted);white-space:pre-wrap;font-family:ui-monospace,monospace;line-height:1.55;max-height:320px;overflow:auto}
+.codeblock{border:1px solid var(--line2);border-radius:var(--r2);overflow:hidden;margin:8px 0;background:var(--bg2)}
+.code-head{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;font-size:11px;color:var(--muted);
+  background:var(--panel2);border-bottom:1px solid var(--line)}
+.code-head button{font-size:11px;color:var(--accent2)}
+pre{margin:0;padding:11px 12px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.6}
+code.inline{background:var(--panel3);padding:1px 5px;border-radius:5px;font-family:ui-monospace,monospace;font-size:12.5px}
+.content blockquote{border-left:3px solid var(--accent);margin:6px 0;padding:2px 12px;color:var(--muted)}
+.content ul{padding-left:20px;margin:6px 0}
+.content a{text-decoration:underline}
+.empty{flex:1;display:grid;place-items:center;padding:30px}
+.hero{max-width:640px;text-align:center}
+.hero h1{font-size:30px;letter-spacing:-.5px;margin-bottom:6px;
+  background:linear-gradient(120deg,var(--txt),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--muted);margin:0 0 20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);font-size:12.5px;transition:.15s}
+.chip:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-1px)}
+
+/* ---------- composer ---------- */
+.composer{padding:10px 20px 16px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--panel) 60%, transparent)}
+.composer-inner{max-width:900px;margin:0 auto;background:var(--panel);border:1px solid var(--line2);border-radius:18px;padding:8px 8px 8px 14px;
+  box-shadow:var(--shadow);display:flex;gap:8px;align-items:flex-end;transition:.15s}
+.composer-inner:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%, transparent)}
+.composer textarea{flex:1;background:none;border:none;outline:none;resize:none;max-height:200px;padding:8px 0;line-height:1.5}
+.composer-foot{max-width:900px;margin:7px auto 0;display:flex;gap:12px;font-size:11px;color:var(--muted2);align-items:center}
+.send-btn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:16px;color:#fff;
+  background:linear-gradient(140deg,var(--accent),var(--accent2));box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 40%, transparent)}
+.send-btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.send-btn.stop{background:var(--err);box-shadow:0 6px 18px color-mix(in srgb,var(--err) 40%, transparent)}
+
+/* ---------- inspector ---------- */
+#inspector{border-left:1px solid var(--line);background:color-mix(in srgb,var(--panel) 78%, transparent);
+  backdrop-filter:blur(14px);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:2px;padding:10px 10px 0;border-bottom:1px solid var(--line)}
+.tab{padding:7px 11px;font-size:12px;font-weight:600;color:var(--muted);border-radius:9px 9px 0 0;border-bottom:2px solid transparent}
+.tab.active{color:var(--txt);border-bottom-color:var(--accent);background:var(--panel2)}
+.tab-body{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r2);padding:11px}
+.kv{display:flex;justify-content:space-between;font-size:12px;padding:3px 0}
+.kv span:last-child{color:var(--muted);font-family:ui-monospace,monospace}
+pre.log{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r2);padding:10px;font-size:11px;
+  max-height:340px;overflow:auto;white-space:pre-wrap;word-break:break-word;color:var(--muted);font-family:ui-monospace,monospace}
+
+/* ---------- modal ---------- */
+.overlay{position:fixed;inset:0;z-index:80;background:rgba(4,6,12,.68);backdrop-filter:blur(6px);
+  display:grid;place-items:center;padding:20px;animation:fade .15s}
+.overlay[hidden]{display:none}
+.modal{width:min(920px,100%);max-height:88vh;background:var(--panel);border:1px solid var(--line2);border-radius:18px;
+  box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+.modal-head h2{font-size:16px;margin:0}
+.modal-body{padding:18px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+tbody tr:hover{background:var(--panel2)}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.3px}
+.badge.ok{background:color-mix(in srgb,var(--ok) 18%, transparent);color:var(--ok)}
+.badge.bad{background:color-mix(in srgb,var(--err) 18%, transparent);color:var(--err)}
+.badge.idle{background:var(--panel3);color:var(--muted)}
+.badge.warn{background:color-mix(in srgb,var(--warn) 18%, transparent);color:var(--warn)}
+.mono{font-family:ui-monospace,monospace;font-size:12px}
+.bar{height:7px;border-radius:6px;background:var(--panel3);overflow:hidden}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:6px}
+
+/* ---------- toast / palette ---------- */
+#toasts{position:fixed;right:18px;bottom:18px;z-index:200;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{padding:10px 14px;border-radius:11px;background:var(--panel3);border:1px solid var(--line2);font-size:12.5px;
+  box-shadow:var(--shadow);animation:slideIn .2s ease;max-width:340px}
+.toast.err{border-color:color-mix(in srgb,var(--err) 55%, transparent);color:var(--err)}
+.toast.ok{border-color:color-mix(in srgb,var(--ok) 55%, transparent);color:var(--ok)}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}}
+#palette{position:fixed;inset:0;z-index:120;background:rgba(4,6,12,.6);backdrop-filter:blur(5px);display:grid;place-items:start center;padding-top:14vh}
+#palette[hidden]{display:none}
+.palette-box{width:min(600px,92vw);background:var(--panel);border:1px solid var(--line2);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.palette-box input{width:100%;padding:15px 18px;background:none;border:none;border-bottom:1px solid var(--line);outline:none;font-size:15px}
+.palette-list{max-height:52vh;overflow:auto;padding:6px}
+.palette-item{padding:9px 12px;border-radius:9px;display:flex;gap:10px;align-items:center;font-size:13px;cursor:pointer}
+.palette-item.sel{background:color-mix(in srgb,var(--accent) 18%, var(--panel2))}
+.palette-item small{margin-left:auto;color:var(--muted2);font-size:11px}
+@media(max-width:1100px){#app,#app.no-inspector{grid-template-columns:1fr}.sidebar{display:none}#inspector{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">◈</div>
+      <div><div class="brand-name">KeyForge</div><div class="brand-sub">Key Lab &amp; Chat</div></div>
+    </div>
+    <button class="btn primary block" id="newChat">＋ New Chat</button>
+    <div class="search-wrap"><input class="input" id="convSearch" placeholder="Search conversations…"></div>
+    <div class="conv-list" id="convList"></div>
+    <div class="side-foot">
+      <button class="icon-btn" data-modal="vault" title="Key Vault (Ctrl+K)">🔑</button>
+      <button class="icon-btn" data-modal="lab" title="Test Lab">🧪</button>
+      <button class="icon-btn" data-modal="stats" title="Statistics">📊</button>
+      <button class="icon-btn" data-modal="settings" title="Settings">⚙️</button>
+      <button class="icon-btn" data-modal="data" title="Data">💾</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <select class="input" id="providerSel" style="width:170px"></select>
+      <select class="input" id="modelSel" style="width:230px"></select>
+      <button class="icon-btn" id="refreshModels" title="Fetch model list from provider">⟳</button>
+      <div class="pill" id="keyStatus"><span class="dot"></span> no key</div>
+      <div class="grow"></div>
+      <div class="pill" id="reasonPill" title="Reasoning mode">
+        <button class="switch on" id="reasonToggle"></button>
+        <span id="reasonLabel">Reasoning</span>
+      </div>
+      <select class="input" id="reasonMode" style="width:132px" title="Reasoning policy">
+        <option value="auto">Auto</option>
+        <option value="required">Required only</option>
+        <option value="off">Off</option>
+      </select>
+      <button class="icon-btn" id="toggleInspector" title="Toggle inspector">▤</button>
+    </header>
+
+    <section class="chat" id="messages"></section>
+
+    <footer class="composer">
+      <div class="composer-inner">
+        <textarea id="input" rows="1" placeholder="Ask anything…  (Enter to send · Shift+Enter for newline)"></textarea>
+        <button class="send-btn" id="sendBtn" title="Send">➤</button>
+      </div>
+      <div class="composer-foot">
+        <span id="tokenEst">~0 tokens</span>
+        <span id="streamState" class="muted"></span>
+        <span style="margin-left:auto" class="muted">Ctrl+K palette · Ctrl+Enter send</span>
+      </div>
+    </footer>
+  </main>
+
+  <aside id="inspector">
+    <div class="tabs">
+      <button class="tab active" data-tab="params">Params</button>
+      <button class="tab" data-tab="request">Request</button>
+      <button class="tab" data-tab="logs">Logs</button>
+    </div>
+    <div class="tab-body" id="tabBody"></div>
+  </aside>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="modal">
+    <div class="modal-head"><h2 id="modalTitle"></h2><button class="icon-btn" id="modalClose">✕</button></div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div id="palette" hidden>
+  <div class="palette-box">
+    <input id="paletteInput" placeholder="Search conversations & commands…" autocomplete="off">
+    <div class="palette-list" id="paletteList"></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* =====================================================================
+   KeyForge — vanilla JS AI key lab
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const uid = (p = '') => p + Math.random().toString(36).slice(2, 9);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+const fmtTime = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const estTokens = s => Math.max(0, Math.ceil((s || '').length / 4));
+
+/* ------------------------------ Providers ------------------------------ */
+const PROVIDERS = {
+  openai:      { name: 'OpenAI', kind: 'openai', base: 'https://api.openai.com/v1', hint: 'sk-…', color: '#10a37f', docs: 'https://platform.openai.com/api-keys', models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'o4-mini', 'o3-mini'] },
+  anthropic:   { name: 'Anthropic', kind: 'anthropic', base: 'https://api.anthropic.com/v1', hint: 'sk-ant-…', color: '#d97757', docs: 'https://console.anthropic.com/settings/keys', models: ['claude-sonnet-4-20250514', 'claude-3-7-sonnet-latest', 'claude-3-5-haiku-latest'] },
+  google:      { name: 'Google Gemini', kind: 'google', base: 'https://generativelanguage.googleapis.com/v1beta', hint: 'AIza…', color: '#4285f4', docs: 'https://aistudio.google.com/app/apikey', models: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'] },
+  groq:        { name: 'Groq', kind: 'openai', base: 'https://api.groq.com/openai/v1', hint: 'gsk_…', color: '#f55036', docs: 'https://console.groq.com/keys', models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'qwen/qwen3-32b'] },
+  openrouter:  { name: 'OpenRouter', kind: 'openai', base: 'https://openrouter.ai/api/v1', hint: 'sk-or-…', color: '#6467f2', docs: 'https://openrouter.ai/keys', models: ['deepseek/deepseek-r1:free', 'meta-llama/llama-3.3-70b-instruct:free', 'google/gemini-2.0-flash-exp:free'] },
+  mistral:     { name: 'Mistral', kind: 'openai', base: 'https://api.mistral.ai/v1', hint: 'api key', color: '#ff7000', docs: 'https://console.mistral.ai/api-keys', models: ['mistral-small-latest', 'mistral-large-latest', 'open-mistral-nemo'] },
+  deepseek:    { name: 'DeepSeek', kind: 'openai', base: 'https://api.deepseek.com/v1', hint: 'sk-…', color: '#4d6bfe', docs: 'https://platform.deepseek.com/api_keys', models: ['deepseek-chat', 'deepseek-reasoner'] },
+  xai:         { name: 'xAI Grok', kind: 'openai', base: 'https://api.x.ai/v1', hint: 'xai-…', color: '#9aa4b2', docs: 'https://console.x.ai', models: ['grok-3-mini', 'grok-4', 'grok-2-1212'] },
+  together:    { name: 'Together', kind: 'openai', base: 'https://api.together.xyz/v1', hint: 'api key', color: '#0f6fff', docs: 'https://api.together.ai/settings/api-keys', models: ['meta-llama/Llama-3.3-70B-Instruct-Turbo', 'deepseek-ai/DeepSeek-R1'] },
+  fireworks:   { name: 'Fireworks', kind: 'openai', base: 'https://api.fireworks.ai/inference/v1', hint: 'fw_…', color: '#ff5c00', docs: 'https://fireworks.ai/account/api-keys', models: ['accounts/fireworks/models/llama-v3p3-70b-instruct'] },
+  cerebras:    { name: 'Cerebras', kind: 'openai', base: 'https://api.cerebras.ai/v1', hint: 'csk-…', color: '#ff7a00', docs: 'https://cloud.cerebras.ai', models: ['llama-3.3-70b', 'qwen-3-32b'] },
+  hyperbolic:  { name: 'Hyperbolic', kind: 'openai', base: 'https://api.hyperbolic.xyz/v1', hint: 'api key', color: '#00d1b2', docs: 'https://app.hyperbolic.xyz/settings', models: ['meta-llama/Llama-3.3-70B-Instruct'] },
+  sambanova:   { name: 'SambaNova', kind: 'openai', base: 'https://api.sambanova.ai/v1', hint: 'api key', color: '#ee0000', docs: 'https://cloud.sambanova.ai/apis', models: ['Meta-Llama-3.3-70B-Instruct'] },
+  perplexity:  { name: 'Perplexity', kind: 'openai', base: 'https://api.perplexity.ai', hint: 'pplx-…', color: '#20808d', docs: 'https://www.perplexity.ai/settings/api', models: ['sonar', 'sonar-pro', 'sonar-reasoning'] },
+  deepinfra:   { name: 'DeepInfra', kind: 'openai', base: 'https://api.deepinfra.com/v1/openai', hint: 'api key', color: '#4b6bfb', docs: 'https://deepinfra.com/dash/api_keys', models: ['meta-llama/Llama-3.3-70B-Instruct'] },
+  cohere:      { name: 'Cohere', kind: 'openai', base: 'https://api.cohere.ai/compatibility/v1', hint: 'api key', color: '#39594d', docs: 'https://dashboard.cohere.com/api-keys', models: ['command-r-plus-08-2024', 'command-r7b-12-2024'] },
+  ollama:      { name: 'Ollama (local)', kind: 'openai', base: 'http://localhost:11434/v1', hint: 'not needed', color: '#8b93a8', docs: 'https://ollama.com', local: true, models: ['llama3.2', 'qwen2.5', 'deepseek-r1'] },
+  lmstudio:    { name: 'LM Studio (local)', kind: 'openai', base: 'http://localhost:1234/v1', hint: 'not needed', color: '#8b93a8', local: true, docs: 'https://lmstudio.ai', models: ['local-model'] },
+  custom:      { name: 'Custom (OpenAI-compatible)', kind: 'openai', base: '', hint: 'https://…/v1', color: '#9b8cff', docs: '', models: [] }
+};
+
+/* --------------------------- Reasoning matrix -------------------------- */
+function reasoningInfo(pid, model) {
+  const m = String(model || '').toLowerCase();
+  const none = { supported: false, required: false, kind: null };
+  if (pid === 'anthropic') {
+    if (/claude-(3-7|sonnet-4|opus-4|4-)|thinking/.test(m)) return { supported: true, required: false, kind: 'budget' };
+    return none;
+  }
+  if (pid === 'google') {
+    if (/2\.5|thinking/.test(m)) return { supported: true, required: /2\.5-pro/.test(m), kind: 'thinking' };
+    return none;
+  }
+  if (pid === 'deepseek') {
+    if (/reasoner|r1/.test(m)) return { supported: true, required: true, kind: 'native' };
+    return none;
+  }
+  if (pid === 'perplexity') {
+    if (/reasoning|r1/.test(m)) return { supported: true, required: true, kind: 'native' };
+    return none;
+  }
+  if (pid === 'openrouter') {
+    if (/r1|reason|thinking|qwq|\/o1|\/o3/.test(m)) return { supported: true, required: /r1|reasoner/.test(m), kind: 'native' };
+  }
+  if (/^o\d/.test(m) || /^o1|^o3|^o4|gpt-5/.test(m)) return { supported: true, required: false, kind: 'effort' };
+  if (/qwen3|qwq|thinking|reason/.test(m)) return { supported: true, required: false, kind: 'native' };
+  return none;
+}
+
+/* -------------------------------- Store -------------------------------- */
+const LS_KEY = 'keyforge.v2';
+function defaults() {
+  return {
+    version: 2,
+    keys: [],
+    conversations: [],
+    settings: {
+      theme: 'dark', accent: 'violet', systemPrompt: '',
+      temperature: 0.7, topP: 1, maxTokens: 2048,
+      stream: true, autoFailover: true,
+      reasoningEnabled: true, reasoningMode: 'auto',
+      reasoningEffort: 'medium', thinkingBudget: 4000,
+      inspectorOpen: true
+    },
+    stats: { requests: 0, errors: 0, tokensIn: 0, tokensOut: 0, byProvider: {} },
+    logs: []
+  };
+}
+let DB = loadDB();
+function loadDB() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      const d = JSON.parse(raw);
+      const base = defaults();
+      return { ...base, ...d, settings: { ...base.settings, ...(d.settings || {}) }, stats: { ...base.stats, ...(d.stats || {}) } };
+    }
+  } catch (e) { console.warn('load failed', e); }
+  return defaults();
+}
+let saveTimer = null;
+function saveDB() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); }
+    catch (e) { toast('Storage full — export and prune logs', 'err'); }
+  }, 120);
+}
+
+/* ------------------------------ Ephemeral ------------------------------ */
+const S = {
+  activeId: null, streaming: false, controller: null,
+  lastRequest: null, lastResponse: null, tab: 'params',
+  modalRender: null, paletteSel: 0, paletteItems: []
+};
+const currentConv = () => DB.conversations.find(c => c.id === S.activeId) || null;
+
+/* -------------------------------- Toast -------------------------------- */
+function toast(msg, kind = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; el.style.transition = '.25s'; }, 2600);
+  setTimeout(() => el.remove(), 2950);
+}
+
+/* ------------------------------- Markdown ------------------------------ */
+function md(src) {
+  let s = esc(src || '');
+  const codes = [];
+  s = s.replace(/
