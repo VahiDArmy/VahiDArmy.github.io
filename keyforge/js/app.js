@@ -1,4 +1,4 @@
-/* AI Key Lab — app bootstrap (Phase 8: No Crypto) */
+/* AI Key Lab — app bootstrap (Phase 9: No Crypto, No Lock) */
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -62,7 +62,12 @@ const App = {
     node.setAttribute('role', type === 'danger' ? 'alert' : 'status');
     node.textContent = message;
     el.toasts.appendChild(node);
-    const remove = () => { node.classList.add('is-leaving'); setTimeout(() => node.remove(), 200); };
+    
+    const remove = () => { 
+      if (!node.parentElement) return;
+      node.classList.add('is-leaving'); 
+      setTimeout(() => node.remove(), 200); 
+    };
     const t = setTimeout(remove, timeout);
     node.addEventListener('click', () => { clearTimeout(t); remove(); });
   },

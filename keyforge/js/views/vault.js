@@ -6,6 +6,7 @@ import { testKey as runProviderTest } from '../providers/index.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 let container = null;
 let secrets = [];
+let listenersBound = false;
 
 const PROVIDER_PRESETS = [
   { id: 'openrouter', name: 'OpenRouter', keyHint: 'sk-or-v1-…' },
@@ -28,7 +29,14 @@ const PROVIDER_PRESETS = [
 
 export default async function renderVault(target) {
   container = target;
-  App.setVaultStatus({ locked: false, configured: true }); // Always unlocked now
+  App.setVaultStatus({ locked: false, configured: true });
+  
+  // Attach listeners only once to prevent duplicate toasts
+  if (!listenersBound) {
+    wireEvents();
+    listenersBound = true;
+  }
+  
   secrets = await listSecrets();
   renderUI();
 }
@@ -54,7 +62,6 @@ function renderUI() {
       </div>
     </div>
   `;
-  wireEvents();
 }
 
 function renderEmptyKeys() {

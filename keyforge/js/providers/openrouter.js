@@ -102,7 +102,15 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
 export async function testKey(apiKey) {
   const start = performance.now();
   try {
-    // Test using the openrouter/free router to guarantee a successful text model
+    // 1. Fetch models to find a known valid free model ID
+    const models = await fetchModels(apiKey);
+    if (!models.length) throw new Error('No models returned from API');
+    
+    // 2. Filter for free text models (avoid vision-only models)
+    const freeModels = models.filter(m => m.isFree && !m.id.includes('vision'));
+    const testModel = freeModels.length > 0 ? freeModels[0].id : models[0].id;
+    
+    // 3. Hit the completions endpoint using the real model ID
     const res = await safeFetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 
@@ -112,7 +120,7 @@ export async function testKey(apiKey) {
         'X-Title': 'AI Key Lab'
       },
       body: JSON.stringify({ 
-        model: 'openrouter/free', 
+        model: testModel, 
         messages: [{ role: 'user', content: 'Say OK' }], 
         max_tokens: 5,
         stream: false
@@ -125,7 +133,7 @@ export async function testKey(apiKey) {
     if (data.error) throw new Error(data.error.message || 'Provider returned error');
     if (data.choices?.[0]?.error) throw new Error(data.choices[0].error.message || 'Provider returned error');
 
-    return { success: true, latency: Math.round(performance.now() - start), model: data.model || 'openrouter/free' };
+    return { success: true, latency: Math.round(performance.now() - start), model: data.model || testModel };
   } catch (err) {
     return { success: false, latency: Math.round(performance.now() - start), error: err.message, type: err.type || 'provider_error' };
   }

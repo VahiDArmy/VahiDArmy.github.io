@@ -1,5 +1,5 @@
-/* AI Key Lab — service worker (bumped to v8 for Crypto removal & Network fixes) */
-const VERSION = 'v8';
+/* AI Key Lab — service worker (bumped to v9 to force cache invalidation) */
+const VERSION = 'v9';
 const SHELL_CACHE = `shell-${VERSION}`;
 
 const SHELL_ASSETS = [
