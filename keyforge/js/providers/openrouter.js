@@ -78,6 +78,7 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
           if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
           if (data.choices?.[0]?.error) throw new Error(data.choices[0].error.message || JSON.stringify(data.choices[0].error));
 
+          // Extract the actual model used (critical for openrouter/free)
           if (data.model && !data.model.includes('openrouter/free')) {
              yield { type: 'model_info', actualModel: data.model };
           }
@@ -102,15 +103,7 @@ export async function* chatStream(apiKey, { model, messages, reasoningEnabled = 
 export async function testKey(apiKey) {
   const start = performance.now();
   try {
-    // 1. Fetch models to find a known valid free model ID
-    const models = await fetchModels(apiKey);
-    if (!models.length) throw new Error('No models returned from API');
-    
-    // 2. Filter for free text models (avoid vision-only models)
-    const freeModels = models.filter(m => m.isFree && !m.id.includes('vision'));
-    const testModel = freeModels.length > 0 ? freeModels[0].id : models[0].id;
-    
-    // 3. Hit the completions endpoint using the real model ID
+    // Use the openrouter/free router directly. It will select a free model automatically.
     const res = await safeFetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 
@@ -120,7 +113,7 @@ export async function testKey(apiKey) {
         'X-Title': 'AI Key Lab'
       },
       body: JSON.stringify({ 
-        model: testModel, 
+        model: 'openrouter/free', 
         messages: [{ role: 'user', content: 'Say OK' }], 
         max_tokens: 5,
         stream: false
@@ -133,7 +126,8 @@ export async function testKey(apiKey) {
     if (data.error) throw new Error(data.error.message || 'Provider returned error');
     if (data.choices?.[0]?.error) throw new Error(data.choices[0].error.message || 'Provider returned error');
 
-    return { success: true, latency: Math.round(performance.now() - start), model: data.model || testModel };
+    // The response includes the actual model used
+    return { success: true, latency: Math.round(performance.now() - start), model: data.model || 'openrouter/free' };
   } catch (err) {
     return { success: false, latency: Math.round(performance.now() - start), error: err.message, type: err.type || 'provider_error' };
   }

@@ -1,5 +1,5 @@
-/* AI Key Lab — service worker (bumped to v9 to force cache invalidation) */
-const VERSION = 'v9';
+/* AI Key Lab — service worker (bumped to v10 for correct openrouter/free usage) */
+const VERSION = 'v10';
 const SHELL_CACHE = `shell-${VERSION}`;
 
 const SHELL_ASSETS = [
