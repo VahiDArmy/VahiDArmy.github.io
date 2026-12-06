@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
   <meta name="theme-color" content="#0b0e14" />
   <meta name="color-scheme" content="dark" />
-  <meta name="description" content="AI Key Lab — test free API keys and chat with reasoning-capable models. Local-first, vault-encrypted." />
+  <meta name="description" content="AI Key Lab — test free API keys and chat with reasoning-capable models. Local-first." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Key Lab" />
@@ -25,10 +25,6 @@
 
     <!-- ============ TOP BAR ============ -->
     <header class="topbar" id="topbar">
-      <button class="topbar__menu btn-icon" id="btn-back" aria-label="Back" hidden>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
-
       <div class="topbar__brand">
         <span class="topbar__mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -40,11 +36,13 @@
 
       <div class="topbar__actions">
         <span class="vault-pill" id="vault-pill" title="Vault status">
-          <span class="dot dot--muted" id="vault-dot"></span>
-          <span id="vault-label">Vault</span>
+          <span class="dot dot--ok" id="vault-dot"></span>
+          <span id="vault-label">Keys Saved</span>
         </span>
-        <button class="btn-icon" id="btn-command" aria-label="Command palette">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 0 0 3-3z"/></svg>
+        
+        <!-- Header Context Menu Toggle -->
+        <button class="btn-icon" id="btn-menu" aria-label="Menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
         </button>
       </div>
     </header>
@@ -57,61 +55,38 @@
       <section class="view" data-view="prompts" id="view-prompts" aria-label="Prompt Library" hidden></section>
       <section class="view" data-view="settings" id="view-settings" aria-label="Settings" hidden></section>
     </main>
-
-    <!-- ============ BOTTOM NAV ============ -->
-    <nav class="tabbar" id="tabbar" aria-label="Primary">
-      <button class="tabbar__item is-active" data-nav="chat" aria-current="page">
-        <span class="tabbar__icon">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        </span>
-        <span class="tabbar__label">Chat</span>
-      </button>
-      <button class="tabbar__item" data-nav="lab">
-        <span class="tabbar__icon">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7 15h10"/></svg>
-        </span>
-        <span class="tabbar__label">Lab</span>
-      </button>
-      <button class="tabbar__item" data-nav="vault">
-        <span class="tabbar__icon">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        </span>
-        <span class="tabbar__label">Vault</span>
-      </button>
-      <button class="tabbar__item" data-nav="prompts">
-        <span class="tabbar__icon">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-        </span>
-        <span class="tabbar__label">Prompts</span>
-      </button>
-      <button class="tabbar__item" data-nav="settings">
-        <span class="tabbar__icon">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-        </span>
-        <span class="tabbar__label">Settings</span>
-      </button>
-    </nav>
   </div>
 
-  <!-- ============ COMMAND PALETTE ============ -->
+  <!-- ============ HEADER CONTEXT MENU ============ -->
   <div class="overlay" id="overlay" hidden></div>
-
-  <div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="Command palette" hidden>
-    <div class="palette__box glass">
-      <div class="palette__search">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-        <input id="palette-input" class="palette__input" type="text" placeholder="Type a command…" autocomplete="off" spellcheck="false" />
-        <kbd class="kbd">esc</kbd>
-      </div>
-      <div class="palette__list" id="palette-list"></div>
-    </div>
+  <div class="dropdown glass" id="context-menu" hidden>
+    <button class="dropdown__item is-active" data-nav="chat">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Chat
+    </button>
+    <button class="dropdown__item" data-nav="lab">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7 15h10"/></svg>
+      Test Lab
+    </button>
+    <button class="dropdown__item" data-nav="vault">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      Vault
+    </button>
+    <button class="dropdown__item" data-nav="prompts">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Prompts
+    </button>
+    <button class="dropdown__item" data-nav="settings">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      Settings
+    </button>
   </div>
 
   <!-- ============ TOASTS ============ -->
   <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
   <noscript>
-    <div class="noscript">AI Key Lab requires JavaScript and ES modules. Please enable JavaScript.</div>
+    <div class="noscript">AI Key Lab requires JavaScript.</div>
   </noscript>
 </body>
 </html>

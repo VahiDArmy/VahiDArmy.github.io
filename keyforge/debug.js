@@ -11,12 +11,12 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const btn = document.createElement('button');
-    btn.textContent = '🐞 SHOW JS LOGS';
-    btn.style.cssText = 'position:fixed; top:0; left:50%; transform:translateX(-50%); z-index:999999; background:red; color:white; padding:8px 16px; font-weight:bold; border-radius:0 0 10px 10px; box-shadow:0 0 10px rgba(0,0,0,0.5); font-family:sans-serif; font-size:12px;';
+    btn.textContent = '🐞';
+    btn.style.cssText = 'position:fixed; top:8px; right:8px; z-index:999999; background:red; color:white; width:24px; height:24px; border-radius:50%; font-size:12px; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(0,0,0,0.5); cursor:pointer; border:none; padding:0; line-height:1;';
     
     btn.onclick = () => {
       if (errors.length === 0) {
-        alert('✅ No JavaScript errors detected.\n\nThe issue is likely an invisible CSS overlay blocking clicks (like the command palette) or a Service Worker cache issue.');
+        alert('✅ No JavaScript errors detected.');
       } else {
         alert('❌ Errors caught:\n\n' + errors.join('\n\n'));
       }

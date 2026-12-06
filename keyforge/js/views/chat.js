@@ -31,6 +31,7 @@ async function fetchAllModels() {
   const result = [];
   const seen = new Set();
   for (const key of keys) {
+    if (!key.apiKey) continue; // Skip legacy keys
     try {
       const provider = getProvider(key.provider);
       if (!provider) continue;
@@ -48,8 +49,8 @@ async function fetchAllModels() {
 
 function renderUI() {
   container.innerHTML = `
-    <div class="view__scroll" style="padding:0; display:flex; flex-direction:column; height:100%;">
-      <div class="chat-header" style="padding:8px 12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border);">
+    <div style="display:flex; flex-direction:column; height:100%;">
+      <div class="chat-header" style="padding:8px 12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); flex:none;">
         <button class="btn-icon" id="btn-drawer" aria-label="Threads">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
         </button>
@@ -60,7 +61,9 @@ function renderUI() {
       </div>
 
       <div id="chat-messages" style="flex:1; overflow-y:auto; padding:16px 14px;"></div>
-      <div id="chat-composer" style="padding:12px 14px; padding-bottom:calc(12px + var(--safe-b)); border-top:1px solid var(--border); background:var(--surface);"></div>
+      
+      <!-- Composer now sits flush at the bottom -->
+      <div id="chat-composer" style="flex:none; padding:12px 14px calc(12px + var(--safe-b)); border-top:1px solid var(--border); background:var(--surface);"></div>
     </div>
 
     <div class="overlay" id="drawer-overlay" hidden></div>
@@ -300,7 +303,7 @@ function wireEvents() {
 }
 
 async function createThread() {
-  if (models.length === 0) { App.toast('No models available. Add a key first.', { type: 'warn' }); return; }
+  if (models.length === 0) { App.toast('No models available. Add a valid key first.', { type: 'warn' }); return; }
 
   const defaultModel = models.find(m => m.id === 'openrouter/free') || models[0];
   activeThread = newThread(defaultModel);
@@ -424,6 +427,8 @@ async function sendMessage(retryText = null) {
   try {
     const secret = keys.find(k => k.id === activeThread.keyId);
     if (!secret) throw new Error('Key not found');
+    if (!secret.apiKey) throw new Error('Legacy key. Delete and re-add.');
+    
     const provider = getProvider(activeThread.providerId);
     if (!provider) throw new Error('Provider not found');
 

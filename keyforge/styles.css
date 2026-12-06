@@ -40,7 +40,6 @@
   --shadow-2: 0 10px 30px rgba(0,0,0,0.45);
   --shadow-glow: 0 0 0 1px rgba(109,120,255,0.35), 0 0 24px rgba(109,120,255,0.25);
 
-  --tabbar-h: 60px;
   --topbar-h: 54px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
@@ -184,64 +183,45 @@ a { color: var(--accent); text-decoration: none; }
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding: 16px 14px calc(var(--tabbar-h) + var(--safe-b) + 24px);
+  padding: 16px 14px calc(24px + var(--safe-b));
 }
 
-/* ---------- Tab bar ---------- */
-.tabbar {
+/* ---------- Dropdown Menu ---------- */
+.dropdown {
   position: fixed;
-  left: 0; right: 0; bottom: 0;
-  z-index: 40;
-  height: calc(var(--tabbar-h) + var(--safe-b));
-  padding-bottom: var(--safe-b);
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  background: rgba(14,19,28,0.82);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  border-top: 1px solid var(--border);
-}
-.tabbar__item {
-  position: relative;
+  top: calc(var(--topbar-h) + var(--safe-t) + 8px);
+  right: 12px;
+  z-index: 100;
+  width: 200px;
+  border-radius: var(--radius);
+  padding: 6px;
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  animation: scaleIn 150ms var(--ease);
+  transform-origin: top right;
+}
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+.dropdown__item {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
-  color: var(--muted);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  padding: 6px 2px 8px;
-  transition: color var(--dur) var(--ease);
-  -webkit-tap-highlight-color: transparent;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  transition: all var(--dur) var(--ease);
 }
-.tabbar__item .tabbar__icon {
-  display: grid;
-  place-items: center;
-  width: 34px; height: 26px;
-  border-radius: 10px;
-  transition: transform var(--dur) var(--ease), background var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
-}
-.tabbar__item.is-active {
-  color: var(--text);
-}
-.tabbar__item.is-active .tabbar__icon {
+.dropdown__item:hover { background: var(--surface-3); color: var(--text); }
+.dropdown__item.is-active {
+  background: var(--grad-brand);
   color: #fff;
-  background: var(--grad-brand);
-  box-shadow: 0 4px 16px rgba(109,120,255,0.42);
-  transform: translateY(-1px);
+  box-shadow: 0 2px 10px rgba(109,120,255,0.3);
 }
-.tabbar__item.is-active::after {
-  content: "";
-  position: absolute;
-  bottom: calc(var(--safe-b) + 2px);
-  width: 18px; height: 2px;
-  border-radius: 2px;
-  background: var(--grad-brand);
-  opacity: 0.8;
-}
-.tabbar__item:active .tabbar__icon { transform: scale(0.94); }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -354,10 +334,6 @@ a { color: var(--accent); text-decoration: none; }
   background: linear-gradient(180deg, rgba(109,120,255,0.35), rgba(109,120,255,0.18));
   border-color: rgba(109,120,255,0.55);
   box-shadow: 0 0 0 1px rgba(109,120,255,0.35) inset, 0 0 18px rgba(109,120,255,0.22);
-}
-.chip--lock.is-active {
-  background: linear-gradient(180deg, rgba(155,125,255,0.4), rgba(155,125,255,0.2));
-  border-color: rgba(155,125,255,0.6);
 }
 
 /* ---------- Inputs ---------- */
@@ -546,7 +522,7 @@ a { color: var(--accent); text-decoration: none; }
 .toasts {
   position: fixed;
   left: 12px; right: 12px;
-  bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px);
+  bottom: calc(12px + var(--safe-b));
   z-index: 120;
   display: flex;
   flex-direction: column;
@@ -576,7 +552,7 @@ a { color: var(--accent); text-decoration: none; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(10px) scale(0.98); } }
 
-/* ---------- Placeholder shimmer (used before views mount) ---------- */
+/* ---------- Placeholder shimmer ---------- */
 .shimmer {
   background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
   background-size: 200% 100%;
@@ -601,16 +577,6 @@ a { color: var(--accent); text-decoration: none; }
     transition-duration: 0.001ms !important;
   }
   .empty__orb { animation: none; }
-}
-
-/* ---------- Larger screens (still mobile-first, but graceful) ---------- */
-@media (min-width: 640px) {
-  .view__scroll { padding: 20px 22px calc(var(--tabbar-h) + var(--safe-b) + 32px); }
-  .empty__orb { width: 120px; height: 120px; }
-}
-@media (min-width: 900px) {
-  .main { justify-content: center; }
-  .view { max-width: 860px; width: 100%; margin: 0 auto; }
 }
 
 /* ---------- Chat specific ---------- */

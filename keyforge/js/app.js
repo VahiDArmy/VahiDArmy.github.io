@@ -1,4 +1,4 @@
-/* AI Key Lab — app bootstrap (Phase 9: No Crypto, No Lock) */
+/* AI Key Lab — app bootstrap (Phase 12: Header Menu) */
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -7,17 +7,13 @@ const el = {
   app:        $('#app'),
   topbar:     $('#topbar'),
   topbarTitle:$('#topbar-title'),
-  btnBack:    $('#btn-back'),
-  btnCommand: $('#btn-command'),
+  btnMenu:    $('#btn-menu'),
   vaultPill:  $('#vault-pill'),
   vaultDot:   $('#vault-dot'),
   vaultLabel: $('#vault-label'),
   main:       $('#main'),
-  tabbar:     $('#tabbar'),
   overlay:    $('#overlay'),
-  palette:    $('#palette'),
-  paletteInput: $('#palette-input'),
-  paletteList:  $('#palette-list'),
+  contextMenu:$('#context-menu'),
   toasts:     $('#toasts'),
 };
 
@@ -84,19 +80,12 @@ const App = {
   setTitle(title) {
     el.topbarTitle.textContent = title || VIEW_META[state.view]?.title || 'AI Key Lab';
   },
-
-  setBackVisible(visible) {
-    el.btnBack.hidden = !visible;
-  },
 };
 window.App = App;
 
-function setActiveTab(name) {
-  $$('.tabbar__item').forEach((btn) => {
-    const on = btn.dataset.nav === name;
-    btn.classList.toggle('is-active', on);
-    if (on) btn.setAttribute('aria-current', 'page');
-    else btn.removeAttribute('aria-current');
+function updateNavState(name) {
+  $$('.dropdown__item').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.nav === name);
   });
 }
 
@@ -106,9 +95,9 @@ function renderView(name, { force = false } = {}) {
   state.view = name;
 
   $$('.view').forEach((pane) => { pane.hidden = pane.dataset.view !== name; });
-  setActiveTab(name);
+  updateNavState(name);
   App.setTitle(null);
-  App.setBackVisible(false);
+  closeMenu();
 
   const container = $(`#view-${name}`);
   const render = views.get(name);
@@ -130,105 +119,36 @@ function onHashChange() {
   renderView(VIEW_META[name] ? name : 'chat');
 }
 
-document.addEventListener('click', (e) => {
-  const goto = e.target.closest('[data-goto]');
-  if (goto && goto.dataset.goto) App.navigate(goto.dataset.goto);
-});
-
-el.tabbar.addEventListener('click', (e) => {
-  const btn = e.target.closest('.tabbar__item');
-  if (!btn) return;
-  App.navigate(btn.dataset.nav);
-});
-
-const COMMANDS = [
-  { id: 'nav-chat',     label: 'Go to Chat',            run: () => App.navigate('chat') },
-  { id: 'nav-lab',      label: 'Go to Test Lab',        run: () => App.navigate('lab') },
-  { id: 'nav-vault',    label: 'Go to Vault',           run: () => App.navigate('vault') },
-  { id: 'nav-prompts',  label: 'Go to Prompt Library',  run: () => App.navigate('prompts') },
-  { id: 'nav-settings', label: 'Go to Settings',        run: () => App.navigate('settings') },
-  { id: 'toast-test',   label: 'Show a test toast',     run: () => App.toast('Palette is working', { type: 'ok' }) },
-];
-
-let paletteOpen = false;
-let paletteActive = 0;
-let paletteFiltered = COMMANDS.slice();
-
-function openPalette() {
-  paletteOpen = true;
-  paletteActive = 0;
-  el.paletteInput.value = '';
-  renderPaletteList('');
+/* Menu Logic */
+function openMenu() {
   el.overlay.hidden = false;
-  el.palette.hidden = false;
-  requestAnimationFrame(() => el.paletteInput.focus());
+  el.contextMenu.hidden = false;
 }
-
-function closePalette() {
-  paletteOpen = false;
+function closeMenu() {
   el.overlay.hidden = true;
-  el.palette.hidden = true;
+  el.contextMenu.hidden = true;
 }
 
-function renderPaletteList(query) {
-  const q = query.trim().toLowerCase();
-  paletteFiltered = q ? COMMANDS.filter((c) => c.label.toLowerCase().includes(q)) : COMMANDS.slice();
-  paletteActive = Math.min(paletteActive, Math.max(0, paletteFiltered.length - 1));
-  el.paletteList.innerHTML = paletteFiltered.map((c, i) => `
-    <button class="palette__item ${i === paletteActive ? 'is-active' : ''}" data-cmd="${c.id}">
-      <span>${escapeHtml(c.label)}</span>
-      <span class="kbd">↵</span>
-    </button>
-  `).join('') || `<div class="palette__item muted">No matching commands</div>`;
-}
-
-function runPaletteCommand(id) {
-  const cmd = COMMANDS.find((c) => c.id === id);
-  if (!cmd) return;
-  closePalette();
-  cmd.run();
-}
-
-el.btnCommand.addEventListener('click', openPalette);
-el.overlay.addEventListener('click', closePalette);
-el.paletteInput.addEventListener('input', (e) => renderPaletteList(e.target.value));
-el.paletteInput.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowDown') { e.preventDefault(); paletteActive = Math.min(paletteActive + 1, paletteFiltered.length - 1); renderPaletteList(el.paletteInput.value); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); paletteActive = Math.max(paletteActive - 1, 0); renderPaletteList(el.paletteInput.value); }
-  else if (e.key === 'Enter') { e.preventDefault(); const cmd = paletteFiltered[paletteActive]; if (cmd) runPaletteCommand(cmd.id); }
+el.btnMenu.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (el.contextMenu.hidden) openMenu();
+  else closeMenu();
 });
-el.paletteList.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-cmd]');
-  if (btn) runPaletteCommand(btn.dataset.cmd);
-});
-document.addEventListener('keydown', (e) => {
-  const isPaletteKey = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
-  if (isPaletteKey) { e.preventDefault(); paletteOpen ? closePalette() : openPalette(); return; }
-  if (e.key === 'Escape' && paletteOpen) closePalette();
+el.overlay.addEventListener('click', closeMenu);
+el.contextMenu.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-nav]');
+  if (btn) App.navigate(btn.dataset.nav);
 });
 
-el.palette.addEventListener('click', (e) => {
-  if (!e.target.closest('.palette__box')) closePalette();
-});
-
+/* Boot */
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   App.toast('Install AI Key Lab from your browser menu', { type: 'info', timeout: 5000 });
-});
-window.addEventListener('appinstalled', () => {
-  state.installed = true;
-  App.toast('Installed — launch from your home screen', { type: 'ok' });
 });
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
-}
-
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  }[c]));
 }
 
 async function registerViews() {
