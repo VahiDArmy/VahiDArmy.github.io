@@ -1,4 +1,4 @@
-/* AI Key Lab — app bootstrap (Phase 2 fix) */
+/* AI Key Lab — app bootstrap (Phase 4) */
 
 const $  = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -128,10 +128,9 @@ function onHashChange() {
 
 function placeholderFor(name) {
   const copy = {
-    chat:     { title: 'Start a conversation', sub: 'Pick a model, add a key in the Vault, and test reasoning live. Reasoning is on by default — mandatory models stay locked on.', cta: 'Open Vault', ctaView: 'vault' },
     lab:      { title: 'Test Lab', sub: 'Run a batch matrix of keys × models. Latency, streaming, reasoning acceptance, and error taxonomy — exportable.', cta: 'Add a key first', ctaView: 'vault' },
-    prompts:  { title: 'Prompt Library', sub: 'Save and reuse system prompts and test prompts across threads. Coming in Phase 4.', cta: 'Back to Chat', ctaView: 'chat' },
-    settings: { title: 'Settings', sub: 'Reasoning defaults, theme accents, PWA install, export/import workspace, and more.', cta: 'Back to Chat', ctaView: 'chat' },
+    prompts:  { title: 'Prompt Library', sub: 'Save and reuse system prompts and test prompts across threads. Coming in Phase 5.', cta: 'Back to Chat', ctaView: 'chat' },
+    settings: { title: 'Settings', sub: 'Reasoning defaults, theme accents, PWA install, export/import workspace, and more. Coming in Phase 5.', cta: 'Back to Chat', ctaView: 'chat' },
   }[name] || { title: name, sub: '', cta: null };
 
   return `
@@ -224,6 +223,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && paletteOpen) closePalette();
 });
 
+el.palette.addEventListener('click', (e) => {
+  if (!e.target.closest('.palette__box')) closePalette();
+});
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   App.toast('Install AI Key Lab from your browser menu', { type: 'info', timeout: 5000 });
@@ -248,8 +251,11 @@ async function registerViews() {
   try {
     const vault = await import('./views/vault.js');
     App.registerView('vault', vault.default);
+    
+    const chat = await import('./views/chat.js');
+    App.registerView('chat', chat.default);
   } catch (err) {
-    console.error('Could not load vault view', err);
+    console.error('Could not load view', err);
   }
 }
 
