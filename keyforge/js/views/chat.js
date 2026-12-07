@@ -31,7 +31,7 @@ async function fetchAllModels() {
   const result = [];
   const seen = new Set();
   for (const key of keys) {
-    if (!key.apiKey) continue; // Skip legacy keys
+    if (!key.apiKey) continue;
     try {
       const provider = getProvider(key.provider);
       if (!provider) continue;
@@ -48,10 +48,8 @@ async function fetchAllModels() {
 }
 
 function renderUI() {
-  // Note: Removed the nested <div class="view"> bug. Using a flat structure with strict flex constraints.
   container.innerHTML = `
     <div class="chat-container">
-      
       <div class="chat-header">
         <button class="btn-icon" id="btn-drawer" aria-label="Threads">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
@@ -62,7 +60,7 @@ function renderUI() {
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         
-        <button class="btn-icon" id="btn-new-thread" aria-label="New thread" style="color:var(--accent);">
+        <button class="btn-icon" id="btn-new-thread" aria-label="New thread">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </div>
@@ -74,7 +72,7 @@ function renderUI() {
     <div class="overlay" id="drawer-overlay" hidden></div>
     <div class="drawer" id="drawer" hidden>
       <div class="drawer__header">
-        <h2 style="margin:0;font-size:16px;font-weight:700;">Threads</h2>
+        <h2 style="margin:0;font-size:16px;">Threads</h2>
         <button class="btn-icon" id="btn-close-drawer" aria-label="Close">✕</button>
       </div>
       <div class="drawer__list" id="thread-list"></div>
@@ -113,17 +111,17 @@ function renderComposer() {
   let reasoningUI = '';
   if (hasReasoning) {
     reasoningUI = `
-      <div class="row-between" style="margin-bottom:12px;">
-        <label class="row" style="gap:8px; font-size:13px; cursor:pointer; font-weight:600; color:var(--text-dim);">
+      <div class="row-between" style="margin-bottom:8px;">
+        <label class="row" style="gap:6px; font-size:12px; cursor:pointer;">
           <div class="switch" id="reasoning-toggle" role="switch" aria-checked="${globalReasoningEnabled}" ${mandatory ? 'disabled' : ''}></div>
           <span>Reasoning</span>
           ${mandatory ? '<span class="badge badge--danger">Required</span>' : ''}
         </label>
         ${supportsEffort ? `
-          <select id="reasoning-effort" class="select" style="width:auto; min-height:28px; padding:2px 10px; font-size:12px; font-weight:600; border-radius:8px;">
-            <option value="low" ${activeThread.effort === 'low' ? 'selected' : ''}>Low Effort</option>
-            <option value="medium" ${activeThread.effort === 'medium' ? 'selected' : ''}>Med Effort</option>
-            <option value="high" ${activeThread.effort === 'high' ? 'selected' : ''}>High Effort</option>
+          <select id="reasoning-effort" class="select" style="width:auto; min-height:26px; padding:2px 8px; font-size:12px;">
+            <option value="low" ${activeThread.effort === 'low' ? 'selected' : ''}>Low</option>
+            <option value="medium" ${activeThread.effort === 'medium' ? 'selected' : ''}>Med</option>
+            <option value="high" ${activeThread.effort === 'high' ? 'selected' : ''}>High</option>
           </select>
         ` : ''}
       </div>
@@ -132,8 +130,8 @@ function renderComposer() {
 
   composer.innerHTML = `
     ${reasoningUI}
-    <div class="row" style="align-items:flex-end; gap:10px;">
-      <textarea id="chat-input" class="input-composer" dir="auto" rows="1" placeholder="Send a message..."></textarea>
+    <div class="row" style="align-items:flex-end; gap:8px;">
+      <textarea id="chat-input" class="input-composer" dir="auto" rows="1" placeholder="Message..."></textarea>
       <button class="btn-send" id="btn-send" aria-label="Send">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       </button>
@@ -214,8 +212,7 @@ function renderMessage(msg) {
     reasoningHtml = `
       <div class="reasoning-block">
         <button class="btn-reasoning" data-toggle-reasoning>
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-          Thought process${durStr}${tokensStr}
+          ✨ Thought process${durStr}${tokensStr}
         </button>
         <div class="reasoning-panel" dir="auto" ${panelHidden}>
           ${formatMarkdown(msg.reasoning)}
@@ -238,9 +235,8 @@ function renderMessage(msg) {
   let errorHtml = '';
   if (hasError) {
     errorHtml = `
-      <div style="margin-top:12px; padding:10px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px; width: 100%;">
-        <div style="font-size:13px; color:#ef4444; font-weight:600; margin-bottom:8px;">Error</div>
-        <div style="font-size:13px; color:var(--text-dim); margin-bottom:10px;">${escapeHtml(msg.error)}</div>
+      <div style="margin-top:8px; display:flex; gap:8px; align-items:center; width: 100%;">
+        <span style="font-size:12px; color:var(--danger);">${escapeHtml(msg.error)}</span>
         <button class="btn btn-sm btn-danger" data-action="retry" data-msg-id="${msg.id}">↻ Retry</button>
       </div>
     `;
@@ -335,7 +331,7 @@ async function renderThreadList() {
   threads.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 
   list.innerHTML = threads.map(t => `
-    <div class="card" style="margin-bottom:10px; cursor:pointer;" data-thread-id="${t.id}">
+    <div class="card" style="margin-bottom:8px; cursor:pointer;" data-thread-id="${t.id}">
       <div class="card__title truncate">${escapeHtml(t.title)}</div>
       <div class="card__sub truncate">${escapeHtml(t.modelName || '')}</div>
     </div>
@@ -356,7 +352,7 @@ async function renderThreadList() {
 async function renderModelList() {
   const list = $('#model-list');
   if (models.length === 0) {
-    list.innerHTML = '<div class="muted" style="padding:16px; text-align:center;">No models found. Check your keys.</div>';
+    list.innerHTML = '<div class="muted center" style="padding:16px;">No models found. Check your keys.</div>';
     return;
   }
 

@@ -1,5 +1,5 @@
-/* AI Key Lab — service worker (bumped to v17 to force cache clear) */
-const VERSION = 'v17';
+/* AI Key Lab — service worker (bumped to v18 to force cache clear) */
+const VERSION = 'v18';
 const SHELL_CACHE = `shell-${VERSION}`;
 
 const SHELL_ASSETS = [
