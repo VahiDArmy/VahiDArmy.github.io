@@ -36,6 +36,7 @@
 
   --shadow-1: 0 4px 12px rgba(0,0,0,0.5);
   --shadow-2: 0 10px 30px rgba(0,0,0,0.6);
+  --shadow-glow: 0 0 20px rgba(0, 240, 255, 0.3);
   
   --topbar-h: 56px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -48,7 +49,7 @@
   --grad-user: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
 }
 
-/* ---------- Reset & Absolute Overflow Fix ---------- */
+/* ---------- Reset & Overflow Fix ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { 
   height: 100%; 
@@ -70,13 +71,6 @@ body {
 img, svg { display: block; max-width: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
-
-/* Force text wrapping and constrain width for flex children */
-p, h1, h2, h3, h4, span, div {
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  min-width: 0; /* CRITICAL: Prevents flex children from expanding beyond parent */
-}
 
 /* Scrollbars */
 * { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent; }
@@ -394,11 +388,13 @@ p, h1, h2, h3, h4, span, div {
   border: 1px solid rgba(139, 92, 246, 0.3);
   border-bottom-right-radius: 4px;
   color: #fff;
+  box-shadow: 0 4px 15px rgba(49, 46, 129, 0.4);
 }
 .msg--assistant .msg__bubble {
   background: var(--surface);
   border: 1px solid var(--border);
   border-bottom-left-radius: 4px;
+  box-shadow: var(--shadow-1);
 }
 
 /* Model Badge Neon */
@@ -524,6 +520,7 @@ p, h1, h2, h3, h4, span, div {
   flex-direction: column;
   transform: translateX(-100%);
   transition: transform 300ms var(--ease);
+  box-shadow: 10px 0 30px rgba(0,0,0,0.5);
 }
 .drawer:not([hidden]) { transform: translateX(0); }
 .drawer__header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
@@ -581,9 +578,17 @@ p, h1, h2, h3, h4, span, div {
 .palette__item:hover, .palette__item.is-active { background: var(--surface-3); color: var(--text); }
 
 /* ---------- Standard Elements (Vault, Lab, Settings) ---------- */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; width: 100%; min-width: 0; }
+.card { 
+  background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+  border: 1px solid var(--border); 
+  border-radius: var(--radius); 
+  padding: 16px; 
+  width: 100%; 
+  min-width: 0;
+  box-shadow: var(--shadow-1);
+}
 .card--pad-lg { padding: 20px; }
-.card--flat { box-shadow: none; border: 1px solid var(--border); }
+.card--flat { box-shadow: none; border: 1px solid var(--border); background: var(--surface); }
 .card__title { font-size: 15px; font-weight: 700; margin: 0 0 6px; }
 .card__sub { font-size: 13px; color: var(--text-dim); margin: 0; }
 
@@ -657,9 +662,10 @@ p, h1, h2, h3, h4, span, div {
 /* Utility */
 .stack { display: flex; flex-direction: column; gap: 16px; width: 100%; min-width: 0; }
 .stack-sm { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
-.row { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; }
-.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; }
-.grow { flex: 1; min-width: 0; }
+/* FIXED: Removed width: 100% from .row to allow natural flex sizing in vault cards */
+.row { display: flex; align-items: center; gap: 12px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.grow { flex: 1; min-width: 0; overflow: hidden; } /* Added overflow hidden */
 .muted { color: var(--muted); }
 .mono { font-family: ui-monospace, monospace; }
 .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
