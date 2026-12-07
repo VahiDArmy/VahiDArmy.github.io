@@ -20,12 +20,14 @@ function blankState() {
     version: 1,
     prefs: { ...DEFAULT_SETTINGS },
     keys: {},
+    activeKeys: {},
     convos: [],
     activeId: null,
     db: {
       settings: {},
       providers: {},
       models: {},
+      discovered: {},
       updatedAt: null,
       sha: null,
       pulledAt: null,
@@ -79,7 +81,7 @@ function persistNow() {
     gh,
     meta: state.meta
   });
-  storageSet(SECRET_KEY, { token: token || '', keys: state.keys });
+  storageSet(SECRET_KEY, { token: token || '', keys: state.keys, activeKeys: state.activeKeys });
   emit('persist');
 }
 export function persist() {
@@ -98,6 +100,9 @@ function hydrate(saved) {
   state.gh = { ...blankState().gh, ...(saved.gh || {}) };
   state.meta = { ...blankState().meta, ...(saved.meta || {}) };
   state.version = saved.version || 1;
+  if (!state.db.discovered || typeof state.db.discovered !== 'object' || Array.isArray(state.db.discovered)) {
+    state.db.discovered = {};
+  }
 }
 
 export async function load() {
@@ -105,6 +110,7 @@ export async function load() {
   const secrets = storageGet(SECRET_KEY, null) || {};
   hydrate(saved);
   state.keys = secrets.keys && typeof secrets.keys === 'object' ? secrets.keys : {};
+  state.activeKeys = secrets.activeKeys && typeof secrets.activeKeys === 'object' ? secrets.activeKeys : {};
   state.gh.token = secrets.token || '';
 
   if (!saved) {
@@ -147,14 +153,70 @@ export function setPrefs(patch) {
 /* -------------------------------------------------------------------- models */
 export function catalogModels() {
   const custom = customModelList();
-  return custom.length ? [...MODELS.filter((m) => m.provider !== 'custom'), ...custom] : MODELS.slice();
+  const base = custom.length ? [...MODELS.filter((m) => m.provider !== 'custom'), ...custom] : MODELS.slice();
+  const seen = new Set(base.map((m) => m.provider + '::' + m.id));
+  discoveredModels().forEach((m) => {
+    const key = m.provider + '::' + m.id;
+    if (seen.has(key)) return;
+    seen.add(key);
+    base.push(m);
+  });
+  return base;
 }
 export function allModels() {
   return catalogModels();
 }
 export function modelsForProvider(providerId) {
-  if (providerId === 'custom') return customModelList();
-  return MODELS.filter((m) => m.provider === providerId);
+  return allModels().filter((m) => m.provider === providerId);
+}
+function discoveredModels() {
+  const out = [];
+  Object.entries(state.db.discovered || {}).forEach(([providerId, ids]) => {
+    if (!Array.isArray(ids)) return;
+    const provider = getProvider(providerId);
+    if (!provider) return;
+    ids.forEach((raw) => {
+      const id = String(raw || '');
+      if (!id) return;
+      out.push({
+        id,
+        name: id,
+        ctx: 0,
+        reasoning: false,
+        vision: false,
+        tools: false,
+        provider: providerId,
+        providerName: provider.name,
+        accent: provider.accent,
+        discovered: true
+      });
+    });
+  });
+  return out;
+}
+export function discoveredIds(providerId) {
+  const ids = state.db.discovered && state.db.discovered[providerId];
+  return Array.isArray(ids) ? ids.slice() : [];
+}
+export function mergeFetchedModels(providerId, ids) {
+  if (!providerId || !Array.isArray(ids)) return 0;
+  if (!state.db.discovered || typeof state.db.discovered !== 'object') state.db.discovered = {};
+  const known = new Set(
+    catalogModels().filter((m) => m.provider === providerId).map((m) => m.id)
+  );
+  const list = discoveredIds(providerId);
+  let added = 0;
+  ids.forEach((raw) => {
+    const id = String(raw || '').trim();
+    if (!id || known.has(id)) return;
+    known.add(id);
+    list.push(id);
+    added++;
+  });
+  if (!added) return 0;
+  state.db.discovered[providerId] = list;
+  dbChanged();
+  return added;
 }
 export function customModelList() {
   const base = state.prefs.customBaseUrl || '';
@@ -209,7 +271,11 @@ export function setModelsActive(providerId, ids, active) {
 function modelIdProvider(id) {
   const m = modelById(id);
   if (m) return m.provider;
-  return customModelList().some((x) => x.id === id) ? 'custom' : 'unknown';
+  if (customModelList().some((x) => x.id === id)) return 'custom';
+  const hit = Object.entries(state.db.discovered || {}).find(
+    ([, ids]) => Array.isArray(ids) && ids.includes(id)
+  );
+  return hit ? hit[0] : 'unknown';
 }
 
 /* --------------------------------------------------------------------- keys */
@@ -224,6 +290,7 @@ export function addKey(providerId, key, label) {
   const item = { id: uid('k'), label: name, key: value, addedAt: Date.now(), lastTest: null };
   list.push(item);
   state.keys[providerId] = list;
+  if (!state.activeKeys[providerId]) state.activeKeys[providerId] = item.id;
   persist();
   emit('keys', providerId);
   return item;
@@ -235,6 +302,11 @@ export function updateKey(providerId, id, patch) {
 }
 export function removeKey(providerId, id) {
   state.keys[providerId] = keysFor(providerId).filter((k) => k.id !== id);
+  if (state.activeKeys[providerId] === id) {
+    const next = state.keys[providerId][0];
+    if (next) state.activeKeys[providerId] = next.id;
+    else delete state.activeKeys[providerId];
+  }
   persist();
   emit('keys', providerId);
 }
@@ -248,15 +320,27 @@ export function allKeyPairs() {
 export function keyCount() {
   return allKeyPairs().length;
 }
+export function activeKeyFor(providerId) {
+  const list = keysFor(providerId);
+  const wanted = state.activeKeys ? state.activeKeys[providerId] : null;
+  return list.find((k) => k.id === wanted) || list[0] || null;
+}
 export function firstKey(providerId) {
-  return keysFor(providerId)[0] || null;
+  return activeKeyFor(providerId);
+}
+export function setActiveKey(providerId, keyId) {
+  if (!keysFor(providerId).some((k) => k.id === keyId)) return false;
+  state.activeKeys[providerId] = keyId;
+  persist();
+  emit('keys', providerId);
+  return true;
 }
 
 /* ------------------------------------------------------------- conversations */
 export function ensureActiveModel() {
   const lm = state.prefs.lastModel || DEFAULT_SETTINGS.lastModel;
   const m = modelById(lm.model, lm.provider);
-  const exists = m || customModelList().some((x) => x.id === lm.model);
+  const exists = m || allModels().some((x) => x.id === lm.model && x.provider === lm.provider);
   const p = getProvider(lm.provider);
   if (!exists || !p || !modelActive(lm.model, lm.provider) || !providerActive(lm.provider)) {
     const fallback = allModels().find((x) => modelActive(x.id, x.provider) && providerActive(x.provider));
@@ -391,6 +475,10 @@ export function publicDb() {
   PROVIDERS.forEach((p) => {
     providers[p.id] = { enabled: providerActive(p.id), name: p.name };
   });
+  const discovered = {};
+  Object.entries(state.db.discovered || {}).forEach(([pid, ids]) => {
+    if (Array.isArray(ids) && ids.length) discovered[pid] = ids.slice();
+  });
   const prefs = state.prefs;
   const settings = {
     theme: prefs.theme,
@@ -413,7 +501,8 @@ export function publicDb() {
     updatedAt: state.db.updatedAt || new Date().toISOString(),
     settings,
     providers,
-    models
+    models,
+    discovered
   };
 }
 
@@ -427,8 +516,29 @@ export function applyDb(db, opts = {}) {
       const provider = rec.provider || (namespaced ? rawKey.split('::')[0] : modelIdProvider(rawKey));
       const id = namespaced ? rawKey.slice(rawKey.indexOf('::') + 2) : rawKey;
       next[modelKey(provider, id)] = { provider, active: rec.active !== false };
+      const catalogued = modelById(id, provider) ||
+        (provider === 'custom' && customModelList().some((x) => x.id === id));
+      if (!catalogued) {
+        if (!state.db.discovered || typeof state.db.discovered !== 'object') state.db.discovered = {};
+        const list = Array.isArray(state.db.discovered[provider]) ? state.db.discovered[provider].slice() : [];
+        if (!list.includes(id)) list.push(id);
+        state.db.discovered[provider] = list;
+      }
     });
     state.db.models = next;
+  }
+  if (db.discovered && typeof db.discovered === 'object') {
+    const next = { ...(state.db.discovered || {}) };
+    Object.entries(db.discovered).forEach(([pid, ids]) => {
+      if (!Array.isArray(ids)) return;
+      const merged = Array.isArray(next[pid]) ? next[pid].slice() : [];
+      ids.forEach((raw) => {
+        const id = String(raw || '');
+        if (id && !merged.includes(id)) merged.push(id);
+      });
+      if (merged.length) next[pid] = merged;
+    });
+    state.db.discovered = next;
   }
   if (db.providers && typeof db.providers === 'object') {
     const next = { ...state.db.providers };

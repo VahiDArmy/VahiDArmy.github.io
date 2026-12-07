@@ -2,9 +2,10 @@
 
 import {
   state, allModels, modelsForProvider, modelActive, setModelActive,
-  setModelsActive, dbStats
+  setModelsActive, dbStats, keysFor, activeKeyFor, mergeFetchedModels
 } from '../store.js';
 import { PROVIDERS, getProvider } from '../providers.js';
+import { listModels } from '../api.js';
 import { icon, toast, confirmDialog, providerMark, emptyState, setBusy } from '../ui.js';
 import { escapeHtml, timeAgo } from '../utils.js';
 import { pushNow, pullNow } from '../sync.js';
@@ -43,6 +44,10 @@ export function renderModels(root) {
     return true;
   }
 
+  function providersWithKeys() {
+    return PROVIDERS.filter((p) => keysFor(p.id).length);
+  }
+
   function kpisHtml() {
     const s = dbStats();
     const reasoning = allModels().filter((m) => m.reasoning).length;
@@ -66,6 +71,7 @@ export function renderModels(root) {
     if (model.reasoningRequired) tags.push('<span class="badge warn locked">' + icon('lock') + 'required</span>');
     if (model.vision) tags.push('<span class="badge info">vision</span>');
     if (model.tools) tags.push('<span class="badge">tools</span>');
+    if (model.discovered) tags.push('<span class="badge info">fetched</span>');
     if (model.ctx) tags.push('<span class="badge">' + Math.round(model.ctx / 1000) + 'k ctx</span>');
     return (
       '<div class="model-row' + (active ? '' : ' off') + '">' +
@@ -135,6 +141,7 @@ export function renderModels(root) {
   }
 
   function html() {
+    const ready = providersWithKeys();
     return (
       '<div class="view-head"><div class="eyebrow">registry</div>' +
       '<h1 class="view-title">Model registry</h1>' +
@@ -149,6 +156,23 @@ export function renderModels(root) {
       '</div></div></div>' +
 
       '<div class="kpis" id="modelKpis">' + kpisHtml() + '</div>' +
+
+      '<div class="card flat" style="margin-top:12px;padding:12px">' +
+      '<div class="section-title">' + icon('refresh') + 'Live catalog</div>' +
+      '<p class="tiny dim" style="margin-top:4px">Ask a provider which models your saved key can use. New ids are added to the registry and sync with <span class="mono">db.json</span>.</p>' +
+      (ready.length
+        ? '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">' +
+          '<select class="select" id="fetchProvider" style="min-width:150px;width:auto">' +
+          ready.map((p) => '<option value="' + p.id + '">' + escapeHtml(p.name) + '</option>').join('') +
+          '</select>' +
+          '<button type="button" class="btn sm primary" data-fetch="one">' + icon('download') + 'Fetch models</button>' +
+          (ready.length > 1
+            ? '<button type="button" class="btn sm outline" data-fetch="all">' + icon('refresh') + 'Fetch all ' + ready.length + '</button>'
+            : '') +
+          '</div>'
+        : '<p class="hint" style="margin-top:8px">Add a key first, then fetch its live catalog. ' +
+          '<a href="#/keys" style="color:var(--cyan)">Open keys</a></p>') +
+      '</div>' +
 
       '<div class="card flat" style="margin-top:12px;padding:12px">' +
       '<div class="input-group">' +
@@ -168,7 +192,7 @@ export function renderModels(root) {
       '<div id="modelList"></div></div>' +
 
       '<p class="hint" style="margin-top:16px">' + icon('github') +
-      ' Statuses and settings live in <span class="mono">db.json</span>, committed through the GitHub Contents API with the token you saved locally. Model catalog itself ships with the app.</p>'
+      ' Statuses and settings live in <span class="mono">db.json</span>, committed through the GitHub Contents API with the token you saved locally. The built-in catalog ships with the app; fetched model ids sync too.</p>'
     );
   }
 
@@ -231,6 +255,46 @@ export function renderModels(root) {
       else collapsed.add(pid);
       const wrap = head.closest('[data-group-wrap]');
       if (wrap) wrap.classList.toggle('collapsed');
+      return;
+    }
+
+    const fetchBtn = event.target.closest('[data-fetch]');
+    if (fetchBtn) {
+      const select = root.querySelector('#fetchProvider');
+      const targets = fetchBtn.dataset.fetch === 'all'
+        ? providersWithKeys()
+        : [getProvider(select ? select.value : '')].filter(Boolean);
+      const withKeys = targets.filter((p) => activeKeyFor(p.id));
+      if (!withKeys.length) {
+        toast('Add a key first.', 'warn');
+        return;
+      }
+      setBusy(fetchBtn, true, 'Fetching');
+      let added = 0;
+      const failures = [];
+      for (const provider of withKeys) {
+        const keyRec = activeKeyFor(provider.id);
+        try {
+          const ids = await listModels({
+            providerId: provider.id,
+            key: keyRec.key,
+            baseUrl: provider.id === 'custom' ? state.prefs.customBaseUrl : provider.baseUrl,
+            timeout: Math.max(8, Number(state.prefs.timeout) || 20) * 1000
+          });
+          added += mergeFetchedModels(provider.id, ids);
+        } catch (err) {
+          failures.push(provider.name + ': ' + (err.message || 'Fetch failed'));
+        }
+      }
+      setBusy(fetchBtn, false);
+      paint();
+      if (added) {
+        toast('Added ' + added + ' new model' + (added === 1 ? '' : 's'), 'ok', 3200);
+      } else if (!failures.length) {
+        toast('No new models — the registry is already current.', 'info', 2800);
+      }
+      failures.slice(0, 2).forEach((msg) => toast(msg, 'err', 4200));
+      if (failures.length > 2) toast(failures.length + ' providers could not be fetched.', 'warn', 3200);
       return;
     }
 

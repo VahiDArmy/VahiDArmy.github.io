@@ -556,6 +556,9 @@ ul,ol{padding:0;list-style:none}
 .key-line .k-act button{width:27px;height:27px;border-radius:7px;display:grid;place-items:center;color:var(--dim)}
 .key-line .k-act button:hover{background:var(--panel-2);color:var(--text)}
 .key-line .k-act svg{width:13px;height:13px}
+.key-line.active-key{border-color:rgba(34,211,238,.45);background:rgba(34,211,238,.06)}
+.key-line .k-act button.on{color:var(--cyan);background:rgba(34,211,238,.12)}
+.key-line .k-act button.on:hover{color:var(--cyan);background:rgba(34,211,238,.2)}
 .key-empty{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;margin-top:7px;
   border:1px dashed var(--stroke-2);border-radius:10px;font-size:11px;color:var(--dim)}
 

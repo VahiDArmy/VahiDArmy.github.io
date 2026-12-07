@@ -1,6 +1,6 @@
 /* AIFORGE — key vault. Keys live in this browser only. */
 
-import { state, keysFor, addKey, removeKey, updateKey, allKeyPairs, providerActive } from '../store.js';
+import { state, keysFor, addKey, removeKey, updateKey, allKeyPairs, providerActive, activeKeyFor, setActiveKey } from '../store.js';
 import { PROVIDERS, getProvider } from '../providers.js';
 import { testKey, STATUS_META } from '../api.js';
 import { icon, toast, sheet, confirmDialog, emptyState, providerMark, statusBadge } from '../ui.js';
@@ -83,15 +83,20 @@ export function renderKeys(root) {
   function keyLine(provider, key) {
     const open = revealed.has(provider.id + ':' + key.id);
     const lt = key.lastTest;
+    const active = activeKeyFor(provider.id);
+    const inUse = !!active && active.id === key.id;
     return (
-      '<div class="key-line">' +
-      '<div class="k-main"><div class="k-label">' + escapeHtml(key.label) + statusBadge(lt ? lt.status : 'untested') + '</div>' +
+      '<div class="key-line' + (inUse ? ' active-key' : '') + '">' +
+      '<div class="k-main"><div class="k-label">' + escapeHtml(key.label) + statusBadge(lt ? lt.status : 'untested') +
+      (inUse ? '<span class="badge ok">chat</span>' : '') + '</div>' +
       '<div class="k-val">' + escapeHtml(open ? key.key : maskKey(key.key)) +
       (lt && lt.ms ? ' · ' + fmtMs(lt.ms) : '') +
       (lt && lt.at ? ' · ' + timeAgo(lt.at) : '') + '</div>' +
       (lt && lt.error ? '<div class="test-meta" style="color:#fecdd3">' + escapeHtml(String(lt.error).slice(0, 110)) + '</div>' : '') +
       '</div>' +
       '<span class="k-act">' +
+      '<button type="button" class="' + (inUse ? 'on' : '') + '" data-usekey="' + provider.id + ':' + key.id + '" title="' +
+      (inUse ? 'Used in chat' : 'Use this key in chat') + '">' + icon(inUse ? 'check' : 'target') + '</button>' +
       '<button type="button" data-reveal="' + provider.id + ':' + key.id + '" title="' + (open ? 'Hide' : 'Reveal') + '">' +
       icon(open ? 'eyeOff' : 'eye') + '</button>' +
       '<button type="button" data-copykey="' + provider.id + ':' + key.id + '" title="Copy">' + icon('copy') + '</button>' +
@@ -103,11 +108,13 @@ export function renderKeys(root) {
 
   function card(provider) {
     const list = keysFor(provider.id);
+    const active = activeKeyFor(provider.id);
     return (
       '<div class="card" style="--pc:' + provider.accent + '">' +
       '<div class="kc-head">' + providerMark(provider) +
       '<div class="grow"><div class="prov-name">' + escapeHtml(provider.name) + '</div>' +
       '<div class="prov-sub">' + list.length + ' key' + (list.length === 1 ? '' : 's') +
+      (list.length > 1 && active ? ' · using ' + escapeHtml(active.label) : '') +
       (providerActive(provider.id) ? '' : ' · provider disabled') + '</div></div>' +
       '<button type="button" class="btn xs outline" data-addkey="' + provider.id + '">' + icon('plus') + 'Add</button>' +
       '</div>' +
@@ -160,7 +167,7 @@ export function renderKeys(root) {
           ).join('') + '</div></div>'
         : '') +
 
-      '<p class="hint" style="margin-top:18px">Tip: keep a spare key per provider and probe both. Rate limits change without notice — the lab history shows when a key stopped answering.</p>'
+      '<p class="hint" style="margin-top:18px">Tip: keep a spare key per provider and probe both. The key marked <span class="mono">chat</span> is the one the chat sends; switch it with the target button. Rate limits change without notice — the lab history shows when a key stopped answering.</p>'
     );
   }
 
@@ -206,6 +213,18 @@ export function renderKeys(root) {
   root.addEventListener('click', async (event) => {
     const add = event.target.closest('[data-addkey]');
     if (add) return openAddKeySheet(add.dataset.addkey || 'groq', () => paint());
+
+    const use = event.target.closest('[data-usekey]');
+    if (use) {
+      const [pid, kid] = use.dataset.usekey.split(':');
+      const provider = getProvider(pid);
+      const key = keysFor(pid).find((k) => k.id === kid);
+      if (key && setActiveKey(pid, kid)) {
+        paint();
+        toast('Chat now uses ' + (provider ? provider.name + ' · ' : '') + key.label, 'ok', 2000);
+      }
+      return;
+    }
 
     const reveal = event.target.closest('[data-reveal]');
     if (reveal) {

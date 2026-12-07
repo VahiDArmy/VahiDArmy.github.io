@@ -3,12 +3,12 @@
 import {
   state, setPref, setActiveModel, ensureActiveModel, ensureConvo, saveConvo, newConvo,
   deleteConvo, selectConvo, convoTitle, allModels, modelActive, providerActive,
-  firstKey, keyCount
+  activeKeyFor, keysFor, setActiveKey, keyCount
 } from '../store.js';
 import { getProvider, modelById, EFFORTS } from '../providers.js';
 import { chat as chatRequest } from '../api.js';
 import {
-  mdToHtml, escapeHtml, fmtMs, fmtClock, timeAgo, download, copyText
+  mdToHtml, escapeHtml, fmtMs, fmtClock, timeAgo, download, copyText, maskKey
 } from '../utils.js';
 import { icon, toast, sheet, confirmDialog, emptyState } from '../ui.js';
 
@@ -155,7 +155,9 @@ function paintCtx() {
   const mandatory = !!(model && model.reasoningRequired);
   const supports = !!(model && model.reasoning !== false);
   const on = mandatory || !!state.prefs.reasoning;
-  const noKey = provider && !firstKey(provider.id);
+  const activeKey = provider ? activeKeyFor(provider.id) : null;
+  const providerKeys = provider ? keysFor(provider.id) : [];
+  const noKey = !!provider && !activeKey;
 
   const effortOptions = EFFORTS.map(
     (e) => '<option value="' + e + '"' + (state.prefs.effort === e ? ' selected' : '') + '>' + e + '</option>'
@@ -168,6 +170,10 @@ function paintCtx() {
     (on && supports
       ? '<span class="ctx-chip on">' + icon('sliders') +
         '<select data-act="effort" aria-label="Reasoning effort">' + effortOptions + '</select></span>'
+      : '') +
+    (providerKeys.length > 1
+      ? '<button type="button" class="ctx-chip on" data-act="keypick" title="Choose which stored key the chat uses">' +
+        icon('key') + escapeHtml(activeKey.label) + '</button>'
       : '') +
     '<button type="button" class="ctx-chip" data-act="temp">' + icon('activity') + ' temp ' +
     Number(state.prefs.temperature).toFixed(1) + '</button>' +
@@ -403,6 +409,48 @@ function openChatMenu() {
   });
 }
 
+function openKeyPicker(providerId) {
+  const provider = getProvider(providerId);
+  if (!provider) return;
+  const keys = keysFor(providerId);
+  const active = activeKeyFor(providerId);
+  const body =
+    '<div class="stack-sm">' +
+    keys
+      .map(
+        (k) =>
+          '<button type="button" class="key-line' + (active && active.id === k.id ? ' active-key' : '') +
+          '" data-pickkey="' + k.id + '" style="width:100%;text-align:left;font:inherit">' +
+          '<div class="k-main"><div class="k-label">' + escapeHtml(k.label) +
+          (active && active.id === k.id ? '<span class="badge ok">in use</span>' : '') + '</div>' +
+          '<div class="k-val">' + escapeHtml(maskKey(k.key)) + '</div></div>' +
+          (active && active.id === k.id
+            ? '<span class="k-act" style="color:var(--cyan)">' + icon('check') + '</span>'
+            : '') +
+          '</button>'
+      )
+      .join('') +
+    '</div>' +
+    '<p class="hint" style="margin-top:12px">Every key stays in this browser. The chat sends the selected one to ' +
+    escapeHtml(provider.name) + '.</p>';
+
+  sheet({
+    title: 'Choose an API key',
+    sub: provider.name + ' · ' + keys.length + ' stored',
+    body,
+    onMount(panel, close) {
+      panel.addEventListener('click', (event) => {
+        const pick = event.target.closest('[data-pickkey]');
+        if (!pick) return;
+        setActiveKey(providerId, pick.dataset.pickkey);
+        close();
+        paintCtx();
+        toast('Switched key', 'ok', 1500);
+      });
+    }
+  });
+}
+
 function openTemperature() {
   const body =
     '<div class="row" style="justify-content:space-between;margin-bottom:8px">' +
@@ -485,7 +533,7 @@ async function complete(convoRef) {
     return;
   }
 
-  const keyRec = firstKey(provider.id);
+  const keyRec = activeKeyFor(provider.id);
   if (!keyRec) {
     assistant.pending = false;
     assistant.error = 'No ' + provider.name + ' key on this device. Add one in the Keys tab.';
@@ -593,7 +641,7 @@ async function sendUser(text) {
     toast('Enable a provider in the Models tab first.', 'warn');
     return;
   }
-  if (!firstKey(provider.id)) {
+  if (!activeKeyFor(provider.id)) {
     toast('Add a ' + provider.name + ' key first.', 'warn');
     location.hash = '#/keys';
     return;
@@ -725,6 +773,11 @@ export function renderChat(root) {
     }
     if (action === 'temp') return openTemperature();
     if (action === 'system') return openSystemPrompt();
+    if (action === 'keypick') {
+      const { providerId } = currentTarget();
+      if (providerId) openKeyPicker(providerId);
+      return;
+    }
     if (action === 'addkey') {
       const { provider } = currentTarget();
       location.hash = '#/keys';
