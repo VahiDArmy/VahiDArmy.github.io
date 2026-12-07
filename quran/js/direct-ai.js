@@ -19,14 +19,15 @@ const DirectAi = (function () {
   // 1) Stored state
   // ---------------------------------------------------------------
   function blank() {
-    return { v: 1, key: '', chat: false, reasoning: true, locked: {}, noSystem: {}, threads: {} };
+    return { v: 2, key: '', chat: true, reasoning: true, locked: {}, noSystem: {}, threads: {} };
   }
 
   function load() {
     try {
       const o = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (o && o.v === 1) {
-        const s = Object.assign(blank(), o);
+      if (o && (o.v === 1 || o.v === 2)) {
+        const s = Object.assign(blank(), o, { v: 2 });
+        if (o.v === 1) s.chat = true;     // version 1 started with chat switched off; chat is the normal mode now
         s.locked = o.locked || {};
         s.noSystem = o.noSystem || {};
         s.threads = o.threads || {};
@@ -99,20 +100,21 @@ const DirectAi = (function () {
   // ---------------------------------------------------------------
   // 3) What the model is told
   // ---------------------------------------------------------------
-  const RULES = `You help translate ONE token of Quranic Arabic into Persian (Farsi).
+  const RULES = `You help translate ONE token of Quranic Arabic into Persian (Farsi), and you talk with the person about it.
 
+THE TRANSLATION
 The translation you give is placed, exactly as you write it, into a running Persian translation of the verse, between the translations of the neighbouring tokens. So it must be the Persian equivalent of this token: nothing more and nothing less.
-
-Rules
 1. Translate everything the token contains. Arabic attaches small words directly to a token (conjunctions, prepositions, the definite article, emphatic or future particles) and attaches pronouns to its end. Every such part must appear in the Persian, in natural Persian word order. Leaving one out changes the meaning, so it is wrong.
 2. Add nothing the token does not contain. Do not borrow words from neighbouring tokens. Do not explain, interpret, or give alternatives, synonyms, notes or parentheses inside the translation.
 3. Choose the sense the token actually has in this verse. Use the verse only to decide between possible senses.
 4. For verbs keep the person, number, gender, tense and mood of the token. For nouns keep number and state.
 5. Write plain, current Persian that reads naturally when joined with its neighbours. Do not copy neighbouring words from the reference translation.
-6. Give the translation on its own final line, written exactly as:
+
+HOW TO ANSWER
+6. When the message is "Translate the target token." (or the same request "again, taking our conversation so far into account"), reply with exactly one line and nothing else:
 ترجمه: <Persian text>
-The Persian text contains Persian words only: no Latin letters, no digits, no quotation marks, brackets or colons, no final punctuation. When you are only asked to translate, reply with that single line and nothing else.
-7. The person may also ask questions or ask for changes. Answer briefly, and whenever your answer gives or changes the translation, end with the "ترجمه:" line again.
+The Persian text contains Persian words only: no Latin letters, no digits, no quotation marks, brackets or colons, no final punctuation. For the "again" form, use everything that has been said in this conversation.
+7. Every other message is an ordinary conversation about the token, the verse or the translation. Answer it naturally, in the language the person writes in, as briefly or as fully as the question needs. Only when your answer gives or changes the translation of the token, finish it with the same "ترجمه:" line.
 8. Earlier assistant messages in this conversation are your own earlier replies, even if a different model wrote some of them. Stay consistent with them unless you are asked to change something.`;
 
   function systemPrompt({ surah, ayah, words, index, reference }) {
@@ -123,6 +125,7 @@ The Persian text contains Persian words only: no Latin letters, no digits, no qu
   }
 
   const TRANSLATE_REQUEST = 'Translate the target token.';
+  const RETRANSLATE_REQUEST = 'Translate the target token again, taking our conversation so far into account.';
 
   // ---------------------------------------------------------------
   // 4) Conversations (one per word)
@@ -139,6 +142,14 @@ The Persian text contains Persian words only: no Latin letters, no digits, no qu
   function saveThread(id) {
     if (state.threads[id]) state.threads[id].updated = Date.now();
     return persist();
+  }
+
+  const getThreadModel = (id) => (state.threads[id] && state.threads[id].model) || null;
+
+  function setThreadModel(id, model) {
+    const t = state.threads[id] || (state.threads[id] = { updated: Date.now(), messages: [] });
+    t.model = model;
+    persist();
   }
 
   function clearThread(id) {
@@ -438,7 +449,10 @@ The Persian text contains Persian words only: no Latin letters, no digits, no qu
   // 8) Reading an answer, and showing requests/responses as they are
   // ---------------------------------------------------------------
   // The text that looks like "the translation" in an answer, or null.
-  function extractCandidate(text) {
+  // opts.bare: also accept a plain one-line answer (right for the translate requests,
+  // wrong for ordinary chat, where a short reply is just a reply)
+  function extractCandidate(text, opts) {
+    const bare = !opts || opts.bare !== false;
     const answer = splitThink(text || '').answer.trim();
     if (!answer) return null;
     const json = answer.match(/\{[^{}]*"translation"\s*:\s*"((?:[^"\\]|\\.)*)"[^{}]*\}/);
@@ -448,26 +462,51 @@ The Persian text contains Persian words only: no Latin letters, no digits, no qu
       const m = lines[i].match(/^[\s>*_`#•-]*ترجمه[\s*_`]*[:：][\s*_`]*(.+?)[\s*_`]*$/);
       if (m) return m[1];
     }
-    if (lines.length === 1 && answer.length <= 80) return answer;
+    if (bare && lines.length === 1 && answer.length <= 80) return answer;
     return null;
   }
 
-  // The response as one object, with every field that arrived (nothing filtered).
+  // Long text inside an extra field is the same text again: only its size is shown.
+  function slim(v) {
+    if (typeof v === 'string') return v.length > 60 ? `→ ${v.length} characters` : v;
+    if (Array.isArray(v)) return v.map(slim);
+    if (v && typeof v === 'object') {
+      const o = {};
+      Object.keys(v).forEach((k) => { o[k] = slim(v[k]); });
+      return o;
+    }
+    return v;
+  }
+
+  // What the provider said about the answer, once and flat. The answer text and the
+  // reasoning are already in the message, so they are only pointed at; the stream
+  // itself (one JSON per piece) is not shown.
   function rawResponse(msg) {
     if (msg.http && msg.http.status >= 400) {
       let body = msg.http.body;
       try { body = JSON.parse(body); } catch (e) { /* not JSON: keep the text as it came */ }
       return { http_status: msg.http.status, body };
     }
-    const message = Object.assign({ role: 'assistant', content: msg.content || '' }, msg.rawExtra || {});
-    if (msg.reasoning) message.reasoning = msg.reasoning;
-    const out = Object.assign({}, msg.rawMeta || {}, {
-      choices: [{ index: 0, message, finish_reason: msg.finish || null, native_finish_reason: msg.nativeFinish || null }],
-    });
+    const meta = msg.rawMeta || {};
+    const out = {};
+    ['id', 'model', 'provider', 'created', 'service_tier', 'system_fingerprint'].forEach((k) => { if (meta[k] != null) out[k] = meta[k]; });
+    out.finish_reason = msg.finish || null;
+    if (msg.nativeFinish) out.native_finish_reason = msg.nativeFinish;
+    if (meta.usage) out.usage = meta.usage;
+    Object.keys(meta).forEach((k) => { if (!(k in out) && k !== 'object') out[k] = meta[k]; });   // anything else it sent
+    const extra = msg.rawExtra || {};
+    Object.keys(extra).forEach((k) => { out[k] = slim(extra[k]); });
+    out.content = `→ the answer shown in the message (${String(msg.content || '').length} characters)`;
+    const thinking = msg.reasoning || splitThink(msg.content).thinking;
+    if (thinking) out.reasoning = `→ the reasoning shown in the message (${thinking.length} characters)`;
     if (msg.error) out.error = msg.error;
-    out.stream_events = msg.events || 0;
     if (msg.unparsed && msg.unparsed.length) out.unparsed_chunks = msg.unparsed;
     return out;
+  }
+
+  // One line per field, nested values on a single line: short, nothing repeated.
+  function compactJson(obj) {
+    return '{\n' + Object.keys(obj).map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify(obj[k])}`).join(',\n') + '\n}';
   }
 
   // Line breaks inside strings are shown as real line breaks so long prompts can be read.
@@ -487,11 +526,11 @@ The Persian text contains Persian words only: no Latin letters, no digits, no qu
     getKey, setKey, getChat, setChat, getReasoning, setReasoning,
     reasoningLocked, modelLabel, isRouter,
     // conversations
-    threadId, getMessages, addMessage, saveThread, clearThread, newMessage,
+    threadId, getMessages, addMessage, saveThread, clearThread, newMessage, getThreadModel, setThreadModel,
     // requests
-    systemPrompt, TRANSLATE_REQUEST, buildMessages, buildRequest, ask,
+    systemPrompt, TRANSLATE_REQUEST, RETRANSLATE_REQUEST, buildMessages, buildRequest, ask,
     // reading results
-    splitThink, extractCandidate, rawResponse, describeRequest, readableJson,
+    splitThink, extractCandidate, rawResponse, compactJson, describeRequest, readableJson,
     // exposed for tests
     _createSseParser: createSseParser, _createAccumulator: createAccumulator, _reload() { state = load(); },
   };

@@ -149,6 +149,7 @@ html.wtx-lock { overflow: hidden; }
   min-width: 0;
   padding: 12px;
   overflow-y: auto;
+  overflow-anchor: none;      /* the page decides where this view is (follow / let go); the browser must not shift it by itself */
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -292,9 +293,7 @@ html.wtx-lock { overflow: hidden; }
   .wtx-think.is-live .wtx-think__live { animation: wtx-pulse 1.1s ease-in-out infinite; }
 }
 .wtx-think__body {
-  max-height: 240px;
   padding: 2px 14px 10px;
-  overflow: auto;
   font-size: .78rem;
   line-height: 1.85;
   color: var(--text-dim);

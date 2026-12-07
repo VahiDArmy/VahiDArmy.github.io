@@ -15,10 +15,9 @@ const WordChat = (function () {
   let root = null;       // the overlay (built once)
   let q = {};            // elements of the overlay
   let S = null;          // the open session
-  let stick = true;      // follow the stream to the bottom?
-  let programmatic = false;
-  let lastTop = 0;
-  let fingerDown = false;   // a finger is on the conversation
+  let stick = true;      // follow the stream to the end?
+  let lastTop = 0;       // where the view was when we last looked at a scroll
+  let expectedTop = -1;  // where our own last scroll left it
   let touchY = 0;
   const pending = new Set();
   let raf = 0;
@@ -103,7 +102,12 @@ const WordChat = (function () {
     root.addEventListener('click', onClick);
     q.key.addEventListener('input', () => { DirectAi.setKey(q.key.value); showError(); });
     q.key.addEventListener('change', () => { if (q.key.value.trim() && S && S.keyPrompted) toggleSettings(false); });
-    q.model.addEventListener('change', () => { CONFIG.setSelectedModelId(q.model.value); syncBar(); });
+    q.model.addEventListener('change', () => {
+      if (!S) return;
+      S.model = q.model.value;                     // this chat only; the site-wide choice is left alone
+      DirectAi.setThreadModel(S.tid, S.model);
+      syncBar();
+    });
     q.input.addEventListener('input', growInput);
     q.input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
@@ -113,15 +117,14 @@ const WordChat = (function () {
     });
     q.final.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); confirmFinal(); } });
     q.chat.addEventListener('scroll', onScroll, { passive: true });
-    // Scrolling up (wheel) or dragging down (finger) means "I am reading": take over at once
-    q.chat.addEventListener('wheel', (e) => { if (e.deltaY < 0) { stick = false; q.jump.hidden = atEnd(); } }, { passive: true });
-    q.chat.addEventListener('touchstart', (e) => { fingerDown = true; touchY = e.touches[0].clientY; }, { passive: true });
+    // Reading back (wheel up, finger dragging down) takes over at once, before the next
+    // streamed piece could pull the view away from under the reader. Nothing is
+    // remembered between touches, so nothing can get stuck.
+    q.chat.addEventListener('wheel', (e) => { if (e.deltaY < 0) takeOver(); }, { passive: true });
+    q.chat.addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
     q.chat.addEventListener('touchmove', (e) => {
-      const y = e.touches[0].clientY;
-      if (y - touchY > 4) { stick = false; q.jump.hidden = atEnd(); }
-      touchY = y;
+      if (e.touches[0].clientY - touchY > 6) takeOver();      // total movement since the finger went down
     }, { passive: true });
-    ['touchend', 'touchcancel'].forEach((ev) => q.chat.addEventListener(ev, () => { fingerDown = false; }, { passive: true }));
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !S) return;
       if (!q.raw.hidden) closeRaw(); else close();
@@ -142,6 +145,8 @@ const WordChat = (function () {
       els: new Map(),
     };
     S.prompt = DirectAi.systemPrompt({ surah: ctx.surah, ayah: ctx.ayah, words: ctx.words, index, reference: ctx.translation });
+    // a chat keeps its own model; a new one starts with the site-wide choice
+    S.model = DirectAi.getThreadModel(S.tid) || CONFIG.getSelectedModelId();
 
     q.word.textContent = word;
     q.key.value = DirectAi.getKey();
@@ -214,10 +219,10 @@ const WordChat = (function () {
     }
     else if (act === 'forget') { q.key.value = ''; DirectAi.setKey(''); q.key.focus(); }
     else if (act === 'clear') clearThread();
-    else if (act === 'translate') { if (S.busy) stop(); else send(DirectAi.TRANSLATE_REQUEST, 'ترجمه'); }
+    else if (act === 'translate') { if (S.busy) stop(); else translate(); }
     else if (act === 'send') { if (S.busy) stop(); else sendTyped(); }
     else if (act === 'reasoning') {
-      if (DirectAi.reasoningLocked(CONFIG.getSelectedModelId())) return;
+      if (DirectAi.reasoningLocked(S.model)) return;
       DirectAi.setReasoning(!DirectAi.getReasoning()); syncBar();
     }
     else if (act === 'chatmode') { DirectAi.setChat(!DirectAi.getChat()); syncBar(); }
@@ -236,15 +241,28 @@ const WordChat = (function () {
   // ---------------------------------------------------------------
   // 4) Toolbar: model, reasoning, chat
   // ---------------------------------------------------------------
+  // Models of this chat that are not in the site's list stay selectable too: after the first
+  // answer the chat runs on the model the router really picked, and the person can come back to it.
   function fillModels() {
-    q.model.innerHTML = (CONFIG.OPENROUTER_MODELS || [])
-      .map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+    const list = CONFIG.OPENROUTER_MODELS || [];
+    const known = new Set(list.map((m) => m.id));
+    const used = [S.model].concat(messages().map((m) => m.model).filter(Boolean));
+    const extra = Array.from(new Set(used)).filter((id) => !known.has(id))
+      .map((id) => `<option value="${esc(id)}">${esc(DirectAi.modelLabel(id))}</option>`).join('');
+    q.model.innerHTML = extra + list.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+    q.model.value = S.model;
+  }
+
+  // The same sparkle asks for the first translation, and later — with the chat on —
+  // asks again for the exact meaning, taking the conversation into account.
+  function asksAgain() {
+    return DirectAi.getChat() && messages().some((m) => m.role === 'assistant' && m.status !== 'error');
   }
 
   function syncBar() {
-    const id = CONFIG.getSelectedModelId();
-    q.model.value = id;
-    const locked = DirectAi.reasoningLocked(id);
+    if (!S) return;
+    q.model.value = S.model;
+    const locked = DirectAi.reasoningLocked(S.model);
     const on = locked || DirectAi.getReasoning();
     q.reasoning.innerHTML = `${icon(locked ? 'lock' : 'bulb', 15)}<span>استدلال</span>`;
     q.reasoning.setAttribute('aria-pressed', String(on));
@@ -255,9 +273,11 @@ const WordChat = (function () {
     q.chatmode.innerHTML = `${icon('chat', 15)}<span>چت</span>`;
     q.chatmode.setAttribute('aria-pressed', String(chat));
     q.compose.hidden = !chat;
-    const busy = !!(S && S.busy);
+    const busy = !!S.busy;
+    const label = busy ? 'توقف' : (asksAgain() ? 'ترجمهٔ دقیق دوباره با توجه به گفتگو' : 'ترجمه');
     q.translate.innerHTML = icon(busy ? 'stop' : 'sparkle', 18);
-    q.translate.setAttribute('aria-label', busy ? 'توقف' : 'ترجمه');
+    q.translate.setAttribute('aria-label', label);
+    q.translate.title = label;
     q.send.innerHTML = icon(busy ? 'stop' : 'send', 18);
     q.send.setAttribute('aria-label', busy ? 'توقف' : 'ارسال');
     q.send.classList.toggle('is-stop', busy);
@@ -276,7 +296,13 @@ const WordChat = (function () {
     if (!text) return;
     q.input.value = '';
     growInput();
-    send(text, text);
+    send(text, text, 'chat');
+  }
+
+  // The sparkle: the first translation or — once there is a conversation — a new, exact one
+  function translate() {
+    if (asksAgain()) send(DirectAi.RETRANSLATE_REQUEST, 'ترجمهٔ دقیق دوباره', 'retranslate');
+    else send(DirectAi.TRANSLATE_REQUEST, 'ترجمه', 'translate');
   }
 
   function stop() { if (S && S.abort) S.abort.abort(); }
@@ -287,7 +313,7 @@ const WordChat = (function () {
     q.error.hidden = false;
   }
 
-  async function send(content, label) {
+  async function send(content, label, kind) {
     if (!S || S.busy) return;
     if (!DirectAi.getKey()) {
       toggleSettings(true);
@@ -298,11 +324,12 @@ const WordChat = (function () {
     showError();
 
     const session = S;
-    const modelId = CONFIG.getSelectedModelId();
+    const modelId = session.model;
     const chatMode = DirectAi.getChat();
     const history = DirectAi.getMessages(session.tid).slice();
-    const userMsg = DirectAi.newMessage('user', { content, label });
-    const aiMsg = DirectAi.newMessage('assistant', { status: 'streaming', requestedModel: modelId, model: null, reasoning: '' });
+    const firstAnswer = !history.some((m) => m.role === 'assistant' && m.status !== 'error');
+    const userMsg = DirectAi.newMessage('user', { content, label, kind });
+    const aiMsg = DirectAi.newMessage('assistant', { status: 'streaming', requestedModel: modelId, model: null, reasoning: '', kind });
     DirectAi.addMessage(session.tid, userMsg);
     DirectAi.addMessage(session.tid, aiMsg);
     DirectAi.saveThread(session.tid);
@@ -361,8 +388,15 @@ const WordChat = (function () {
     }
     session.busy = false;
     session.abort = null;
+    // the first answer settles which model this chat goes on with: the one the router really
+    // picked (unless the person chose another one in the meantime)
+    if (firstAnswer && aiMsg.status !== 'error' && DirectAi.isRouter(modelId) && session.model === modelId && aiMsg.model && aiMsg.model !== modelId) {
+      session.model = aiMsg.model;
+      DirectAi.setThreadModel(session.tid, aiMsg.model);
+    }
     DirectAi.saveThread(session.tid);
     if (S !== session) return;                       // the panel was closed meanwhile
+    fillModels();
     syncBar();
     paint(aiMsg);
     follow();
@@ -383,6 +417,7 @@ const WordChat = (function () {
     q.empty.hidden = list.length > 0;
     list.forEach((m) => q.list.appendChild(createEl(m)));
     list.forEach(paint);
+    syncBar();
   }
 
   function appendMessage(m) {
@@ -486,7 +521,7 @@ const WordChat = (function () {
 
   function candidateOf(m) {
     if (m.role !== 'assistant' || m.status === 'error' || m.status === 'streaming') return null;
-    const raw = DirectAi.extractCandidate(m.content);
+    const raw = DirectAi.extractCandidate(m.content, { bare: m.kind !== 'chat' });
     if (!raw) return null;
     return WordTranslate.checkTranslation(raw).value || null;
   }
@@ -506,33 +541,42 @@ const WordChat = (function () {
   // ---------------------------------------------------------------
   // 7) Following the stream (auto-scroll)
   // ---------------------------------------------------------------
-  // It follows the newest text while the person leaves it alone. Scrolling up
-  // takes over; coming back to the end hands it back.
-  function atEnd() {
-    return q.chat.scrollHeight - q.chat.scrollTop - q.chat.clientHeight < 40;
-  }
+  // The view stays on the newest text while the reader leaves it alone. Scrolling back
+  // takes over; getting back to the end hands it over again. Everything — the reasoning
+  // too — lives in this one scroll view, so "the end" is always the newest piece.
+  const gap = () => q.chat.scrollHeight - q.chat.scrollTop - q.chat.clientHeight;
 
   function toBottom() {
-    programmatic = true;
     q.chat.scrollTop = q.chat.scrollHeight;
-    lastTop = q.chat.scrollTop;
-    requestAnimationFrame(() => { programmatic = false; });
+    expectedTop = lastTop = q.chat.scrollTop;
+  }
+
+  function takeOver() {
+    if (q.chat.scrollTop <= 0) return;              // nothing above: not a way of reading back
+    stick = false;
+    q.jump.hidden = gap() <= 1;
   }
 
   function follow() {
     if (!S) return;
-    if (stick && !fingerDown) toBottom();
-    q.jump.hidden = stick || atEnd();
+    if (stick) toBottom();
+    q.jump.hidden = stick || gap() <= 1;
   }
 
   function onScroll() {
-    if (programmatic) return;
     const top = q.chat.scrollTop;
-    const movedUp = top < lastTop - 2;
-    lastTop = top;
-    if (atEnd()) stick = true;
-    else if (movedUp) stick = false;
-    q.jump.hidden = stick || atEnd();
+    const g = gap();
+    if (g <= 1) {                                   // at the very end (also after the content got shorter)
+      stick = true;
+      lastTop = top;
+    } else if (Math.abs(top - expectedTop) > 1) {   // a scroll that was not ours
+      const movedUp = top < lastTop - 1;
+      const movedDown = top > lastTop + 1;
+      lastTop = top;
+      if (movedUp) stick = false;                   // reading back
+      else if (movedDown && g <= 24) stick = true;  // reading forward, close to the end again
+    }
+    q.jump.hidden = stick || g <= 1;
   }
 
   // ---------------------------------------------------------------
@@ -607,7 +651,7 @@ const WordChat = (function () {
     if (!m) return;
     const raw = DirectAi.rawResponse(m);
     const status = m.http && m.http.status ? `HTTP ${m.http.status}\n\n` : '';
-    openRaw('پاسخ خام', status + DirectAi.readableJson(raw));
+    openRaw('پاسخ خام', status + DirectAi.compactJson(raw));
   }
 
   function showRawRequest(id) {
