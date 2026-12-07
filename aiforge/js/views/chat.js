@@ -218,7 +218,7 @@ function paintLastMessage() {
 
 /* ------------------------------------------------------------------- actions */
 function openModelPicker() {
-  const all = allModels().filter((m) => providerActive(m.provider));
+  const all = allModels().filter((m) => providerActive(m.provider) && modelActive(m.id, m.provider));
   const target = currentTarget();
   const groups = {};
   all.forEach((m) => {
@@ -228,26 +228,27 @@ function openModelPicker() {
   const body =
     '<div style="position:sticky;top:-1px;z-index:2;background:inherit;padding-bottom:10px">' +
     '<div class="input-group"><input class="input" id="modelSearch" placeholder="Search models, providers…" autocomplete="off">' +
-    '</div><div class="hint" style="margin-top:7px">' + all.filter((m) => modelActive(m.id, m.provider)).length +
+    '</div><div class="hint" style="margin-top:7px">' + all.length +
     ' active · <a href="#/models" data-manage style="color:var(--cyan)">manage registry</a></div></div>' +
+    (all.length ? '' :
+      '<p class="hint" style="padding:6px 2px 10px">No active models. Open the ' +
+      '<a href="#/models" data-manage style="color:var(--cyan)">model registry</a> and switch some on.</p>') +
     '<div id="modelList">' +
     Object.entries(groups)
       .map(([pid, models]) => {
         const p = getProvider(pid);
         const rows = models
           .map((m) => {
-            const off = !modelActive(m.id, m.provider);
             const selected = m.id === target.modelId;
             return (
               '<button type="button" class="model-row m-pick" data-pick="' + escapeHtml(m.id) + '" data-provider="' +
               escapeHtml(pid) + '" data-search="' + escapeHtml((m.name + ' ' + m.id + ' ' + p.name).toLowerCase()) +
-              '" style="width:100%;text-align:left;' + (off ? 'opacity:.45' : '') + '">' +
+              '" style="width:100%;text-align:left">' +
               '<span class="prov-mark" style="width:24px;height:24px;border-radius:7px;font-size:8px;background:' + p.accent + '">' +
               escapeHtml(p.mark) + '</span>' +
               '<span class="model-main"><span class="model-name">' + escapeHtml(m.name) +
               (selected ? '<span class="badge violet">current</span>' : '') +
               (m.reasoningRequired ? '<span class="badge locked">' + icon('lock') + 'required</span>' : '') +
-              (!modelActive(m.id) ? '<span class="badge">inactive</span>' : '') +
               '</span><span class="model-id">' + escapeHtml(m.id) + '</span></span>' +
               (selected ? '<span style="color:var(--cyan)">' + icon('check') + '</span>' : '') +
               '</button>'
@@ -258,7 +259,7 @@ function openModelPicker() {
           '<div class="model-group" style="margin-bottom:9px"><div class="model-group-head" style="cursor:default">' +
           '<span class="prov-mark" style="background:' + p.accent + '">' + escapeHtml(p.mark) + '</span>' +
           '<span class="mg-name">' + escapeHtml(p.name) + '</span>' +
-                        '<span class="mg-count">' + models.filter((m) => modelActive(m.id, m.provider)).length + '/' + models.length + '</span>' +
+                        '<span class="mg-count">' + models.length + ' on</span>' +
           '</div><div class="model-list">' + rows + '</div></div>'
         );
       })
@@ -288,10 +289,6 @@ function openModelPicker() {
         if (!row) return;
         const providerId = row.dataset.provider;
         const modelId = row.dataset.pick;
-        if (!modelActive(modelId, providerId)) {
-          toast('That model is inactive. Enable it in the registry.', 'warn');
-          return;
-        }
         setActiveModel(providerId, modelId);
         close();
         paintMessages();
