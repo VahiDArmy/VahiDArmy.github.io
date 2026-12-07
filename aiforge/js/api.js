@@ -133,6 +133,12 @@ export async function listModels({ providerId, key, baseUrl, signal, timeout = 2
     if (!res.ok) throw await errorFrom(res);
     const json = await res.json();
     const rows = Array.isArray(json) ? json : json.data || json.models || [];
+    if (provider.id === 'openrouter') {
+      return rows
+        .filter((m) => isFreeOpenRouterModel(m))
+        .map((m) => (typeof m === 'string' ? m : m.id || m.name || ''))
+        .filter(Boolean);
+    }
     return rows
       .map((m) => (typeof m === 'string' ? m : m.id || m.name || ''))
       .filter(Boolean);
@@ -141,12 +147,22 @@ export async function listModels({ providerId, key, baseUrl, signal, timeout = 2
   }
 }
 
+/* OpenRouter's catalog mixes paid and free models. Free means zero
+   prompt and completion price; the `:free` suffix and the router also
+   count when a row carries no pricing block.                          */
+function isFreeOpenRouterModel(row) {
+  if (typeof row === 'string') return row === 'openrouter/free' || row.endsWith(':free');
+  const id = String(row.id || row.name || '');
+  if (id === 'openrouter/free' || id.endsWith(':free')) return true;
+  const pricing = row.pricing || {};
+  const prompt = pricing.prompt == null ? NaN : Number(pricing.prompt);
+  const completion = pricing.completion == null ? NaN : Number(pricing.completion);
+  return Number.isFinite(prompt) && Number.isFinite(completion) && prompt === 0 && completion === 0;
+}
+
 /* --------------------------------------------------------------------- probe */
-function pickProbeModel(provider, available) {
-  const known = (provider.models || []).map((m) => m.id);
-  if (provider.probeModel && available.includes(provider.probeModel)) return provider.probeModel;
-  const hit = known.find((id) => available.includes(id));
-  return hit || available[0] || null;
+function pickProbeModel(available) {
+  return available[0] || null;
 }
 
 export async function testKey({ providerId, key, probe = true, baseUrl, timeout = 20000, signal, onStep }) {
@@ -169,7 +185,7 @@ export async function testKey({ providerId, key, probe = true, baseUrl, timeout 
 
     let probeInfo = null;
     if (probe) {
-      const model = pickProbeModel(provider, models);
+      const model = pickProbeModel(models);
       if (model) {
         report('probing ' + model);
         const t1 = performance.now();
@@ -358,10 +374,12 @@ async function openaiChat(ctx) {
   let reasoningText = '';
   let usage = null;
   let finish = null;
+  let actualModel = null;
 
   if (!stream) {
     const json = await res.json();
     if (json.error) throw new Error(json.error.message || 'Provider error');
+    if (json.model) actualModel = String(json.model);
     const msg = (json.choices && json.choices[0] && json.choices[0].message) || {};
     reasoningText = readReasoning(msg);
     text = msg.content || '';
@@ -376,12 +394,14 @@ async function openaiChat(ctx) {
       finish,
       ms: Math.round(performance.now() - started),
       ttft: getTtft() ? Math.round(getTtft()) : null,
-      model
+      model,
+      actualModel: actualModel || model
     };
   }
 
   await readSSE(res, (json) => {
     if (json.error) throw new Error(json.error.message || 'Provider stream error');
+    if (json.model) actualModel = String(json.model);
     if (json.usage) usage = normalizeUsage(json.usage);
     const choice = json.choices && json.choices[0];
     if (!choice) return;
@@ -406,7 +426,8 @@ async function openaiChat(ctx) {
     finish,
     ms: Math.round(performance.now() - started),
     ttft: getTtft() ? Math.round(getTtft()) : null,
-    model
+    model,
+    actualModel: actualModel || model
   };
 }
 
@@ -447,9 +468,11 @@ async function geminiChat(ctx) {
   let reasoningText = '';
   let usage = null;
   let finish = null;
+  let actualModel = null;
 
   const consume = (json) => {
     if (json.error) throw new Error(json.error.message || 'Gemini error');
+    if (json.modelVersion) actualModel = String(json.modelVersion);
     if (json.usageMetadata) {
       usage = {
         prompt: json.usageMetadata.promptTokenCount || 0,
@@ -490,7 +513,8 @@ async function geminiChat(ctx) {
     finish,
     ms: Math.round(performance.now() - started),
     ttft: getTtft() ? Math.round(getTtft()) : null,
-    model
+    model,
+    actualModel: actualModel || model
   };
 }
 

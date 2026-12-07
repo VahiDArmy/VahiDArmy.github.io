@@ -3,7 +3,7 @@
 import {
   state, setPref, setActiveModel, ensureActiveModel, ensureConvo, saveConvo, newConvo,
   deleteConvo, selectConvo, convoTitle, allModels, modelActive, providerActive,
-  activeKeyFor, keysFor, setActiveKey, keyCount
+  activeKeyFor, keysFor, setActiveKey, keyCount, mergeFetchedModels
 } from '../store.js';
 import { getProvider, modelById, EFFORTS } from '../providers.js';
 import { chat as chatRequest } from '../api.js';
@@ -61,7 +61,11 @@ function messageHtml(m, index) {
     );
   }
 
-  const model = m.model ? modelById(m.model, m.provider) || { name: m.model } : null;
+  const model = m.model
+    ? modelById(m.model, m.provider) ||
+      allModels().find((x) => x.id === m.model && x.provider === m.provider) ||
+      { name: m.model }
+    : null;
   const showReasoning = state.prefs.showReasoning && (m.reasoning || m.pending);
   const reasoning = showReasoning
     ? '<div class="reasoning' + (m.pending ? ' streaming' : '') + '">' +
@@ -254,6 +258,7 @@ function openModelPicker() {
               escapeHtml(p.mark) + '</span>' +
               '<span class="model-main"><span class="model-name">' + escapeHtml(m.name) +
               (selected ? '<span class="badge violet">current</span>' : '') +
+              (m.router ? '<span class="badge violet">router</span>' : '') +
               (m.reasoningRequired ? '<span class="badge locked">' + icon('lock') + 'required</span>' : '') +
               '</span><span class="model-id">' + escapeHtml(m.id) + '</span></span>' +
               (selected ? '<span style="color:var(--cyan)">' + icon('check') + '</span>' : '') +
@@ -595,6 +600,13 @@ async function complete(convoRef) {
 
     assistant.content = result.text || assistant.content;
     if (result.reasoning) assistant.reasoning = result.reasoning;
+    if (model.router && result.actualModel && result.actualModel !== model.id) {
+      const actual = String(result.actualModel);
+      assistant.model = actual;
+      mergeFetchedModels(provider.id, [actual]);
+      setActiveModel(provider.id, actual);
+      toast('Free router used ' + actual + ' — continuing with it', 'info', 4200);
+    }
     assistant.pending = false;
     assistant.error = null;
     assistant.stats = {

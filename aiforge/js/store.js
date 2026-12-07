@@ -3,7 +3,7 @@
    The committable database (model registry, statuses, settings) is a plain
    JSON object built by publicDb() and pushed to GitHub.                     */
 
-import { PROVIDERS, MODELS, DEFAULT_SETTINGS, getProvider, modelById, modelKey } from './providers.js';
+import { PROVIDERS, PRESET_MODELS, DEFAULT_SETTINGS, getProvider, modelById, modelKey } from './providers.js';
 import { uid, clamp, debounce, storageGet, storageSet, storageRemove } from './utils.js';
 
 const STATE_KEY = 'aiforge.state.v1';
@@ -152,8 +152,7 @@ export function setPrefs(patch) {
 
 /* -------------------------------------------------------------------- models */
 export function catalogModels() {
-  const custom = customModelList();
-  const base = custom.length ? [...MODELS.filter((m) => m.provider !== 'custom'), ...custom] : MODELS.slice();
+  const base = [...PRESET_MODELS, ...customModelList()];
   const seen = new Set(base.map((m) => m.provider + '::' + m.id));
   discoveredModels().forEach((m) => {
     const key = m.provider + '::' + m.id;
@@ -516,14 +515,6 @@ export function applyDb(db, opts = {}) {
       const provider = rec.provider || (namespaced ? rawKey.split('::')[0] : modelIdProvider(rawKey));
       const id = namespaced ? rawKey.slice(rawKey.indexOf('::') + 2) : rawKey;
       next[modelKey(provider, id)] = { provider, active: rec.active !== false };
-      const catalogued = modelById(id, provider) ||
-        (provider === 'custom' && customModelList().some((x) => x.id === id));
-      if (!catalogued) {
-        if (!state.db.discovered || typeof state.db.discovered !== 'object') state.db.discovered = {};
-        const list = Array.isArray(state.db.discovered[provider]) ? state.db.discovered[provider].slice() : [];
-        if (!list.includes(id)) list.push(id);
-        state.db.discovered[provider] = list;
-      }
     });
     state.db.models = next;
   }

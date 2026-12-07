@@ -71,6 +71,7 @@ export function renderModels(root) {
     if (model.reasoningRequired) tags.push('<span class="badge warn locked">' + icon('lock') + 'required</span>');
     if (model.vision) tags.push('<span class="badge info">vision</span>');
     if (model.tools) tags.push('<span class="badge">tools</span>');
+    if (model.router) tags.push('<span class="badge violet">router</span>');
     if (model.discovered) tags.push('<span class="badge info">fetched</span>');
     if (model.ctx) tags.push('<span class="badge">' + Math.round(model.ctx / 1000) + 'k ctx</span>');
     return (

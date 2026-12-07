@@ -1,5 +1,8 @@
-/* AIFORGE — provider + model catalog.
-   All endpoints are OpenAI-compatible unless `adapter` says otherwise.
+/* AIFORGE — provider catalog.
+   No model list ships with this app. Each provider's live /models list is
+   fetched with a saved key, stored locally, and committed to db.json.
+   The only preset is OpenRouter's free router: a real model id that needs
+   no catalog and reports which free model answered each request.
    `reasoningMode` decides how the reasoning toggle is transmitted:
      effort     -> body.reasoning_effort
      openrouter -> body.reasoning = { effort }
@@ -17,19 +20,8 @@ export const PROVIDERS = [
     reasoningMode: 'openrouter',
     docs: 'https://openrouter.ai/settings/keys',
     keyHint: 'sk-or-v1-…',
-    note: 'One key, every lab. Free models end in :free.',
-    headers: { 'HTTP-Referer': 'https://vahidarmy.github.io/aiforge/', 'X-Title': 'AIFORGE Key Lab' },
-    probeModel: 'meta-llama/llama-3.3-70b-instruct:free',
-    models: [
-      { id: 'meta-llama/llama-3.3-70b-instruct:free', name: 'Llama 3.3 70B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'deepseek/deepseek-r1:free', name: 'DeepSeek R1', ctx: 163840, reasoning: true, vision: false, tools: false },
-      { id: 'deepseek/deepseek-chat-v3-0324:free', name: 'DeepSeek V3', ctx: 163840, reasoning: false, vision: false, tools: true },
-      { id: 'qwen/qwen3-235b-a22b:free', name: 'Qwen3 235B A22B', ctx: 131072, reasoning: true, vision: false, tools: true },
-      { id: 'google/gemini-2.0-flash-exp:free', name: 'Gemini 2.0 Flash', ctx: 1048576, reasoning: false, vision: true, tools: true },
-      { id: 'mistralai/mistral-small-3.2-24b-instruct:free', name: 'Mistral Small 3.2', ctx: 128000, reasoning: false, vision: true, tools: true },
-      { id: 'microsoft/phi-4-reasoning:free', name: 'Phi-4 Reasoning', ctx: 32768, reasoning: true, vision: false, tools: false },
-      { id: 'moonshotai/kimi-k2:free', name: 'Kimi K2', ctx: 131072, reasoning: false, vision: false, tools: true }
-    ]
+    note: 'Fetches free models only. The free router always works.',
+    headers: { 'HTTP-Referer': 'https://vahidarmy.github.io/aiforge/', 'X-Title': 'AIFORGE Key Lab' }
   },
   {
     id: 'groq',
@@ -41,17 +33,7 @@ export const PROVIDERS = [
     reasoningMode: 'effort',
     docs: 'https://console.groq.com/keys',
     keyHint: 'gsk_…',
-    note: 'Fastest tokens anywhere. Generous free tier.',
-    probeModel: 'llama-3.1-8b-instant',
-    models: [
-      { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', ctx: 131072, reasoning: true, vision: false, tools: true },
-      { id: 'openai/gpt-oss-20b', name: 'GPT-OSS 20B', ctx: 131072, reasoning: true, vision: false, tools: true },
-      { id: 'qwen/qwen3-32b', name: 'Qwen3 32B', ctx: 131072, reasoning: true, vision: false, tools: true },
-      { id: 'moonshotai/kimi-k2-instruct', name: 'Kimi K2 Instruct', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'deepseek-r1-distill-llama-70b', name: 'R1 Distill 70B', ctx: 131072, reasoning: true, vision: false, tools: false }
-    ]
+    note: 'Fastest tokens anywhere. Generous free tier.'
   },
   {
     id: 'gemini',
@@ -63,16 +45,7 @@ export const PROVIDERS = [
     reasoningMode: 'native',
     docs: 'https://aistudio.google.com/app/apikey',
     keyHint: 'AIza…',
-    note: 'Native adapter. Huge context, native thinking budgets.',
-    probeModel: 'gemini-2.5-flash-lite',
-    models: [
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', ctx: 1048576, reasoning: true, vision: true, tools: true },
-      { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', ctx: 1048576, reasoning: true, reasoningRequired: true, vision: true, tools: true },
-      { id: 'gemini-2.5-flash-lite', name: 'Gemini 2.5 Flash Lite', ctx: 1048576, reasoning: false, vision: true, tools: true },
-      { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash', ctx: 1048576, reasoning: false, vision: true, tools: true },
-      { id: 'gemini-2.0-flash-lite', name: 'Gemini 2.0 Flash Lite', ctx: 1048576, reasoning: false, vision: true, tools: false },
-      { id: 'gemma-3-27b-it', name: 'Gemma 3 27B', ctx: 131072, reasoning: false, vision: true, tools: false }
-    ]
+    note: 'Native adapter. Huge context, native thinking budgets.'
   },
   {
     id: 'cerebras',
@@ -84,14 +57,7 @@ export const PROVIDERS = [
     reasoningMode: 'effort',
     docs: 'https://cloud.cerebras.ai',
     keyHint: 'csk-…',
-    note: 'Wafer-scale inference, free developer tier.',
-    probeModel: 'llama3.1-8b',
-    models: [
-      { id: 'llama-3.3-70b', name: 'Llama 3.3 70B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'llama3.1-8b', name: 'Llama 3.1 8B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'qwen-3-32b', name: 'Qwen3 32B', ctx: 131072, reasoning: true, vision: false, tools: true },
-      { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', ctx: 131072, reasoning: true, vision: false, tools: true }
-    ]
+    note: 'Wafer-scale inference, free developer tier.'
   },
   {
     id: 'mistral',
@@ -103,16 +69,7 @@ export const PROVIDERS = [
     reasoningMode: 'none',
     docs: 'https://console.mistral.ai/api-keys',
     keyHint: '…',
-    note: 'Free experimentation tier. Magistral always reasons.',
-    probeModel: 'mistral-small-latest',
-    models: [
-      { id: 'mistral-small-latest', name: 'Mistral Small 3', ctx: 128000, reasoning: false, vision: true, tools: true },
-      { id: 'mistral-large-latest', name: 'Mistral Large', ctx: 128000, reasoning: false, vision: false, tools: true },
-      { id: 'magistral-small-latest', name: 'Magistral Small', ctx: 128000, reasoning: true, reasoningRequired: true, vision: false, tools: false },
-      { id: 'magistral-medium-latest', name: 'Magistral Medium', ctx: 128000, reasoning: true, reasoningRequired: true, vision: false, tools: false },
-      { id: 'codestral-latest', name: 'Codestral', ctx: 256000, reasoning: false, vision: false, tools: true },
-      { id: 'pixtral-12b-2409', name: 'Pixtral 12B', ctx: 128000, reasoning: false, vision: true, tools: true }
-    ]
+    note: 'Free experimentation tier.'
   },
   {
     id: 'together',
@@ -124,15 +81,7 @@ export const PROVIDERS = [
     reasoningMode: 'none',
     docs: 'https://api.together.ai/settings/api-keys',
     keyHint: '…',
-    note: 'Free endpoints for several open models.',
-    probeModel: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free',
-    models: [
-      { id: 'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free', name: 'Llama 3.3 70B Turbo', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'deepseek-ai/DeepSeek-R1-Distill-Llama-70B-free', name: 'R1 Distill 70B', ctx: 131072, reasoning: true, vision: false, tools: false },
-      { id: 'meta-llama/Llama-Vision-Free', name: 'Llama Vision', ctx: 131072, reasoning: false, vision: true, tools: false },
-      { id: 'Qwen/Qwen2.5-72B-Instruct-Turbo', name: 'Qwen2.5 72B', ctx: 32768, reasoning: false, vision: false, tools: true },
-      { id: 'google/gemma-2-27b-it', name: 'Gemma 2 27B', ctx: 8192, reasoning: false, vision: false, tools: false }
-    ]
+    note: 'Free endpoints for several open models.'
   },
   {
     id: 'deepseek',
@@ -144,12 +93,7 @@ export const PROVIDERS = [
     reasoningMode: 'none',
     docs: 'https://platform.deepseek.com/api_keys',
     keyHint: 'sk-…',
-    note: 'Reasoner exposes its chain of thought natively.',
-    probeModel: 'deepseek-chat',
-    models: [
-      { id: 'deepseek-chat', name: 'DeepSeek V3', ctx: 65536, reasoning: false, vision: false, tools: true },
-      { id: 'deepseek-reasoner', name: 'DeepSeek R1', ctx: 65536, reasoning: true, reasoningRequired: true, vision: false, tools: false }
-    ]
+    note: 'Reasoner exposes its chain of thought natively.'
   },
   {
     id: 'github',
@@ -161,16 +105,7 @@ export const PROVIDERS = [
     reasoningMode: 'effort',
     docs: 'https://github.com/settings/tokens',
     keyHint: 'ghp_… / github_pat_…',
-    note: 'A PAT with models:read unlocks the catalog.',
-    probeModel: 'openai/gpt-4.1-mini',
-    models: [
-      { id: 'openai/gpt-4.1-mini', name: 'GPT-4.1 mini', ctx: 1048576, reasoning: false, vision: true, tools: true },
-      { id: 'openai/gpt-4o-mini', name: 'GPT-4o mini', ctx: 131072, reasoning: false, vision: true, tools: true },
-      { id: 'meta/Llama-3.3-70B-Instruct', name: 'Llama 3.3 70B', ctx: 128000, reasoning: false, vision: false, tools: true },
-      { id: 'mistral-ai/Mistral-Small-3.1', name: 'Mistral Small 3.1', ctx: 128000, reasoning: false, vision: true, tools: true },
-      { id: 'deepseek/DeepSeek-R1', name: 'DeepSeek R1', ctx: 65536, reasoning: true, vision: false, tools: false },
-      { id: 'microsoft/Phi-4-reasoning', name: 'Phi-4 Reasoning', ctx: 32768, reasoning: true, vision: false, tools: false }
-    ]
+    note: 'A PAT with models:read unlocks the catalog.'
   },
   {
     id: 'fireworks',
@@ -182,14 +117,7 @@ export const PROVIDERS = [
     reasoningMode: 'effort',
     docs: 'https://fireworks.ai/account/api-keys',
     keyHint: 'fw_…',
-    note: 'Serverless open models, $1 free credit.',
-    probeModel: 'accounts/fireworks/models/llama-v3p3-70b-instruct',
-    models: [
-      { id: 'accounts/fireworks/models/llama-v3p3-70b-instruct', name: 'Llama 3.3 70B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'accounts/fireworks/models/deepseek-r1', name: 'DeepSeek R1', ctx: 163840, reasoning: true, vision: false, tools: false },
-      { id: 'accounts/fireworks/models/qwen3-235b-a22b', name: 'Qwen3 235B', ctx: 131072, reasoning: true, vision: false, tools: true },
-      { id: 'accounts/fireworks/models/gpt-oss-120b', name: 'GPT-OSS 120B', ctx: 131072, reasoning: true, vision: false, tools: true }
-    ]
+    note: 'Serverless open models, $1 free credit.'
   },
   {
     id: 'hyperbolic',
@@ -201,14 +129,7 @@ export const PROVIDERS = [
     reasoningMode: 'none',
     docs: 'https://app.hyperbolic.xyz/settings',
     keyHint: '…',
-    note: 'Cheap open inference with free credits on signup.',
-    probeModel: 'meta-llama/Llama-3.3-70B-Instruct',
-    models: [
-      { id: 'meta-llama/Llama-3.3-70B-Instruct', name: 'Llama 3.3 70B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'deepseek-ai/DeepSeek-R1', name: 'DeepSeek R1', ctx: 131072, reasoning: true, vision: false, tools: false },
-      { id: 'Qwen/Qwen3-235B-A22B', name: 'Qwen3 235B', ctx: 131072, reasoning: true, vision: false, tools: true },
-      { id: 'mistralai/Mistral-Small-3.1-24B-Instruct-2503', name: 'Mistral Small 3.1', ctx: 131072, reasoning: false, vision: true, tools: true }
-    ]
+    note: 'Cheap open inference with free credits on signup.'
   },
   {
     id: 'sambanova',
@@ -220,14 +141,7 @@ export const PROVIDERS = [
     reasoningMode: 'none',
     docs: 'https://cloud.sambanova.ai/apis',
     keyHint: '…',
-    note: 'Free tier with fast Llama and R1 endpoints.',
-    probeModel: 'Meta-Llama-3.3-70B-Instruct',
-    models: [
-      { id: 'Meta-Llama-3.3-70B-Instruct', name: 'Llama 3.3 70B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'DeepSeek-R1', name: 'DeepSeek R1', ctx: 32768, reasoning: true, vision: false, tools: false },
-      { id: 'Qwen3-32B', name: 'Qwen3 32B', ctx: 32768, reasoning: true, vision: false, tools: true },
-      { id: 'Llama-4-Maverick-17B-128E-Instruct', name: 'Llama 4 Maverick', ctx: 131072, reasoning: false, vision: true, tools: true }
-    ]
+    note: 'Free tier with fast Llama and R1 endpoints.'
   },
   {
     id: 'nebius',
@@ -239,14 +153,7 @@ export const PROVIDERS = [
     reasoningMode: 'effort',
     docs: 'https://studio.nebius.com/settings/api-keys',
     keyHint: '…',
-    note: 'EU-hosted open models, free trial credits.',
-    probeModel: 'meta-llama/Llama-3.3-70B-Instruct',
-    models: [
-      { id: 'meta-llama/Llama-3.3-70B-Instruct', name: 'Llama 3.3 70B', ctx: 131072, reasoning: false, vision: false, tools: true },
-      { id: 'deepseek-ai/DeepSeek-R1', name: 'DeepSeek R1', ctx: 131072, reasoning: true, vision: false, tools: false },
-      { id: 'Qwen/Qwen3-235B-A22B', name: 'Qwen3 235B', ctx: 131072, reasoning: true, vision: false, tools: true },
-      { id: 'openai/gpt-oss-120b', name: 'GPT-OSS 120B', ctx: 131072, reasoning: true, vision: false, tools: true }
-    ]
+    note: 'EU-hosted open models, free trial credits.'
   },
   {
     id: 'custom',
@@ -259,26 +166,42 @@ export const PROVIDERS = [
     docs: '',
     keyHint: 'any bearer token',
     note: 'Any OpenAI-compatible base URL and model list.',
-    custom: true,
-    probeModel: '',
-    models: []
+    custom: true
   }
 ];
 
-export const MODELS = PROVIDERS.flatMap((p) =>
-  p.models.map((m) => ({ ...m, provider: p.id, providerName: p.name, accent: p.accent }))
-);
+/* Deliberate preset: OpenRouter's free router. Sending model
+   `openrouter/free` makes OpenRouter pick an available free model and
+   name it in the response `model` field; the chat then continues with
+   that model. Everything else comes from each provider's live list.  */
+export const PRESET_MODELS = [
+  {
+    id: 'openrouter/free',
+    name: 'Free Router',
+    ctx: 200000,
+    reasoning: true,
+    vision: false,
+    tools: true,
+    provider: 'openrouter',
+    providerName: 'OpenRouter',
+    accent: '#8b5cf6',
+    router: true,
+    note: 'OpenRouter picks a free model per request; chat continues with the one that answered.'
+  }
+];
+
+export const MODELS = PRESET_MODELS;
 
 /* Model ids are not globally unique (several providers serve the same
-   `openai/gpt-oss-120b`), so status keys are namespaced by provider.    */
+   `gpt-oss-120b`), so status keys are namespaced by provider.    */
 export function modelKey(providerId, id) {
   return providerId + '::' + id;
 }
 
 export const MODEL_INDEX = (() => {
   const index = {};
-  for (const m of MODELS) {
-    if (!index[m.id]) index[m.id] = m;
+  for (const m of PRESET_MODELS) {
+    index[m.id] = m;
     index[m.provider + '::' + m.id] = m;
   }
   return index;
@@ -297,7 +220,7 @@ export const DEFAULT_SETTINGS = {
   streaming: true,
   autoSync: true,
   showReasoning: true,
-  lastModel: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+  lastModel: { provider: 'openrouter', model: 'openrouter/free' },
   customBaseUrl: 'https://api.openai.com/v1',
   customModels: '',
   customKeyName: 'custom'
@@ -310,7 +233,7 @@ export function getProvider(id) {
 }
 
 export function providerModels(providerId) {
-  return MODELS.filter((m) => m.provider === providerId);
+  return PRESET_MODELS.filter((m) => m.provider === providerId);
 }
 
 export function modelById(id, providerId) {

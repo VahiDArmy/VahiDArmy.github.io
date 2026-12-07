@@ -83,7 +83,7 @@ export function renderLab(root) {
       '<div class="prov-head">' + providerMark(provider) +
       '<div style="min-width:0"><div class="prov-name">' + escapeHtml(provider.name) + '</div>' +
       '<div class="prov-sub">' + (provider.adapter === 'gemini' ? 'native adapter' : 'openai-compatible') +
-      ' · ' + (provider.custom ? 'custom models' : provider.models.length + ' models') + '</div></div>' +
+      ' · ' + (provider.custom ? 'custom models' : allModels().filter((m) => m.provider === provider.id).length + ' models') + '</div></div>' +
       '<span class="prov-rate">' + (list.length ? okCount + '/' + list.length : '—') + '</span></div>' +
       (list.length
         ? list.map((k) => keyRowHtml(provider, k)).join('')
