@@ -6,7 +6,7 @@ import {
   activeKeyFor, keysFor, setActiveKey, keyCount, mergeFetchedModels
 } from '../store.js';
 import { getProvider, modelById, EFFORTS } from '../providers.js';
-import { chat as chatRequest } from '../api.js';
+import { chat as chatRequest, explainError } from '../api.js';
 import {
   mdToHtml, escapeHtml, fmtMs, fmtClock, timeAgo, download, copyText, maskKey
 } from '../utils.js';
@@ -623,7 +623,10 @@ async function complete(convoRef) {
       assistant.aborted = true;
       assistant.content = assistant.content.trim();
     } else {
-      assistant.error = (err && err.message) || 'The request failed.';
+      assistant.error = explainError(err, {
+        baseUrl: provider.id === 'custom' ? state.prefs.customBaseUrl : provider.baseUrl,
+        timeout: 180
+      });
     }
     assistant.stats = assistant.stats || null;
   } finally {

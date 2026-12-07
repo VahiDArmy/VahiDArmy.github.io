@@ -5,7 +5,7 @@ import {
   setModelsActive, dbStats, keysFor, activeKeyFor, mergeFetchedModels
 } from '../store.js';
 import { PROVIDERS, getProvider } from '../providers.js';
-import { listModels } from '../api.js';
+import { listModels, explainError } from '../api.js';
 import { icon, toast, confirmDialog, providerMark, emptyState, setBusy } from '../ui.js';
 import { escapeHtml, timeAgo } from '../utils.js';
 import { pushNow, pullNow } from '../sync.js';
@@ -284,7 +284,13 @@ export function renderModels(root) {
           });
           added += mergeFetchedModels(provider.id, ids);
         } catch (err) {
-          failures.push(provider.name + ': ' + (err.message || 'Fetch failed'));
+          failures.push(
+            provider.name + ' — ' +
+              explainError(err, {
+                baseUrl: provider.id === 'custom' ? state.prefs.customBaseUrl : provider.baseUrl,
+                timeout: state.prefs.timeout
+              })
+          );
         }
       }
       setBusy(fetchBtn, false);

@@ -27,6 +27,101 @@ export function normalizeBase(base) {
   return String(base || '').trim().replace(/\/+$/, '');
 }
 
+/* ------------------------------------------------------------ error wording */
+/* The browser's own `TypeError: Failed to fetch` says nothing useful: it can
+   mean offline, DNS, a VPN/ad-blocker, a mixed-content block, or CORS. Turn it
+   into a message that names the host and the likely cause.               */
+export function hostOf(url) {
+  try {
+    return new URL(String(url)).host;
+  } catch (_) {
+    return '';
+  }
+}
+
+function originOf() {
+  try {
+    return location.origin;
+  } catch (_) {
+    return 'this page';
+  }
+}
+
+export function networkError(url, cause) {
+  const host = hostOf(url) || 'the provider';
+  let offline = false;
+  try {
+    offline = navigator.onLine === false;
+  } catch (_) {}
+  const message = offline
+    ? `You are offline. Reconnect and try again — ${host} was never reached.`
+    : `Could not reach ${host}. The request never got a reply, so the key was not checked: ` +
+      `look for a dropped connection, a VPN/firewall/ad-blocker, or the site being blocked from ${originOf()}. ` +
+      `If the network is fine, ${host} is refusing browser requests (CORS) or is down.`;
+  const err = new Error(message);
+  err.name = 'NetworkError';
+  err.kind = 'network';
+  err.host = host;
+  err.url = String(url || '');
+  err.cause = cause;
+  return err;
+}
+
+async function netFetch(url, opts) {
+  try {
+    return await fetch(url, opts);
+  } catch (err) {
+    if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) throw err;
+    throw networkError(url, err);
+  }
+}
+
+const STATUS_HINTS = {
+  400: 'The provider rejected the request. Usually the model id or a parameter it does not accept.',
+  401: 'The API key was rejected. Check it in Keys, or replace it.',
+  402: 'This key has no credit left.',
+  403: 'Access denied. The key may lack permission, or this model may be gated for it.',
+  404: 'Not found. The base URL or the model id is wrong for this provider.',
+  408: 'The provider timed out before answering.',
+  413: 'The request is too large for this provider. Lower max tokens or shorten the chat.',
+  422: 'The provider could not process the request shape. Try another model.',
+  429: 'Rate limited. Wait a few seconds, or switch model or key.',
+  500: 'Provider error — their side is failing, not your key. Retry shortly.',
+  502: 'Provider gateway error — their side is failing, not your key.',
+  503: 'Provider unavailable — their service is down or overloaded.',
+  504: 'Provider gateway timed out. Retry in a moment.'
+};
+
+/* One readable sentence for any failure the app can surface. */
+export function explainError(err, ctx = {}) {
+  if (!err) return 'The request failed for an unknown reason.';
+  const status = Number(err.status) || 0;
+  const host = err.host || hostOf(ctx.baseUrl || err.url) || '';
+  const detail = String(err.message || err || '').trim();
+  const where = host ? host + ': ' : '';
+  const said = /^HTTP \d+$/.test(detail) ? '' : detail;
+
+  if (err.kind === 'network' || /failed to fetch|networkerror|load failed|network request failed/i.test(detail)) {
+    return detail && err.kind === 'network' ? detail : networkError(ctx.baseUrl || err.url || '', err).message;
+  }
+  if (err.name === 'TimeoutError' || /timed out/i.test(detail)) {
+    const secs = Number(ctx.timeout) > 0 ? Math.round(Number(ctx.timeout)) + ' seconds' : 'the time limit';
+    return where + `no reply within ${secs}. ` +
+      (host ? host + ' may be slow, blocking this site, or the model may be overloaded. ' : '') +
+      'Try again, a smaller model, or a different key.';
+  }
+  if (err.name === 'AbortError' || /\baborted\b/i.test(detail)) return 'Stopped before a reply arrived.';
+  if (status) {
+    const hint = STATUS_HINTS[status] || (status >= 500
+      ? 'Provider error — their side is failing, not your key.'
+      : 'The provider refused the request.');
+    return where + hint + (said ? ' Provider said: “' + said + '”' : '') + ` (HTTP ${status})`;
+  }
+  if (/unknown provider/i.test(detail)) return detail;
+  if (/empty response|no text/i.test(detail)) return detail;
+  return where + (detail || 'The request failed without a message. Retry, or try another model.');
+}
+
 function authHeaders(provider, key) {
   const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key };
   if (provider.headers) Object.assign(headers, provider.headers);
@@ -82,9 +177,11 @@ async function errorFrom(res) {
   } catch (_) {
     if (text && text.length < 220) message = text.trim() || message;
   }
-  const err = new Error(String(message));
+  const err = new Error(typeof message === 'string' ? message : JSON.stringify(message));
   err.status = res.status;
   err.body = text.slice(0, 800);
+  err.host = hostOf(res.url);
+  err.url = res.url || '';
   return err;
 }
 
@@ -116,7 +213,7 @@ export async function listModels({ providerId, key, baseUrl, signal, timeout = 2
 
   try {
     if (provider.adapter === 'gemini') {
-      const res = await fetch(GEMINI_BASE + '/models?pageSize=200&key=' + encodeURIComponent(key), {
+      const res = await netFetch(GEMINI_BASE + '/models?pageSize=200&key=' + encodeURIComponent(key), {
         signal: link.signal
       });
       if (!res.ok) throw await errorFrom(res);
@@ -126,7 +223,7 @@ export async function listModels({ providerId, key, baseUrl, signal, timeout = 2
         .map((m) => String(m.name || '').replace(/^models\//, ''))
         .filter(Boolean);
     }
-    const res = await fetch(base + '/models', {
+    const res = await netFetch(base + '/models', {
       signal: link.signal,
       headers: authHeaders(provider, key)
     });
@@ -215,7 +312,7 @@ export async function testKey({ providerId, key, probe = true, baseUrl, timeout 
             model,
             ms: Math.round(performance.now() - t1),
             ttft: null,
-            error: err.message || String(err),
+            error: explainError(err, { baseUrl, timeout }),
             status: classifyError(err)
           };
         }
@@ -233,7 +330,7 @@ export async function testKey({ providerId, key, probe = true, baseUrl, timeout 
     return {
       status: classifyError(err),
       ms: Math.round(performance.now() - started),
-      error: err.message || String(err),
+      error: explainError(err, { baseUrl, timeout }),
       probe: null
     };
   }
@@ -349,7 +446,7 @@ async function openaiChat(ctx) {
   if (stream) body.stream_options = { include_usage: true };
 
   const send = () =>
-    fetch(baseUrl + '/chat/completions', {
+    netFetch(baseUrl + '/chat/completions', {
       method: 'POST',
       signal,
       headers: authHeaders(provider, key),
@@ -456,7 +553,7 @@ async function geminiChat(ctx) {
 
   const action = stream ? 'streamGenerateContent?alt=sse&' : 'generateContent?';
   const url = `${GEMINI_BASE}/models/${encodeURIComponent(model)}:${action}key=${encodeURIComponent(key)}`;
-  const res = await fetch(url, {
+  const res = await netFetch(url, {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
@@ -563,7 +660,14 @@ async function readSSE(res, onEvent) {
   };
 
   while (true) {
-    const { done, value } = await reader.read();
+    let chunk;
+    try {
+      chunk = await reader.read();
+    } catch (err) {
+      if (err && (err.name === 'AbortError' || err.name === 'TimeoutError')) throw err;
+      throw networkError(res.url || '', err);
+    }
+    const { done, value } = chunk;
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
     let index;
