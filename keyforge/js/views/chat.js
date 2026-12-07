@@ -132,7 +132,7 @@ function renderComposer() {
   composer.innerHTML = `
     ${reasoningUI}
     <div class="row" style="align-items:flex-end; gap:10px;">
-      <textarea id="chat-input" class="input-composer" rows="1" placeholder="Send a message..."></textarea>
+      <textarea id="chat-input" class="input-composer" dir="auto" rows="1" placeholder="Send a message..."></textarea>
       <button class="btn-send" id="btn-send" aria-label="Send">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
       </button>
@@ -216,7 +216,7 @@ function renderMessage(msg) {
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
           Thought process${durStr}${tokensStr}
         </button>
-        <div class="reasoning-panel" ${panelHidden}>
+        <div class="reasoning-panel" dir="auto" ${panelHidden}>
           ${formatMarkdown(msg.reasoning)}
         </div>
       </div>
@@ -251,9 +251,9 @@ function renderMessage(msg) {
         <span>${isUser ? 'You' : 'Assistant'}</span>
         ${modelBadge}
       </div>
-      <div class="msg__bubble">
+      <div class="msg__bubble" dir="auto">
         ${reasoningHtml}
-        <div class="msg__content">${formatMarkdown(msg.content || '')}</div>
+        <div class="msg__content" dir="auto">${formatMarkdown(msg.content || '')}</div>
         ${isStreaming ? `<span style="display:inline-block; width:6px; height:14px; background:var(--accent); animation:blink 1s infinite; margin-left:4px; vertical-align:middle; border-radius:2px;"></span>` : ''}
         ${errorHtml}
       </div>
@@ -515,8 +515,9 @@ function updateStreamingMessage(msg) {
 function formatMarkdown(text) {
   if (!text) return '';
   let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre><code class="language-${lang}">${code}</code></pre>`);
-  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Force LTR on code blocks
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre dir="ltr"><code class="language-${lang}">${code}</code></pre>`);
+  html = html.replace(/`([^`]+)`/g, '<code dir="ltr">$1</code>');
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   html = html.replace(/\n/g, '<br>');

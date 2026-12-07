@@ -1,7 +1,7 @@
 /* =====================================================================
    AI Key Lab — design system
    Base: clean dark pro (B). Accents: neon glow, glitch, glass.
-   Mobile-first. Safe-area aware. Absolute overflow control.
+   Mobile-first. Safe-area aware. Absolute overflow control. RTL Support.
    ===================================================================== */
 
 [hidden] { display: none !important; }
@@ -54,7 +54,7 @@
 html, body { 
   height: 100%; 
   width: 100%;
-  overflow-x: hidden; /* KILLS horizontal scroll */
+  overflow-x: hidden;
 }
 body {
   margin: 0;
@@ -71,7 +71,6 @@ img, svg { display: block; max-width: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 
-/* Force text wrapping inside messages */
 p, h1, h2, h3, h4, span, div {
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -141,7 +140,6 @@ p, h1, h2, h3, h4, span, div {
   flex: none;
 }
 
-/* Neon Glow Pill */
 .vault-pill {
   display: inline-flex;
   align-items: center;
@@ -179,7 +177,7 @@ p, h1, h2, h3, h4, span, div {
 .view__scroll {
   flex: 1;
   overflow-y: auto;
-  overflow-x: hidden; /* Strict horizontal block */
+  overflow-x: hidden;
   padding: 16px 16px calc(24px + var(--safe-b));
   width: 100%;
 }
@@ -303,7 +301,7 @@ p, h1, h2, h3, h4, span, div {
   font-size: 12px;
   font-weight: 600;
   color: var(--accent);
-  max-width: 200px; /* Prevent long names from breaking layout */
+  max-width: 200px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -364,8 +362,9 @@ p, h1, h2, h3, h4, span, div {
   line-height: 1.6;
   font-size: 15px;
   position: relative;
-  overflow-wrap: anywhere; /* Breaks long URLs */
+  overflow-wrap: anywhere;
   word-break: break-word;
+  unicode-bidi: plaintext; /* Forces correct RTL/LTR text flow */
 }
 .msg--user .msg__bubble {
   background: var(--grad-user);
@@ -427,6 +426,7 @@ p, h1, h2, h3, h4, span, div {
   font-size: 13.5px;
   color: var(--text-dim);
   line-height: 1.6;
+  unicode-bidi: plaintext;
 }
 
 /* Input */
@@ -468,6 +468,8 @@ p, h1, h2, h3, h4, span, div {
   font-size: 13px;
   margin: 10px 0;
   border: 1px solid var(--border);
+  direction: ltr; /* Force code to be LTR */
+  text-align: left;
 }
 .msg__content code {
   background: rgba(255,255,255,0.1);
@@ -475,6 +477,8 @@ p, h1, h2, h3, h4, span, div {
   border-radius: 4px;
   font-family: ui-monospace, monospace;
   font-size: 13px;
+  direction: ltr;
+  unicode-bidi: embed;
 }
 .msg__content pre code { background: transparent; padding: 0; border: 0; }
 .msg__content p { margin: 0 0 10px; }
