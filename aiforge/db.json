@@ -1,9 +1,409 @@
 {
   "$schema": "aiforge/db@1",
   "version": 1,
-  "updatedAt": "2026-12-07T00:00:00.000Z",
-  "settings": {},
-  "providers": {},
-  "models": {},
-  "discovered": {}
+  "updatedAt": "2026-12-07T09:42:49.939Z",
+  "settings": {
+    "theme": "dark",
+    "reasoning": true,
+    "effort": "medium",
+    "temperature": 0.7,
+    "maxTokens": 900,
+    "concurrency": 2,
+    "timeout": 20,
+    "streaming": true,
+    "showReasoning": true,
+    "deepProbe": true,
+    "autoSync": false,
+    "systemPrompt": "You are AIFORGE, a precise and useful assistant. Answer clearly and use markdown when it helps.",
+    "lastModel": {
+      "provider": "openrouter",
+      "model": "stealth/tinsel-alpha"
+    }
+  },
+  "providers": {
+    "openrouter": {
+      "enabled": true,
+      "name": "OpenRouter"
+    },
+    "groq": {
+      "enabled": true,
+      "name": "Groq"
+    },
+    "gemini": {
+      "enabled": true,
+      "name": "Google Gemini"
+    },
+    "cerebras": {
+      "enabled": true,
+      "name": "Cerebras"
+    },
+    "mistral": {
+      "enabled": true,
+      "name": "Mistral"
+    },
+    "together": {
+      "enabled": true,
+      "name": "Together AI"
+    },
+    "deepseek": {
+      "enabled": true,
+      "name": "DeepSeek"
+    },
+    "github": {
+      "enabled": true,
+      "name": "GitHub Models"
+    },
+    "fireworks": {
+      "enabled": true,
+      "name": "Fireworks"
+    },
+    "hyperbolic": {
+      "enabled": true,
+      "name": "Hyperbolic"
+    },
+    "sambanova": {
+      "enabled": true,
+      "name": "SambaNova"
+    },
+    "nebius": {
+      "enabled": true,
+      "name": "Nebius"
+    },
+    "custom": {
+      "enabled": true,
+      "name": "Custom endpoint"
+    }
+  },
+  "models": {
+    "openrouter::openrouter/free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::nvidia/nemotron-3-ultra-550b-a55b:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::stealth/tinsel-alpha": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::~recursive/flint-latest:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::recursive/flint-v1.1:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::scaledown/toolcall:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::liquid/lfm-3-1.7b:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::particle-ai/particle-1:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::nvidia/nemotron-3.5-super-vl:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::nvidia/nemotron-3.5-lightning:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::google/gemma-4-26b-a4b-it:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::google/gemma-4-31b-it:free": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::google/lyria-3-pro-preview": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "openrouter::google/lyria-3-clip-preview": {
+      "provider": "openrouter",
+      "active": true
+    },
+    "gemini::gemini-2.5-flash-preview-tts": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-2.5-pro-preview-tts": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemma-4-26b-a4b-it": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemma-4-31b-it": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-flash-latest": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-flash-lite-latest": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-pro-latest": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-2.5-pro": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-2.5-flash": {
+      "provider": "gemini",
+      "active": false
+    },
+    "gemini::gemini-2.5-flash-lite": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-2.5-flash-image": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3-flash-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.1-pro-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.1-pro-preview-customtools": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.1-flash-lite-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.1-flash-lite": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3-pro-image-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3-pro-image": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::nano-banana-pro-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.1-flash-image-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.1-flash-image": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.1-flash-lite-image": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-nano-banana-2.1": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.5-flash": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.5-flash-lite": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-omni-flash-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-omni-1.1-flash": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-omni-1.2-flash": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.5-transcribe": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.6-flash": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.7-flash": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.8-flash": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-4-argon": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-4-carbon": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-4-hydrogen": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-4-neon": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::lyria-3-clip-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::lyria-3-pro-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::lyria-3.5": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.1-flash-tts-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.8-flash-tts": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-3.8-flash-lite-tts": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-robotics-er-2-preview": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::gemini-2.5-computer-use-preview-10-2025": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::antigravity-preview-05-2026": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::antigravity-preview-09-2026": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::antigravity-preview-latest": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::deep-research-max-preview-04-2026": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::deep-research-preview-04-2026": {
+      "provider": "gemini",
+      "active": true
+    },
+    "gemini::genie-4": {
+      "provider": "gemini",
+      "active": true
+    }
+  },
+  "discovered": {
+    "openrouter": [
+      "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "stealth/tinsel-alpha",
+      "~recursive/flint-latest:free",
+      "recursive/flint-v1.1:free",
+      "scaledown/toolcall:free",
+      "liquid/lfm-3-1.7b:free",
+      "particle-ai/particle-1:free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "nvidia/nemotron-3.5-lightning:free",
+      "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "google/gemma-4-26b-a4b-it:free",
+      "google/gemma-4-31b-it:free",
+      "google/lyria-3-pro-preview",
+      "google/lyria-3-clip-preview"
+    ],
+    "gemini": [
+      "gemini-2.5-flash-preview-tts",
+      "gemini-2.5-pro-preview-tts",
+      "gemma-4-26b-a4b-it",
+      "gemma-4-31b-it",
+      "gemini-flash-latest",
+      "gemini-flash-lite-latest",
+      "gemini-pro-latest",
+      "gemini-2.5-pro",
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-2.5-flash-image",
+      "gemini-3-flash-preview",
+      "gemini-3.1-pro-preview",
+      "gemini-3.1-pro-preview-customtools",
+      "gemini-3.1-flash-lite-preview",
+      "gemini-3.1-flash-lite",
+      "gemini-3-pro-image-preview",
+      "gemini-3-pro-image",
+      "nano-banana-pro-preview",
+      "gemini-3.1-flash-image-preview",
+      "gemini-3.1-flash-image",
+      "gemini-3.1-flash-lite-image",
+      "gemini-nano-banana-2.1",
+      "gemini-3.5-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-omni-flash-preview",
+      "gemini-omni-1.1-flash",
+      "gemini-omni-1.2-flash",
+      "gemini-3.5-transcribe",
+      "gemini-3.6-flash",
+      "gemini-3.7-flash",
+      "gemini-3.8-flash",
+      "gemini-4-argon",
+      "gemini-4-carbon",
+      "gemini-4-hydrogen",
+      "gemini-4-neon",
+      "lyria-3-clip-preview",
+      "lyria-3-pro-preview",
+      "lyria-3.5",
+      "gemini-3.1-flash-tts-preview",
+      "gemini-3.8-flash-tts",
+      "gemini-3.8-flash-lite-tts",
+      "gemini-robotics-er-2-preview",
+      "gemini-2.5-computer-use-preview-10-2025",
+      "antigravity-preview-05-2026",
+      "antigravity-preview-09-2026",
+      "antigravity-preview-latest",
+      "deep-research-max-preview-04-2026",
+      "deep-research-preview-04-2026",
+      "genie-4"
+    ]
+  }
 }
