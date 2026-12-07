@@ -31,7 +31,7 @@ async function fetchAllModels() {
   const result = [];
   const seen = new Set();
   for (const key of keys) {
-    if (!key.apiKey) continue;
+    if (!key.apiKey) continue; // Skip legacy keys
     try {
       const provider = getProvider(key.provider);
       if (!provider) continue;
@@ -48,8 +48,9 @@ async function fetchAllModels() {
 }
 
 function renderUI() {
+  // Note: Removed the nested <div class="view"> bug. Using a flat structure with strict flex constraints.
   container.innerHTML = `
-    <div class="view" style="display:flex; flex-direction:column; height:100%; width:100%; overflow:hidden;">
+    <div class="chat-container">
       
       <div class="chat-header">
         <button class="btn-icon" id="btn-drawer" aria-label="Threads">
@@ -237,7 +238,7 @@ function renderMessage(msg) {
   let errorHtml = '';
   if (hasError) {
     errorHtml = `
-      <div style="margin-top:12px; padding:10px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px;">
+      <div style="margin-top:12px; padding:10px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px; width: 100%;">
         <div style="font-size:13px; color:#ef4444; font-weight:600; margin-bottom:8px;">Error</div>
         <div style="font-size:13px; color:var(--text-dim); margin-bottom:10px;">${escapeHtml(msg.error)}</div>
         <button class="btn btn-sm btn-danger" data-action="retry" data-msg-id="${msg.id}">↻ Retry</button>
@@ -369,7 +370,7 @@ async function renderModelList() {
 
   list.innerHTML = models.map(m => `
     <button class="palette__item" data-model-id="${m.id}">
-      <div style="display:flex; flex-direction:column; align-items:flex-start; text-align:left; width:100%;">
+      <div style="display:flex; flex-direction:column; align-items:flex-start; text-align:left; width:100%; min-width:0;">
         <div style="font-weight:600; color:var(--text); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%;">${escapeHtml(m.name)}</div>
         <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(m.providerId)} ${m.reasoning?.supported ? '✨' : ''}</div>
       </div>
