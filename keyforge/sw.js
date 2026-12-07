@@ -1,5 +1,5 @@
-/* AI Key Lab — service worker (bumped to v14 for RTL support) */
-const VERSION = 'v14';
+/* AI Key Lab — service worker (bumped to v15 for full CSS restoration) */
+const VERSION = 'v15';
 const SHELL_CACHE = `shell-${VERSION}`;
 
 const SHELL_ASSETS = [

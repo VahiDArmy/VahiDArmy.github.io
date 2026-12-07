@@ -80,13 +80,13 @@ function renderUI() {
     </div>
 
     <div class="overlay" id="picker-overlay" hidden></div>
-    <div class="palette" id="picker-modal" hidden style="z-index:100; position:fixed; inset:0; display:flex; align-items:flex-start; justify-content:center; padding: calc(var(--safe-t) + 10vh) 16px 16px;">
-      <div class="card" style="width:100%; max-width:560px; padding:0; overflow:hidden; background:var(--surface); border:1px solid var(--border-strong); box-shadow:0 20px 40px rgba(0,0,0,0.8);">
-        <div class="row" style="padding:12px 16px; border-bottom:1px solid var(--border);">
-          <input id="model-search" class="input" style="background:transparent; border:0; padding:0; font-size:16px;" type="text" placeholder="Search models..." />
+    <div class="palette" id="picker-modal" hidden>
+      <div class="palette__box">
+        <div class="palette__search">
+          <input id="model-search" class="palette__input" type="text" placeholder="Search models..." />
           <button class="btn-icon" id="btn-close-picker" aria-label="Close">✕</button>
         </div>
-        <div id="model-list" style="max-height:60vh; overflow-y:auto; padding:8px;"></div>
+        <div class="palette__list" id="model-list"></div>
       </div>
     </div>
   `;
@@ -172,12 +172,12 @@ function renderMessages() {
   if (!list) return;
 
   if (!activeThread) {
-    list.innerHTML = `<div class="empty" style="min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;"><div class="empty__orb"></div><h2 style="margin-top:16px; font-weight:700;">Ready to chat</h2><p class="muted">Tap + to start a new thread.</p></div>`;
+    list.innerHTML = `<div class="empty"><div class="empty__orb"></div><h2 class="empty__title">Ready to chat</h2><p class="empty__sub">Tap + to start a new thread.</p></div>`;
     return;
   }
 
   if (messages.length === 0) {
-    list.innerHTML = `<div class="empty" style="min-height:100%; display:flex; align-items:center; justify-content:center;"><p class="muted">No messages yet. Say hello!</p></div>`;
+    list.innerHTML = `<div class="empty"><p class="empty__sub">No messages yet. Say hello!</p></div>`;
     return;
   }
 
@@ -368,7 +368,7 @@ async function renderModelList() {
   });
 
   list.innerHTML = models.map(m => `
-    <button class="dropdown__item" data-model-id="${m.id}" style="background:transparent;">
+    <button class="palette__item" data-model-id="${m.id}">
       <div style="display:flex; flex-direction:column; align-items:flex-start; text-align:left; width:100%;">
         <div style="font-weight:600; color:var(--text); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; width:100%;">${escapeHtml(m.name)}</div>
         <div style="font-size:12px; color:var(--muted); margin-top:2px;">${escapeHtml(m.providerId)} ${m.reasoning?.supported ? '✨' : ''}</div>
@@ -515,7 +515,6 @@ function updateStreamingMessage(msg) {
 function formatMarkdown(text) {
   if (!text) return '';
   let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  // Force LTR on code blocks
   html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre dir="ltr"><code class="language-${lang}">${code}</code></pre>`);
   html = html.replace(/`([^`]+)`/g, '<code dir="ltr">$1</code>');
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
