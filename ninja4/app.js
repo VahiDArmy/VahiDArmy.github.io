@@ -2461,7 +2461,8 @@ function openZipWizard(file) {
         const st = {
             file, resolve, entries: [], byPath: new Map(), root: null,
             selected: new Set(), expanded: new Set(), existing: new Set(),
-            stripPrefix: '', busy: true,
+            status: new Map(), // path → 'new' | 'same' | 'changed'
+            stripPrefix: '', busy: true, diffSeq: 0,
         };
         zipState = st;
 
@@ -2665,7 +2666,32 @@ function zipRow(node, depth, flat) {
         const count = collectZipFiles(node).length;
         size.textContent = plural(count, 'file');
     } else {
-        size.textContent = node.size ? formatSize(node.size) : '';
+        const kb = node.size ? formatSize(node.size) : '';
+        const dest = zipDestPreview(node.path);
+        const cached = st.status.get(node.path);
+        if (cached === 'same') {
+            size.textContent = '✓ identical';
+            size.title = 'No changes (skipped by default)';
+            size.style.color = 'var(--muted)';
+            row.style.opacity = '0.6';
+        } else if (cached === 'changed') {
+            size.textContent = '↻ ' + kb;
+            size.title = 'Modified (will overwrite)';
+            size.style.color = 'var(--warn)';
+        } else if (cached === 'new' || (st.existing.size && !st.existing.has(dest))) {
+            size.textContent = '+ ' + kb;
+            size.title = 'New file';
+            size.style.color = 'var(--ok)';
+            if (!cached) st.status.set(node.path, 'new');
+        } else if (st.existing.has(dest)) {
+            // existing path, not yet compared
+            size.textContent = '↻ ' + kb;
+            size.title = 'Checking…';
+            size.style.color = 'var(--warn)';
+            checkZipFileDiff(node, size, input, row).catch(() => {});
+        } else {
+            size.textContent = kb;
+        }
     }
 
     row.append(caret, check, icon, name, size);
@@ -2743,19 +2769,133 @@ function zipDestPreview(relPath) {
     return joinPath(zipBaseDir(), rel);
 }
 
+function buffersEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+}
+
+/**
+ * Compare a zip entry against the file already in the repo at its destination.
+ * Same states as the text-pack preview:
+ *   green  + size      → new
+ *   orange ↻ size      → changed (will overwrite)
+ *   muted  ✓ identical → same (deselected by default)
+ */
+async function checkZipFileDiff(node, sizeEl, input, row) {
+    const st = zipState;
+    if (!st || !node || node.dir || !node.entry) return;
+
+    const dest = zipDestPreview(node.path);
+    const kb = node.size ? formatSize(node.size) : '';
+    const seq = st.diffSeq;
+
+    if (!st.existing.has(dest)) {
+        sizeEl.textContent = '+ ' + kb;
+        sizeEl.title = 'New file';
+        sizeEl.style.color = 'var(--ok)';
+        row.style.opacity = '';
+        st.status.set(node.path, 'new');
+        return;
+    }
+
+    try {
+        const res = await fetchRaw(dest);
+        if (zipState !== st || st.diffSeq !== seq) return;
+        const remoteBuf = new Uint8Array(await res.arrayBuffer());
+        if (zipState !== st || st.diffSeq !== seq) return;
+
+        // Quick size mismatch → changed (skip full zip inflate when possible)
+        if (node.size && remoteBuf.length !== node.size && !isTextFile(node.name)) {
+            sizeEl.textContent = '↻ ' + kb;
+            sizeEl.title = 'Modified (will overwrite)';
+            sizeEl.style.color = 'var(--warn)';
+            row.style.opacity = '';
+            st.status.set(node.path, 'changed');
+            return;
+        }
+
+        const localBuf = await node.entry.async('uint8array');
+        if (zipState !== st || st.diffSeq !== seq) return;
+
+        let identical = buffersEqual(remoteBuf, localBuf);
+        // Text: normalize line endings so CRLF vs LF is not a false "changed"
+        if (!identical && isTextFile(node.name)) {
+            const dec = new TextDecoder('utf-8', { fatal: false });
+            const remoteText = dec.decode(remoteBuf).replace(/\r\n/g, '\n');
+            const localText = dec.decode(localBuf).replace(/\r\n/g, '\n');
+            identical = remoteText === localText;
+        }
+
+        if (identical) {
+            sizeEl.textContent = '✓ identical';
+            sizeEl.title = 'No changes (skipped by default)';
+            sizeEl.style.color = 'var(--muted)';
+            row.style.opacity = '0.6';
+            st.status.set(node.path, 'same');
+            if (input && input.checked && st.selected.has(node.path)) {
+                input.checked = false;
+                st.selected.delete(node.path);
+                syncZipChecks();
+                updateZipSummary();
+            }
+        } else {
+            sizeEl.textContent = '↻ ' + kb;
+            sizeEl.title = 'Modified (will overwrite)';
+            sizeEl.style.color = 'var(--warn)';
+            row.style.opacity = '';
+            st.status.set(node.path, 'changed');
+        }
+    } catch (_) {
+        // keep as "existing / overwrite" on failure
+        sizeEl.textContent = '↻ ' + kb;
+        sizeEl.title = 'Exists in repo (could not compare)';
+        sizeEl.style.color = 'var(--warn)';
+        row.style.opacity = '';
+        st.status.set(node.path, 'changed');
+    }
+}
+
+/** Invalidate cached statuses and re-check when dest options change. */
+function invalidateZipDiffs() {
+    const st = zipState;
+    if (!st) return;
+    st.diffSeq = (st.diffSeq || 0) + 1;
+    st.status.clear();
+}
+
 function updateZipSummary() {
     const st = zipState;
     if (!st || st.busy) return;
     const selectedFiles = st.entries.filter(e => st.selected.has(e.path));
     const size = selectedFiles.reduce((sum, e) => sum + (e.size || 0), 0);
-    const conflicts = selectedFiles.filter(e => st.existing.has(zipDestPreview(e.path))).length;
+
+    let news = 0, changed = 0, same = 0, unknownExist = 0;
+    st.entries.forEach(e => {
+        const status = st.status.get(e.path);
+        if (status === 'new') news++;
+        else if (status === 'changed') changed++;
+        else if (status === 'same') same++;
+        else if (st.existing.has(zipDestPreview(e.path))) unknownExist++;
+        else news++;
+    });
+    const conflicts = selectedFiles.filter(e => {
+        const s = st.status.get(e.path);
+        if (s === 'same' || s === 'new') return false;
+        return st.existing.has(zipDestPreview(e.path));
+    }).length;
 
     $('zipSummary').textContent = `${selectedFiles.length} of ${plural(st.entries.length, 'file')} selected`;
     $('zipSizeSum').textContent = size ? formatSize(size) : '';
-    $('zipConflictNote').textContent = conflicts
-        ? `${plural(conflicts, 'file')} already exist${conflicts === 1 ? 's' : ''}`
-        : '';
-    $('zipConflictNote').style.color = conflicts ? 'var(--warn)' : '';
+
+    const noteParts = [];
+    if (news) noteParts.push(`${news} new`);
+    if (changed || unknownExist) noteParts.push(`${changed + unknownExist} changed`);
+    if (same) noteParts.push(`${same} identical`);
+    $('zipConflictNote').textContent = noteParts.length
+        ? noteParts.join(' · ')
+        : (conflicts ? `${plural(conflicts, 'file')} already exist${conflicts === 1 ? 's' : ''}` : '');
+    $('zipConflictNote').style.color = (changed || unknownExist || conflicts) ? 'var(--warn)' : (news ? 'var(--ok)' : '');
 
     const button = $('zipExtract');
     button.disabled = selectedFiles.length === 0;
@@ -2797,7 +2937,12 @@ function initZipWizard() {
     $('zipSearch').addEventListener('input', renderZipTree);
     $('zipSelectAll').onclick = () => {
         if (!zipState) return;
-        zipState.selected = new Set(zipState.entries.map(e => e.path));
+        // Skip files already known identical — same behaviour as the text-pack preview
+        zipState.selected = new Set(
+            zipState.entries
+                .filter(e => zipState.status.get(e.path) !== 'same')
+                .map(e => e.path)
+        );
         renderZipTree();
         updateZipSummary();
     };
@@ -2865,12 +3010,22 @@ function initZipWizard() {
         updateZipSummary();
     });
 
-    ['zipTarget', 'zipStripPrefix', 'zipFlatten', 'zipConflict'].forEach(id => {
+    ['zipTarget', 'zipStripPrefix', 'zipFlatten'].forEach(id => {
         const node = $(id);
         if (!node) return;
-        node.addEventListener('input', updateZipSummary);
-        node.addEventListener('change', updateZipSummary);
+        const onDestChange = () => {
+            invalidateZipDiffs();
+            renderZipTree();
+            updateZipSummary();
+        };
+        node.addEventListener('input', onDestChange);
+        node.addEventListener('change', onDestChange);
     });
+    const conflictNode = $('zipConflict');
+    if (conflictNode) {
+        conflictNode.addEventListener('input', updateZipSummary);
+        conflictNode.addEventListener('change', updateZipSummary);
+    }
 
     onEscape($('zipOverlay'), () => zipFinish(null));
 }
