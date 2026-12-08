@@ -115,32 +115,68 @@
   </main>
 
   <nav class="dock" id="dock" aria-label="&#8288;">
+    
+    <!-- Visual Right: Previous (RTL) -->
     <button class="dock__btn" data-action="prev" type="button" aria-label="&#8288;">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
-           stroke="currentColor" stroke-width="1.3"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14.5 5.5 L8 12 L14.5 18.5" />
-      </svg>
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg dock__svg--prev">
+          <defs>
+            <linearGradient id="glowPrev" x1="100%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f2dca4" />
+              <stop offset="100%" stop-color="#8e6c33" />
+            </linearGradient>
+            <filter id="shadowPrev">
+              <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#d8b26a" flood-opacity="0.4" />
+            </filter>
+          </defs>
+          <path d="M9 6 L15 12 L9 18" fill="none" stroke="url(#glowPrev)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadowPrev)"/>
+          <path d="M10 7 L14 12 L10 17" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
       <span class="dock__ripple"></span>
     </button>
 
+    <!-- Visual Center: Today -->
     <button class="dock__btn dock__btn--today" data-action="today" type="button" aria-label="&#8288;">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
-           stroke="currentColor" stroke-width="1.2">
-        <circle cx="12" cy="12" r="7.2" />
-        <circle cx="12" cy="12" r="2.1" />
-      </svg>
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg dock__svg--today">
+          <defs>
+            <radialGradient id="gradToday" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="30%" stop-color="#f2dca4" />
+              <stop offset="100%" stop-color="#8e6c33" />
+            </radialGradient>
+            <filter id="shadowToday">
+              <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#d8b26a" flood-opacity="0.5" />
+            </filter>
+          </defs>
+          <circle cx="12" cy="12" r="6" fill="url(#gradToday)" filter="url(#shadowToday)" />
+          <circle cx="12" cy="12" r="8" fill="none" stroke="rgba(216,178,106,0.4)" stroke-width="1" stroke-dasharray="3 4" />
+        </svg>
+      </div>
       <span class="dock__ripple"></span>
     </button>
 
+    <!-- Visual Left: Next (RTL) -->
     <button class="dock__btn" data-action="next" type="button" aria-label="&#8288;">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none"
-           stroke="currentColor" stroke-width="1.3"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M9.5 5.5 L16 12 L9.5 18.5" />
-      </svg>
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg dock__svg--next">
+          <defs>
+            <linearGradient id="glowNext" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f2dca4" />
+              <stop offset="100%" stop-color="#8e6c33" />
+            </linearGradient>
+            <filter id="shadowNext">
+              <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#d8b26a" flood-opacity="0.4" />
+            </filter>
+          </defs>
+          <path d="M15 6 L9 12 L15 18" fill="none" stroke="url(#glowNext)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadowNext)"/>
+          <path d="M14 7 L10 12 L14 17" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
       <span class="dock__ripple"></span>
     </button>
+    
   </nav>
 
   <div class="popup" id="popup" hidden>

@@ -46,6 +46,8 @@ export function createDock(root, { onPrev, onNext, onToday }) {
     if (Math.abs(dx) < 56) return;
     if (Math.abs(dy) > Math.abs(dx) * 0.7) return;
 
+    // RTL Swipe logic: swiping right (positive dx) goes to Previous, 
+    // swiping left (negative dx) goes to Next.
     if (dx > 0 && typeof onPrev === 'function') onPrev();
     if (dx < 0 && typeof onNext === 'function') onNext();
   }, { passive: true });
