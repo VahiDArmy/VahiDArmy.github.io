@@ -1,48 +1,77 @@
 /* =========================================================================
-   content.js — loads the local content bundle, normalizes it, and merges
-   any remote rows that happen to be reachable. Never blocks the UI.
+   content.js — loads the supplication bundle, normalizes it into the
+   internal "verse" shape (section -> verse), and merges any remote rows
+   that happen to be reachable. Never blocks the UI.
    ========================================================================= */
 
-import { CONTENT_URL, CACHE_KEYS, TABLES } from './config.js';
+import { CONTENT_URLS, CACHE_KEYS, TABLES } from './config.js';
 import { readJSON, writeJSON, normalizeArabic, stableHash } from './utils.js';
 
 let memo = null;
 
-/* ---- Normalization ------------------------------------------------------ */
+/* ---- Word normalization ------------------------------------------------- */
 
-function normalizeWords(rawWords, arabicText) {
+function normalizeWordList(rawWords) {
   const list = Array.isArray(rawWords) ? rawWords : [];
 
-  if (list.length) {
-    return list
-      .map((w, i) => {
-        if (typeof w === 'string') {
-          return { ar: normalizeArabic(w), tr: '', tl: '', i };
-        }
-        const ar = normalizeArabic(w.ar || w.arabic || w.text || '');
-        return {
-          ar,
-          tr: String(w.tr || w.translation || w.gloss || '').trim(),
-          tl: String(w.tl || w.transliteration || w.translit || '').trim(),
-          i,
-        };
-      })
-      .filter((w) => w.ar);
-  }
-
-  const tokens = normalizeArabic(arabicText).split(/\s+/).filter(Boolean);
-  return tokens.map((ar, i) => ({ ar, tr: '', tl: '', i }));
+  return list
+    .map((w, i) => {
+      if (typeof w === 'string') {
+        return { ar: normalizeArabic(w), tr: '', tl: '', i };
+      }
+      // The supplication file uses `fa` for the Farsi gloss. Remote rows
+      // use `translation`. Both are folded into `tr` here; `tl` is the
+      // transliteration channel and stays empty when the source has none.
+      const ar = normalizeArabic(w.ar || w.arabic || w.text || '');
+      const tr = String(w.fa || w.tr || w.translation || w.gloss || '').trim();
+      const tl = String(w.tl || w.transliteration || w.translit || '').trim();
+      return { ar, tr, tl, i };
+    })
+    .filter((w) => w.ar);
 }
+
+/* ---- Section normalization (the actual shape of the attached file) ------ */
+
+function normalizeSection(section, index) {
+  const words = normalizeWordList(section.words);
+
+  const arabic = words.length
+    ? words.map((w) => w.ar).join(' ')
+    : '';
+
+  // No section-level translation exists in the file. The honest thing is a
+  // running literal gloss, produced by concatenating the per-word Farsi.
+  const translation = words
+    .map((w) => w.tr)
+    .filter(Boolean)
+    .join(' ');
+
+  return {
+    id: String(section.id ?? `s-${index}`),
+    index,
+    sectionId: section.id ?? null,
+    surah: null,
+    ayah: null,
+    surahName: '',
+    arabic,
+    translation,
+    transliteration: '',
+    words,
+  };
+}
+
+/* ---- Generic verse normalization (cache / remote rows) ------------------ */
 
 function normalizeVerse(raw, index) {
   const arabic = normalizeArabic(raw.arabic || raw.text || raw.ar || '');
-  const words = normalizeWords(raw.words, arabic);
+  const words = normalizeWordList(raw.words);
 
   return {
     id: String(raw.id || `v-${stableHash(arabic + index)}`),
     index,
-    surah: raw.surah ?? raw.chapter ?? null,
-    ayah: raw.ayah ?? raw.verse ?? null,
+    sectionId: raw.sectionId ?? null,
+    surah: raw.surah ?? null,
+    ayah: raw.ayah ?? null,
     surahName: String(raw.surah_name || raw.surahName || raw.chapter_name || '').trim(),
     arabic: words.length ? words.map((w) => w.ar).join(' ') : arabic,
     translation: String(raw.translation || raw.en || raw.text_en || '').trim(),
@@ -51,10 +80,33 @@ function normalizeVerse(raw, index) {
   };
 }
 
+/* ---- Bundle dispatch ---------------------------------------------------- */
+
 function normalizeBundle(raw) {
   if (!raw) return [];
-  const list = Array.isArray(raw) ? raw : Array.isArray(raw.verses) ? raw.verses : [];
-  return list.map(normalizeVerse).filter((v) => v.arabic);
+
+  // Section form: { sections: [ { id, words: [...] } ] }
+  if (Array.isArray(raw.sections)) {
+    return raw.sections
+      .map((s, i) => normalizeSection(s, i))
+      .filter((v) => v.arabic);
+  }
+
+  // Verse form: { verses: [...] }
+  if (Array.isArray(raw.verses)) {
+    return raw.verses
+      .map((v, i) => normalizeVerse(v, i))
+      .filter((v) => v.arabic);
+  }
+
+  // Bare array (already normalized shape, or cached rows).
+  if (Array.isArray(raw)) {
+    return raw
+      .map((v, i) => normalizeVerse(v, i))
+      .filter((v) => v.arabic);
+  }
+
+  return [];
 }
 
 /* ---- Remote merge ------------------------------------------------------- */
@@ -127,24 +179,31 @@ export async function loadContent({ supabase = null } = {}) {
     }
   }
 
-  // 2. Local bundle.
+  // 2. Cached normalized bundle.
   if (!verses.length) {
     const cached = readJSON(CACHE_KEYS.CONTENT, null);
     if (cached && Array.isArray(cached) && cached.length) {
-      verses = normalizeBundle(cached);
+      const normalized = normalizeBundle(cached);
+      if (normalized.length) verses = normalized;
     }
   }
 
+  // 3. Static JSON bundle(s).
   if (!verses.length) {
-    try {
-      const res = await fetch(CONTENT_URL, { cache: 'no-cache' });
-      if (res.ok) {
+    for (const url of CONTENT_URLS) {
+      try {
+        const res = await fetch(url, { cache: 'no-cache' });
+        if (!res.ok) continue;
         const json = await res.json();
-        verses = normalizeBundle(json);
-        if (verses.length) writeJSON(CACHE_KEYS.CONTENT, verses.map(serializeVerse));
+        const normalized = normalizeBundle(json);
+        if (normalized.length) {
+          verses = normalized;
+          writeJSON(CACHE_KEYS.CONTENT, verses.map(serializeVerse));
+          break;
+        }
+      } catch {
+        /* try next source */
       }
-    } catch {
-      /* offline and uncached */
     }
   }
 
@@ -155,12 +214,9 @@ export async function loadContent({ supabase = null } = {}) {
 function serializeVerse(verse) {
   return {
     id: verse.id,
-    surah: verse.surah,
-    ayah: verse.ayah,
-    surah_name: verse.surahName,
+    sectionId: verse.sectionId,
     arabic: verse.arabic,
     translation: verse.translation,
-    transliteration: verse.transliteration,
     words: verse.words.map((w) => ({ ar: w.ar, tr: w.tr, tl: w.tl })),
   };
 }

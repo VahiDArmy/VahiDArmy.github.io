@@ -1,5 +1,7 @@
 /* =========================================================================
-   layout.css — topbar, stage grid, structural rhythm.
+   layout.css — topbar, stage, structural rhythm.
+   Stage is flex (not grid) so that very long supplication sections can
+   scroll from the top instead of being clipped by the viewport.
    ========================================================================= */
 
 /* ---- Topbar ------------------------------------------------------------- */
@@ -101,23 +103,33 @@
 }
 
 /* ---- Stage -------------------------------------------------------------- */
+/* Flex column + margin:auto on the child gives us "centered when it fits,
+   scrolls from the top when it doesn't" without clipping the top.         */
 
 .stage {
   position: relative;
   z-index: var(--z-stage);
   width: 100%;
   height: 100%;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding:
     clamp(74px, 12vh, 132px)
     clamp(18px, 4.2vw, 64px)
     clamp(84px, 13vh, 148px);
   perspective: 1600px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-soft) transparent;
 }
 
 .stage > .verse {
   width: min(100%, var(--verse-max));
+  margin-block: auto;
 }
 
 /* ---- Ambient seams ------------------------------------------------------ */

@@ -1,5 +1,7 @@
 /* =========================================================================
    verse.css — the frame, the arabic block, the rule, the reference.
+   Adds: very-dense tier for long supplication sections; hides the
+   reference line when the section carries no surah/ayah data.
    ========================================================================= */
 
 .verse {
@@ -9,8 +11,10 @@
   align-items: center;
   gap: clamp(18px, 3.4vh, 40px);
   transform: translateZ(0);
-  transition: opacity var(--t-slow) var(--e-out), transform var(--t-slow) var(--e-out),
-              filter var(--t-slow) var(--e-out);
+  transition:
+    opacity var(--t-slow) var(--e-out),
+    transform var(--t-slow) var(--e-out),
+    filter var(--t-slow) var(--e-out);
 }
 
 .verse[data-state="leaving"] {
@@ -31,6 +35,12 @@
   filter: none;
 }
 
+/* Hide the reference line entirely when the section has no surah/ayah. */
+
+.verse[data-has-ref="false"] .verse__ref {
+  display: none;
+}
+
 /* ---- Frame -------------------------------------------------------------- */
 
 .verse__frame {
@@ -46,9 +56,10 @@
   height: 22px;
   border: 1px solid var(--line-soft);
   opacity: 0.7;
-  transition: opacity var(--t-slow) var(--e-out),
-              border-color var(--t-slow) var(--e-out),
-              box-shadow var(--t-slow) var(--e-out);
+  transition:
+    opacity var(--t-slow) var(--e-out),
+    border-color var(--t-slow) var(--e-out),
+    box-shadow var(--t-slow) var(--e-out);
 }
 
 .verse__corner--tl {
@@ -136,12 +147,20 @@
   text-wrap: balance;
   max-width: 100%;
   filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35));
-  transition: font-size var(--t-slow) var(--e-out), color var(--t-slow) var(--e-out);
+  transition:
+    font-size var(--t-slow) var(--e-out),
+    color var(--t-slow) var(--e-out);
 }
 
 .verse__arabic[data-density="dense"] {
   font-size: calc(var(--fs-verse-min) * 0.88);
   line-height: 1.85;
+}
+
+.verse__arabic[data-density="very-dense"] {
+  font-size: calc(var(--fs-verse-min) * 0.78);
+  line-height: 1.82;
+  word-spacing: 0.06em;
 }
 
 .verse__arabic[data-density="sparse"] {
