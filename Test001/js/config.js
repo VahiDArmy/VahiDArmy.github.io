@@ -15,12 +15,13 @@ export const TABLES = Object.freeze({
 });
 
 /**
- * Content sources, tried in order. First one that parses to >= 1 verse wins.
- * The primary filename matches the file placed in /content. The legacy name
- * is kept as a fallback so the app never breaks if the file is renamed.
+ * Content sources, tried in order. First one that parses to >= 1 unit wins.
+ * The file at content/verses.json holds the section-shaped bundle
+ * ({ sections: [{ id, words: [{ ar, fa }] }] }). The normalizer in
+ * js/content.js also accepts the { verses: [...] } and bare-array shapes,
+ * so remote rows and cached payloads keep working without code changes.
  */
 export const CONTENT_URLS = Object.freeze([
-  'content/deepseek_json_20261208_447975.json',
   'content/verses.json',
 ]);
 
@@ -42,12 +43,12 @@ export const TIMING = Object.freeze({
 });
 
 export const LIMITS = Object.freeze({
-  POPUP_MAX_WIDTH:   300,
-  POPUP_EDGE_PAD:    10,
-  POPUP_GAP:         12,
-  DENSITY_DENSE:     34,
+  POPUP_MAX_WIDTH:    300,
+  POPUP_EDGE_PAD:     10,
+  POPUP_GAP:          12,
+  DENSITY_DENSE:      34,
   DENSITY_VERY_DENSE: 50,
-  DENSITY_SPARSE:    6,
+  DENSITY_SPARSE:     6,
 });
 
 export const STORAGE_PREFIX = 'istghfar.ds.';

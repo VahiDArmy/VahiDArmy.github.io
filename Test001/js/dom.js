@@ -1,5 +1,6 @@
 /* =========================================================================
    dom.js — cached element registry + DOM helpers shared across modules.
+   Re-exports on/delegate from utils so consumers have a single import site.
    ========================================================================= */
 
 import { qs, clear, create } from './utils.js';
@@ -21,7 +22,10 @@ export function els(selector) {
   return Array.from(document.querySelectorAll(selector));
 }
 
-export { clear, create };
+// Re-export the event helpers so modules can import everything DOM-related
+// from one place. Without `on` and `delegate` here, every consumer that
+// imports them from './dom.js' fails to resolve at module-load time.
+export { clear, create, on, delegate } from './utils.js';
 
 export function setText(node, text) {
   if (!node) return;
