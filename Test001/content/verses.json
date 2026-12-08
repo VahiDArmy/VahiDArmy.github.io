@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "verses": [
+    {
+      "id": "v-39-53",
+      "surah": 39,
+      "ayah": 53,
+      "surah_name": "Az-Zumar",
+      "arabic": "قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعًا إِنَّهُ هُوَ الْغَفُورُ الرَّحِيمُ",
+      "translation": "Say: O My servants who have transgressed against themselves, do not despair of the mercy of Allah. Indeed, Allah forgives all sins. Indeed, it is He who is the Forgiving, the Merciful.",
+      "transliteration": "Qul ya 'ibadiya allatheena asrafoo 'ala anfusihim la taqnatoo min rahmati Allahi inna Allaha yaghfiru alththunooba jamee'an innahu huwa alghafooru alrraheem",
+      "words": [
+        { "ar": "قُلْ", "tr": "Say", "tl": "qul" },
+        { "ar": "يَا", "tr": "O", "tl": "yā" },
+        { "ar": "عِبَادِيَ", "tr": "My servants", "tl": "ʿibādiya" },
+        { "ar": "الَّذِينَ", "tr": "who", "tl": "alladhīna" },
+        { "ar": "أَسْرَفُوا", "tr": "transgressed", "tl": "asrafū" },
+        { "ar": "عَلَىٰ", "tr": "against", "tl": "ʿalā" },
+        { "ar": "أَنفُسِهِمْ", "tr": "themselves", "tl": "anfusihim" },
+        { "ar": "لَا", "tr": "not", "tl": "lā" },
+        { "ar": "تَقْنَطُوا", "tr": "despair", "tl": "taqnaṭū" },
+        { "ar": "مِن", "tr": "of", "tl": "min" },
+        { "ar": "رَّحْمَةِ", "tr": "mercy", "tl": "raḥmati" },
+        { "ar": "اللَّهِ", "tr": "Allah", "tl": "allāhi" },
+        { "ar": "إِنَّ", "tr": "indeed", "tl": "inna" },
+        { "ar": "اللَّهَ", "tr": "Allah", "tl": "allāha" },
+        { "ar": "يَغْفِرُ", "tr": "forgives", "tl": "yaghfiru" },
+        { "ar": "الذُّنُوبَ", "tr": "sins", "tl": "adh-dhunūba" },
+        { "ar": "جَمِيعًا", "tr": "all", "tl": "jamīʿan" },
+        { "ar": "إِنَّهُ", "tr": "indeed He", "tl": "innahu" },
+        { "ar": "هُوَ", "tr": "He", "tl": "huwa" },
+        { "ar": "الْغَفُورُ", "tr": "the Forgiving", "tl": "al-ghafūru" },
+        { "ar": "الرَّحِيمُ", "tr": "the Merciful", "tl": "ar-raḥīmu" }
+      ]
+    },
+    {
+      "id": "v-71-10",
+      "surah": 71,
+      "ayah": 10,
+      "surah_name": "Nuh",
+      "arabic": "فَقُلْتُ اسْتَغْفِرُوا رَبَّكُمْ إِنَّهُ كَانَ غَفَّارًا",
+      "translation": "So I said: Seek forgiveness of your Lord. Indeed, He is ever a Perpetual Forgiver.",
+      "transliteration": "Faqultu istaghfiroo rabbakum innahu kana ghaffaran",
+      "words": [
+        { "ar": "فَقُلْتُ", "tr": "then I said", "tl": "faqultu" },
+        { "ar": "اسْتَغْفِرُوا", "tr": "seek forgiveness", "tl": "istaghfirū" },
+        { "ar": "رَبَّكُمْ", "tr": "of your Lord", "tl": "rabbakum" },
+        { "ar": "إِنَّهُ", "tr": "indeed He", "tl": "innahu" },
+        { "ar": "كَانَ", "tr": "is ever", "tl": "kāna" },
+        { "ar": "غَفَّارًا", "tr": "a Perpetual Forgiver", "tl": "ghaffāran" }
+      ]
+    },
+    {
+      "id": "v-2-186",
+      "surah": 2,
+      "ayah": 186,
+      "surah_name": "Al-Baqarah",
+      "arabic": "وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ فَلْيَسْتَجِيبُوا لِي وَلْيُؤْمِنُوا بِي لَعَلَّهُمْ يَرْشُدُونَ",
+      "translation": "And when My servants ask you concerning Me, indeed I am near. I respond to the invocation of the supplicant when he calls upon Me. So let them respond to Me and believe in Me that they may be rightly guided.",
+      "transliteration": "Wa-itha saalaka 'ibadee 'annee fa-innee qareebun ojeebu da'wata aldda'i itha da'ani falyastajeeboo lee walyu/minoo bee la'allahum yarshudoon",
+      "words": [
+        { "ar": "وَإِذَا", "tr": "and when", "tl": "wa-idhā" },
+        { "ar": "سَأَلَكَ", "tr": "ask you", "tl": "sa'alaka" },
+        { "ar": "عِبَادِي", "tr": "My servants", "tl": "ʿibādī" },
+        { "ar": "عَنِّي", "tr": "about Me", "tl": "ʿannī" },
+        { "ar": "فَإِنِّي", "tr": "then indeed I", "tl": "fa-innī" },
+        { "ar": "قَرِيبٌ", "tr": "am near", "tl": "qarībun" },
+        { "ar": "أُجِيبُ", "tr": "I respond", "tl": "ujību" },
+        { "ar": "دَعْوَةَ", "tr": "to the call", "tl": "daʿwata" },
+        { "ar": "الدَّاعِ", "tr": "of the caller", "tl": "ad-dāʿi" },
+        { "ar": "إِذَا", "tr": "when", "tl": "idhā" },
+        { "ar": "دَعَانِ", "tr": "he calls Me", "tl": "daʿāni" },
+        { "ar": "فَلْيَسْتَجِيبُوا", "tr": "so let them respond", "tl": "falyastajībū" },
+        { "ar": "لِي", "tr": "to Me", "tl": "lī" },
+        { "ar": "وَلْيُؤْمِنُوا", "tr": "and let them believe", "tl": "walyu'minū" },
+        { "ar": "بِي", "tr": "in Me", "tl": "bī" },
+        { "ar": "لَعَلَّهُمْ", "tr": "so that they may", "tl": "laʿallahum" },
+        { "ar": "يَرْشُدُونَ", "tr": "be rightly guided", "tl": "yarshudūn" }
+      ]
+    },
+    {
+      "id": "v-40-60",
+      "surah": 40,
+      "ayah": 60,
+      "surah_name": "Ghafir",
+      "arabic": "وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ إِنَّ الَّذِينَ يَسْتَكْبِرُونَ عَنْ عِبَادَتِي سَيَدْخُلُونَ جَهَنَّمَ دَاخِرِينَ",
+      "translation": "And your Lord says: Call upon Me; I will respond to you. Indeed, those who disdain My worship will enter Hell, humiliated.",
+      "transliteration": "Waqala rabbukumu od'ooni astajib lakum inna allatheena yastakbiroona 'an 'ibadatee sayadkhuloona jahannama dakhireen",
+      "words": [
+        { "ar": "وَقَالَ", "tr": "and said", "tl": "waqāla" },
+        { "ar": "رَبُّكُمُ", "tr": "your Lord", "tl": "rabbukumu" },
+        { "ar": "ادْعُونِي", "tr": "call upon Me", "tl": "udʿūnī" },
+        { "ar": "أَسْتَجِبْ", "tr": "I will respond", "tl": "astajib" },
+        { "ar": "لَكُمْ", "tr": "to you", "tl": "lakum" },
+        { "ar": "إِنَّ", "tr": "indeed", "tl": "inna" },
+        { "ar": "الَّذِينَ", "tr": "those who", "tl": "alladhīna" },
+        { "ar": "يَسْتَكْبِرُونَ", "tr": "are arrogant", "tl": "yastakbirūna" },
+        { "ar": "عَنْ", "tr": "toward", "tl": "ʿan" },
+        { "ar": "عِبَادَتِي", "tr": "My worship", "tl": "ʿibādatī" },
+        { "ar": "سَيَدْخُلُونَ", "tr": "they will enter", "tl": "sayadkhulūna" },
+        { "ar": "جَهَنَّمَ", "tr": "Hell", "tl": "jahannama" },
+        { "ar": "دَاخِرِينَ", "tr": "humiliated", "tl": "dākhirīna" }
+      ]
+    },
+    {
+      "id": "v-4-110",
+      "surah": 4,
+      "ayah": 110,
+      "surah_name": "An-Nisa",
+      "arabic": "وَمَن يَعْمَلْ سُوءًا أَوْ يَظْلِمْ نَفْسَهُ ثُمَّ يَسْتَغْفِرِ اللَّهَ يَجِدِ اللَّهَ غَفُورًا رَّحِيمًا",
+      "translation": "And whoever does a wrong or wrongs himself but then seeks forgiveness of Allah will find Allah Forgiving and Merciful.",
+      "transliteration": "Waman ya'mal soo-an aw yathlim nafsahu thumma yastaghfiri Allaha yajidi Allaha ghafooran raheema",
+      "words": [
+        { "ar": "وَمَن", "tr": "and whoever", "tl": "waman" },
+        { "ar": "يَعْمَلْ", "tr": "does", "tl": "yaʿmal" },
+        { "ar": "سُوءًا", "tr": "a wrong", "tl": "sū'an" },
+        { "ar": "أَوْ", "tr": "or", "tl": "aw" },
+        { "ar": "يَظْلِمْ", "tr": "wrongs", "tl": "yaẓlim" },
+        { "ar": "نَفْسَهُ", "tr": "himself", "tl": "nafsahu" },
+        { "ar": "ثُمَّ", "tr": "then", "tl": "thumma" },
+        { "ar": "يَسْتَغْفِرِ", "tr": "seeks forgiveness", "tl": "yastaghfiri" },
+        { "ar": "اللَّهَ", "tr": "of Allah", "tl": "allāha" },
+        { "ar": "يَجِدِ", "tr": "he will find", "tl": "yajidi" },
+        { "ar": "اللَّهَ", "tr": "Allah", "tl": "allāha" },
+        { "ar": "غَفُورًا", "tr": "Forgiving", "tl": "ghafūran" },
+        { "ar": "رَّحِيمًا", "tr": "Merciful", "tl": "raḥīman" }
+      ]
+    },
+    {
+      "id": "v-2-152",
+      "surah": 2,
+      "ayah": 152,
+      "surah_name": "Al-Baqarah",
+      "arabic": "فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ",
+      "translation": "So remember Me; I will remember you. And be grateful to Me and do not deny Me.",
+      "transliteration": "Fathkuroonee athkurkum waoshkuroo lee wala takfuroon",
+      "words": [
+        { "ar": "فَاذْكُرُونِي", "tr": "so remember Me", "tl": "fādhkurūnī" },
+        { "ar": "أَذْكُرْكُمْ", "tr": "I will remember you", "tl": "adhkurkum" },
+        { "ar": "وَاشْكُرُوا", "tr": "and be grateful", "tl": "washkurū" },
+        { "ar": "لِي", "tr": "to Me", "tl": "lī" },
+        { "ar": "وَلَا", "tr": "and do not", "tl": "walā" },
+        { "ar": "تَكْفُرُونِ", "tr": "deny Me", "tl": "takfurūni" }
+      ]
+    },
+    {
+      "id": "v-25-70",
+      "surah": 25,
+      "ayah": 70,
+      "surah_name": "Al-Furqan",
+      "arabic": "إِلَّا مَن تَابَ وَآمَنَ وَعَمِلَ عَمَلًا صَالِحًا فَأُولَٰئِكَ يُبَدِّلُ اللَّهُ سَيِّئَاتِهِمْ حَسَنَاتٍ وَكَانَ اللَّهُ غَفُورًا رَّحِيمًا",
+      "translation": "Except for those who repent, believe and do righteous work. For them Allah will replace their evil deeds with good. And ever is Allah Forgiving and Merciful.",
+      "transliteration": "Illa man taba waamana wa'amila 'amalan salihan faola-ika yubaddilu Allahu sayyi-atihim hasanatin wakana Allahu ghafooran raheema",
+      "words": [
+        { "ar": "إِلَّا", "tr": "except", "tl": "illā" },
+        { "ar": "مَن", "tr": "those who", "tl": "man" },
+        { "ar": "تَابَ", "tr": "repent", "tl": "tāba" },
+        { "ar": "وَآمَنَ", "tr": "and believe", "tl": "wa-āmana" },
+        { "ar": "وَعَمِلَ", "tr": "and do", "tl": "waʿamila" },
+        { "ar": "عَمَلًا", "tr": "deeds", "tl": "ʿamalan" },
+        { "ar": "صَالِحًا", "tr": "righteous", "tl": "ṣāliḥan" },
+        { "ar": "فَأُولَٰئِكَ", "tr": "then those", "tl": "fa-ulā'ika" },
+        { "ar": "يُبَدِّلُ", "tr": "will replace", "tl": "yubaddilu" },
+        { "ar": "اللَّهُ", "tr": "Allah", "tl": "allāhu" },
+        { "ar": "سَيِّئَاتِهِمْ", "tr": "their evil deeds", "tl": "sayyi'ātihim" },
+        { "ar": "حَسَنَاتٍ", "tr": "with good", "tl": "ḥasanātin" },
+        { "ar": "وَكَانَ", "tr": "and is ever", "tl": "wakāna" },
+        { "ar": "اللَّهُ", "tr": "Allah", "tl": "allāhu" },
+        { "ar": "غَفُورًا", "tr": "Forgiving", "tl": "ghafūran" },
+        { "ar": "رَّحِيمًا", "tr": "Merciful", "tl": "raḥīman" }
+      ]
+    },
+    {
+      "id": "v-33-41",
+      "surah": 33,
+      "ayah": 41,
+      "surah_name": "Al-Ahzab",
+      "arabic": "يَا أَيُّهَا الَّذِينَ آمَنُوا اذْكُرُوا اللَّهَ ذِكْرًا كَثِيرًا",
+      "translation": "O you who have believed, remember Allah with much remembrance.",
+      "transliteration": "Ya ayyuha allatheena amanoo othkuroo Allaha thikran katheera",
+      "words": [
+        { "ar": "يَا", "tr": "O", "tl": "yā" },
+        { "ar": "أَيُّهَا", "tr": "you", "tl": "ayyuhā" },
+        { "ar": "الَّذِينَ", "tr": "who", "tl": "alladhīna" },
+        { "ar": "آمَنُوا", "tr": "have believed", "tl": "āmanū" },
+        { "ar": "اذْكُرُوا", "tr": "remember", "tl": "udhkurū" },
+        { "ar": "اللَّهَ", "tr": "Allah", "tl": "allāha" },
+        { "ar": "ذِكْرًا", "tr": "with remembrance", "tl": "dhikran" },
+        { "ar": "كَثِيرًا", "tr": "much", "tl": "kathīran" }
+      ]
+    }
+  ]
+}

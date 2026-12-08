@@ -1,0 +1,137 @@
+/* =========================================================================
+   tokens.css
+   Design tokens. Single source of truth for colour, rhythm, motion.
+   ========================================================================= */
+
+:root {
+  /* ---------- Surface ---------------------------------------------------- */
+  --bg-void:        #04050a;
+  --bg-deep:        #060810;
+  --bg-raise:       #0a0d16;
+  --bg-glass:       rgba(11, 14, 23, 0.62);
+  --bg-glass-2:     rgba(16, 20, 32, 0.78);
+
+  /* ---------- Ink -------------------------------------------------------- */
+  --ink:            #eef1f8;
+  --ink-soft:       #c8cfe0;
+  --ink-mute:       #8a93a8;
+  --ink-faint:      #545d72;
+  --ink-ghost:      #2b3245;
+
+  /* ---------- Accent ----------------------------------------------------- */
+  --gold:           #d8b26a;
+  --gold-lift:      #f2dca4;
+  --gold-deep:      #8e6c33;
+  --gold-wash:      rgba(216, 178, 106, 0.12);
+
+  --teal:           #3ea8a0;
+  --teal-lift:      #79d6cd;
+  --violet:         #7b6cf6;
+  --violet-lift:    #a99cff;
+  --rose:           #d4697f;
+
+  /* ---------- Glow ------------------------------------------------------- */
+  --glow-core:      rgba(242, 220, 164, 0.92);
+  --glow-mid:       rgba(216, 178, 106, 0.42);
+  --glow-outer:     rgba(216, 178, 106, 0.16);
+  --glow-cold:      rgba(121, 214, 205, 0.34);
+
+  --glitch-a:       rgba(121, 214, 205, 0.95);
+  --glitch-b:       rgba(212, 105, 127, 0.95);
+
+  /* ---------- Lines ------------------------------------------------------ */
+  --line-faint:     rgba(216, 178, 106, 0.10);
+  --line-soft:      rgba(216, 178, 106, 0.20);
+  --line-mid:       rgba(216, 178, 106, 0.34);
+  --line-hard:      rgba(216, 178, 106, 0.58);
+  --line-cold:      rgba(121, 214, 205, 0.22);
+
+  /* ---------- Typography ------------------------------------------------- */
+  --font-arabic:    "Amiri", "Noto Naskh Arabic", "Times New Roman", serif;
+  --font-display:   "Cormorant Garamond", "Amiri", Georgia, serif;
+  --font-ui:        "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --fs-verse-min:   clamp(1.85rem, 3.6vw, 4.15rem);
+  --fs-verse-max:   clamp(2.15rem, 4.6vw, 5.2rem);
+  --fs-trans:       clamp(0.86rem, 1.02vw, 1.02rem);
+  --fs-popup:       clamp(0.72rem, 0.82vw, 0.82rem);
+  --fs-ref:         clamp(0.66rem, 0.74vw, 0.78rem);
+  --fs-num:         clamp(0.6rem, 0.68vw, 0.72rem);
+
+  --lh-verse:       1.95;
+  --lh-trans:       1.85;
+
+  --track-wide:     0.42em;
+  --track-mid:      0.22em;
+  --track-tight:    0.08em;
+
+  /* ---------- Rhythm ----------------------------------------------------- */
+  --sp-1:  4px;
+  --sp-2:  8px;
+  --sp-3:  12px;
+  --sp-4:  16px;
+  --sp-5:  24px;
+  --sp-6:  32px;
+  --sp-7:  48px;
+  --sp-8:  64px;
+  --sp-9:  96px;
+
+  --stage-max:      1180px;
+  --verse-max:      1040px;
+
+  /* ---------- Radii ------------------------------------------------------ */
+  --r-xs:  4px;
+  --r-sm:  8px;
+  --r-md:  12px;
+  --r-lg:  18px;
+  --r-xl:  26px;
+  --r-pill: 999px;
+
+  /* ---------- Shadow ----------------------------------------------------- */
+  --sh-soft:   0 2px 18px rgba(0, 0, 0, 0.42);
+  --sh-mid:    0 10px 46px rgba(0, 0, 0, 0.55);
+  --sh-deep:   0 24px 90px rgba(0, 0, 0, 0.68);
+  --sh-gold:   0 0 32px rgba(216, 178, 106, 0.16);
+
+  /* ---------- Motion ----------------------------------------------------- */
+  --e-out:      cubic-bezier(0.16, 1, 0.3, 1);
+  --e-in:       cubic-bezier(0.7, 0, 0.84, 0);
+  --e-inout:    cubic-bezier(0.65, 0, 0.35, 1);
+  --e-spring:   cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --t-fast:     140ms;
+  --t-base:     240ms;
+  --t-slow:     420ms;
+  --t-slower:   720ms;
+  --t-lazy:     1200ms;
+
+  /* ---------- Layers ----------------------------------------------------- */
+  --z-backdrop:   0;
+  --z-veil:       1;
+  --z-orb:        2;
+  --z-stage:      10;
+  --z-topbar:     30;
+  --z-dock:       40;
+  --z-popup:      60;
+  --z-loader:     80;
+  --z-flash:      90;
+
+  /* ---------- Runtime (mutated by JS) ------------------------------------ */
+  --pointer-x:    0;
+  --pointer-y:    0;
+  --scroll-y:     0;
+  --halo-x:       50%;
+  --halo-y:       40%;
+  --halo-opacity: 0.55;
+}
+
+/* Reduced-motion override bucket ------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast:   1ms;
+    --t-base:   1ms;
+    --t-slow:   1ms;
+    --t-slower: 1ms;
+    --t-lazy:   1ms;
+  }
+}

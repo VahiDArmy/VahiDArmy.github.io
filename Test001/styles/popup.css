@@ -1,0 +1,150 @@
+/* =========================================================================
+   popup.css — the minimal word gloss box.
+   ========================================================================= */
+
+.popup {
+  position: fixed;
+  z-index: var(--z-popup);
+  top: 0;
+  left: 0;
+  min-width: 0;
+  max-width: min(58vw, 260px);
+  padding: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 6px, 0) scale(0.96);
+  transition:
+    opacity 180ms var(--e-out),
+    transform 260ms var(--e-out);
+  will-change: top, left, opacity, transform;
+  direction: ltr;
+}
+
+.popup.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.popup.is-above {
+  transform-origin: 50% 100%;
+}
+
+.popup.is-below {
+  transform-origin: 50% 0%;
+}
+
+/* ---- Inner -------------------------------------------------------------- */
+
+.popup__inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 12px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-soft);
+  background:
+    linear-gradient(180deg, rgba(20, 25, 38, 0.94), rgba(9, 12, 20, 0.96));
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.045) inset,
+    0 12px 34px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.popup__inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(216, 178, 106, 0.10),
+    transparent 42%
+  );
+  opacity: 0.85;
+}
+
+.popup__inner::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-mid), transparent);
+  opacity: 0.7;
+}
+
+/* ---- Text --------------------------------------------------------------- */
+
+.popup__tl {
+  font-family: var(--font-ui);
+  font-size: calc(var(--fs-popup) * 0.84);
+  font-weight: 400;
+  letter-spacing: var(--track-tight);
+  color: var(--gold-deep);
+  line-height: 1.3;
+  opacity: 0.92;
+  direction: ltr;
+}
+
+.popup__tr {
+  font-family: var(--font-ui);
+  font-size: var(--fs-popup);
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  color: var(--ink-soft);
+  line-height: 1.35;
+  direction: ltr;
+}
+
+.popup__tl:empty,
+.popup__tr:empty {
+  display: none;
+}
+
+/* ---- Arrow -------------------------------------------------------------- */
+
+.popup__arrow {
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: rgba(14, 18, 28, 0.96);
+  border: 1px solid var(--line-soft);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.popup.is-above .popup__arrow {
+  bottom: -5px;
+  border-top: 0;
+  border-left: 0;
+}
+
+.popup.is-below .popup__arrow {
+  top: -5px;
+  border-bottom: 0;
+  border-right: 0;
+}
+
+/* ---- Edge fade when clamped -------------------------------------------- */
+
+.popup.is-clamped .popup__inner {
+  border-color: var(--line-faint);
+}
+
+/* ---- Reduced motion ----------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .popup {
+    transition: opacity 1ms linear;
+    transform: none !important;
+  }
+}

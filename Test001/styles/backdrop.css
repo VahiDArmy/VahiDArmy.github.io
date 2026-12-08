@@ -1,0 +1,182 @@
+/* =========================================================================
+   backdrop.css — canvas, grain, orbs, vignette, scan, halo.
+   All decorative. Nothing here carries information.
+   ========================================================================= */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: var(--z-backdrop);
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1800ms var(--e-out);
+}
+
+.app[data-boot="ready"] .backdrop {
+  opacity: 1;
+}
+
+/* ---- Veil --------------------------------------------------------------- */
+
+.backdrop__veil {
+  position: fixed;
+  inset: -10%;
+  z-index: var(--z-veil);
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 50% 42%, rgba(6, 8, 16, 0) 0%, rgba(4, 5, 10, 0.72) 78%),
+    linear-gradient(180deg, rgba(4, 5, 10, 0.55) 0%, rgba(4, 5, 10, 0) 28%, rgba(4, 5, 10, 0) 70%, rgba(4, 5, 10, 0.72) 100%);
+  mix-blend-mode: multiply;
+}
+
+/* ---- Grain -------------------------------------------------------------- */
+
+.backdrop__grain {
+  position: fixed;
+  inset: -20%;
+  z-index: var(--z-veil);
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+  animation: grainShift 7.5s steps(6, end) infinite;
+  will-change: transform;
+}
+
+@keyframes grainShift {
+  0%   { transform: translate3d(0, 0, 0); }
+  20%  { transform: translate3d(-2%, 1%, 0); }
+  40%  { transform: translate3d(1.5%, -2%, 0); }
+  60%  { transform: translate3d(-1%, -1.5%, 0); }
+  80%  { transform: translate3d(2%, 1.5%, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* ---- Scan --------------------------------------------------------------- */
+
+.backdrop__scan {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-veil);
+  pointer-events: none;
+  opacity: 0.22;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.022) 0px,
+    rgba(255, 255, 255, 0.022) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: overlay;
+}
+
+/* ---- Vignette ----------------------------------------------------------- */
+
+.backdrop__vignette {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-veil);
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 220px 60px rgba(0, 0, 0, 0.72),
+    inset 0 0 620px 140px rgba(0, 0, 0, 0.42);
+}
+
+/* ---- Orbs --------------------------------------------------------------- */
+
+.orb {
+  position: fixed;
+  z-index: var(--z-orb);
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(70px);
+  opacity: 0.42;
+  will-change: transform;
+}
+
+.orb--a {
+  width: 46vmax;
+  height: 46vmax;
+  top: -18vmax;
+  left: -12vmax;
+  background: radial-gradient(circle at 40% 40%, rgba(216, 178, 106, 0.24), transparent 66%);
+  animation: orbDriftA 44s var(--e-inout) infinite alternate;
+}
+
+.orb--b {
+  width: 38vmax;
+  height: 38vmax;
+  bottom: -16vmax;
+  right: -10vmax;
+  background: radial-gradient(circle at 60% 50%, rgba(121, 214, 205, 0.18), transparent 68%);
+  animation: orbDriftB 58s var(--e-inout) infinite alternate;
+}
+
+.orb--c {
+  width: 30vmax;
+  height: 30vmax;
+  top: 48%;
+  left: 58%;
+  background: radial-gradient(circle at 50% 50%, rgba(123, 108, 246, 0.14), transparent 70%);
+  animation: orbDriftC 72s var(--e-inout) infinite alternate;
+}
+
+@keyframes orbDriftA {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(4vmax, 6vmax, 0) scale(1.1); }
+  100% { transform: translate3d(-3vmax, 3vmax, 0) scale(0.94); }
+}
+
+@keyframes orbDriftB {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-6vmax, -4vmax, 0) scale(1.14); }
+  100% { transform: translate3d(2vmax, -6vmax, 0) scale(0.96); }
+}
+
+@keyframes orbDriftC {
+  0%   { transform: translate3d(-50%, -50%, 0) scale(1); opacity: 0.28; }
+  50%  { transform: translate3d(-44%, -56%, 0) scale(1.18); opacity: 0.4; }
+  100% { transform: translate3d(-56%, -44%, 0) scale(0.9); opacity: 0.24; }
+}
+
+/* ---- Halo (pointer follower) -------------------------------------------- */
+
+.halo {
+  position: fixed;
+  z-index: var(--z-orb);
+  top: var(--halo-y);
+  left: var(--halo-x);
+  width: 42vmax;
+  height: 42vmax;
+  margin: -21vmax 0 0 -21vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(216, 178, 106, 0.13) 0%,
+    rgba(121, 214, 205, 0.06) 34%,
+    transparent 68%
+  );
+  opacity: var(--halo-opacity);
+  filter: blur(28px);
+  transition: opacity var(--t-slower) var(--e-out);
+  will-change: top, left;
+}
+
+.app[data-boot="loading"] .halo {
+  opacity: 0;
+}
+
+/* ---- Reduce ------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop__grain,
+  .orb--a,
+  .orb--b,
+  .orb--c {
+    animation: none !important;
+  }
+}
