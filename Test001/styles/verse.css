@@ -1,7 +1,8 @@
 /* =========================================================================
    verse.css — the frame, the arabic block, the rule, the reference.
-   Adds: very-dense tier for long supplication sections; hides the
-   reference line when the section carries no surah/ayah data.
+   Removed density-based font shrinking. The text now maintains a 
+   consistent, natural size, and relies on the scrollable stage for 
+   long sections.
    ========================================================================= */
 
 .verse {
@@ -34,8 +35,6 @@
   transform: none;
   filter: none;
 }
-
-/* Hide the reference line entirely when the section has no surah/ayah. */
 
 .verse[data-has-ref="false"] .verse__ref {
   display: none;
@@ -147,25 +146,7 @@
   text-wrap: balance;
   max-width: 100%;
   filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35));
-  transition:
-    font-size var(--t-slow) var(--e-out),
-    color var(--t-slow) var(--e-out);
-}
-
-.verse__arabic[data-density="dense"] {
-  font-size: calc(var(--fs-verse-min) * 0.88);
-  line-height: 1.85;
-}
-
-.verse__arabic[data-density="very-dense"] {
-  font-size: calc(var(--fs-verse-min) * 0.78);
-  line-height: 1.82;
-  word-spacing: 0.06em;
-}
-
-.verse__arabic[data-density="sparse"] {
-  font-size: var(--fs-verse-max);
-  line-height: 1.8;
+  transition: color var(--t-slow) var(--e-out);
 }
 
 .verse__arabic[data-state="in"] .word {
@@ -267,40 +248,4 @@
 
 .verse[data-state="empty"] .verse__arabic {
   opacity: 0.3;
-}
-
-.verse__shimmer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity var(--t-base) var(--e-out);
-}
-
-.verse[data-state="loading"] .verse__shimmer {
-  opacity: 1;
-}
-
-.verse__shimmer::after {
-  content: "";
-  position: absolute;
-  top: -40%;
-  left: -40%;
-  width: 40%;
-  height: 180%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(216, 178, 106, 0.06),
-    transparent
-  );
-  transform: rotate(14deg);
-  animation: shimmerSweep 2.4s var(--e-inout) infinite;
-}
-
-@keyframes shimmerSweep {
-  0%   { left: -50%; opacity: 0; }
-  30%  { opacity: 1; }
-  100% { left: 120%; opacity: 0; }
 }

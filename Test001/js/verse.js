@@ -1,7 +1,7 @@
 /* =========================================================================
    verse.js — orchestration for rendering one section ("verse") at a time,
-   and day-to-day swaps. Handles density, reference visibility, and the
-   very-dense tier for long supplication sections.
+   and day-to-day swaps. Font size is now uniform regardless of length;
+   long sections simply flow vertically within the scrollable stage.
    ========================================================================= */
 
 import { LIMITS, TIMING } from './config.js';
@@ -23,13 +23,6 @@ export function createVerseView(
   });
 
   let currentVerse = null;
-
-  function densityFor(wordCount) {
-    if (wordCount >= LIMITS.DENSITY_VERY_DENSE) return 'very-dense';
-    if (wordCount >= LIMITS.DENSITY_DENSE) return 'dense';
-    if (wordCount <= LIMITS.DENSITY_SPARSE) return 'sparse';
-    return 'normal';
-  }
 
   function renderRef(verse) {
     if (!refEl) return;
@@ -75,9 +68,9 @@ export function createVerseView(
     }
 
     verseEl.dataset.state = 'idle';
-    arabicEl.dataset.density = densityFor(
-      verse.words ? verse.words.length : 0
-    );
+    
+    // We no longer set a 'density' attribute, ensuring the font size 
+    // remains consistently large and natural.
 
     wordLayer.build(verse);
     renderRef(verse);
@@ -111,13 +104,9 @@ export function createVerseView(
     verseEl.dataset.state = state;
   }
 
-  function handleResize() {
-    if (!currentVerse) return;
-    const count = currentVerse.words ? currentVerse.words.length : 0;
-    arabicEl.dataset.density = densityFor(count);
-  }
-
-  on(window, 'resize', handleResize, { passive: true });
+  on(window, 'resize', () => {
+    // No font-size recalculation needed on resize anymore.
+  }, { passive: true });
 
   return {
     render,
