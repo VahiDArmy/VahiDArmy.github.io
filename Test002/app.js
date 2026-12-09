@@ -224,8 +224,8 @@
       const now = ctx.currentTime;
 
       // Soft but shocking transient
-      this.tone(2000, 0.05, "square", 0.08, 0);
-      this.tone(150, 0.1, "sawtooth", 0.1, 0);
+      this.tone(2000, 0.05, "square", 0.04, 0);
+      this.tone(150, 0.1, "sawtooth", 0.05, 0);
 
       // Distortion node
       const dist = ctx.createWaveShaper();
@@ -244,7 +244,7 @@
       filter.frequency.exponentialRampToValueAtTime(300, now + 1.2);
 
       const master = ctx.createGain();
-      master.gain.value = 0.25; // Lowered master volume significantly
+      master.gain.value = 0.15; // Lowered master volume significantly
 
       dist.connect(filter);
       filter.connect(master);
@@ -262,7 +262,7 @@
           now + 1.1
         );
         g.gain.setValueAtTime(0, now);
-        g.gain.linearRampToValueAtTime(0.04, now + 0.05); // Lowered gain
+        g.gain.linearRampToValueAtTime(0.02, now + 0.05); // Lowered gain
         g.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
         osc.connect(g);
         g.connect(dist);
@@ -276,7 +276,7 @@
       rumble.type = "sine";
       rumble.frequency.setValueAtTime(40, now);
       rumble.frequency.exponentialRampToValueAtTime(25, now + 1.1);
-      rg.gain.setValueAtTime(0.15, now); // Lowered gain
+      rg.gain.setValueAtTime(0.1, now); // Lowered gain
       rg.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
       rumble.connect(rg);
       rg.connect(ctx.destination);
@@ -510,13 +510,15 @@
     const q = state.query.trim();
     const rows = state.filtered;
 
+    // Ensure both states are explicitly hidden first
+    el.loadingState.hidden = true;
+    el.emptyState.hidden = true;
+
     if (!rows.length) {
       el.tbody.innerHTML = "";
       el.emptyState.hidden = false;
       return;
     }
-
-    el.emptyState.hidden = true;
 
     const html = rows
       .map((item, idx) => {
