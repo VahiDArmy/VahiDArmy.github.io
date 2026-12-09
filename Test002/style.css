@@ -137,6 +137,21 @@ input::placeholder {
   opacity: 1;
 }
 
+/* Fix Browser Autofill Styling */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset !important;
+  -webkit-text-fill-color: var(--text) !important;
+  transition: background-color 5000s ease-in-out 0s;
+  caret-color: var(--text);
+}
+
+.field-floating input:focus:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-2) inset !important;
+}
+
 a {
   color: var(--accent);
   text-decoration: none;
@@ -299,6 +314,9 @@ a {
 
 .btn-block {
   width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  font-size: 15px;
 }
 
 .icon-btn {
@@ -352,7 +370,7 @@ a {
   z-index: 100;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: 20px;
   background:
     radial-gradient(ellipse at 50% 30%, rgba(167, 139, 250, 0.08), transparent 60%),
     var(--bg);
@@ -362,7 +380,7 @@ a {
 .login-card {
   width: 100%;
   max-width: 380px;
-  padding: 40px 32px 28px;
+  padding: 36px 28px 28px;
   background: linear-gradient(180deg, rgba(20, 20, 30, 0.9), rgba(12, 12, 20, 0.85));
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-xl);
@@ -389,19 +407,18 @@ a {
 
 .login-brand {
   text-align: center;
-  font-size: 34px;
-  margin-bottom: 32px;
+  margin-bottom: 28px;
 }
 
 .login-glitch {
-  font-size: 34px;
+  font-size: 32px;
   letter-spacing: 0.02em;
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .field {
@@ -410,8 +427,8 @@ a {
 
 .field-floating input {
   width: 100%;
-  height: 52px;
-  padding: 20px 16px 8px;
+  height: 58px;
+  padding: 26px 16px 8px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
@@ -420,6 +437,7 @@ a {
   transition: border-color 0.2s var(--ease-out),
               background-color 0.2s var(--ease-out),
               box-shadow 0.2s var(--ease-out);
+  direction: rtl;
 }
 
 .field-floating input:focus {
@@ -442,7 +460,7 @@ a {
 
 .field-floating input:focus + label,
 .field-floating input:not(:placeholder-shown) + label {
-  top: 14px;
+  top: 8px;
   transform: translateY(0);
   font-size: 11px;
   color: var(--accent);
@@ -467,9 +485,9 @@ a {
 /* Button spinner */
 .btn-spinner {
   display: none;
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(0, 0, 0, 0.25);
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(0, 0, 0, 0.25);
   border-top-color: #0b0712;
   border-radius: 50%;
   animation: spin 0.65s linear infinite;
@@ -1351,6 +1369,19 @@ body.shake {
 @media (max-width: 700px) {
   .main {
     padding: 16px 12px 40px;
+  }
+
+  .login-card {
+    padding: 28px 20px 20px;
+  }
+
+  .login-glitch {
+    font-size: 28px;
+  }
+
+  .field-floating input {
+    height: 54px;
+    padding: 24px 14px 8px;
   }
 
   .table,
