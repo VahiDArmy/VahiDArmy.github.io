@@ -200,24 +200,22 @@
     playGood() {
       const ctx = this.ensure();
       if (!ctx) return;
-      // Bright ascending arpeggio: C5 - E5 - G5 - C6
-      this.tone(523.25, 0.18, "sine", 0.16, 0.0);
-      this.tone(659.25, 0.18, "sine", 0.15, 0.08);
-      this.tone(783.99, 0.22, "sine", 0.14, 0.16);
-      this.tone(1046.5, 0.5, "sine", 0.13, 0.24);
-      // airy shimmer
-      this.tone(1567.98, 0.4, "triangle", 0.04, 0.24);
+      // Bright ascending arpeggio
+      this.tone(523.25, 0.18, "sine", 0.12, 0.0);
+      this.tone(659.25, 0.18, "sine", 0.11, 0.08);
+      this.tone(783.99, 0.22, "sine", 0.10, 0.16);
+      this.tone(1046.5, 0.5, "sine", 0.09, 0.24);
+      this.tone(1567.98, 0.4, "triangle", 0.03, 0.24);
     },
 
     playBad() {
       const ctx = this.ensure();
       if (!ctx) return;
-      // Muted descending minor: G4 - E4 - C4
-      this.tone(392.0, 0.22, "triangle", 0.14, 0.0);
-      this.tone(329.63, 0.26, "triangle", 0.13, 0.12);
-      this.tone(261.63, 0.5, "triangle", 0.11, 0.26);
-      // low undertone
-      this.tone(130.81, 0.6, "sine", 0.06, 0.12);
+      // Muted descending minor
+      this.tone(392.0, 0.22, "triangle", 0.10, 0.0);
+      this.tone(329.63, 0.26, "triangle", 0.09, 0.12);
+      this.tone(261.63, 0.5, "triangle", 0.08, 0.26);
+      this.tone(130.81, 0.6, "sine", 0.04, 0.12);
     },
 
     playAwful() {
@@ -225,81 +223,60 @@
       if (!ctx) return;
       const now = ctx.currentTime;
 
+      // Soft but shocking transient
+      this.tone(2000, 0.05, "square", 0.08, 0);
+      this.tone(150, 0.1, "sawtooth", 0.1, 0);
+
       // Distortion node
       const dist = ctx.createWaveShaper();
       const curve = new Float32Array(2048);
       for (let i = 0; i < 2048; i++) {
         const x = (i * 2) / 2048 - 1;
-        curve[i] = ((Math.PI + 120) * x) / (Math.PI + 120 * Math.abs(x));
+        curve[i] = ((Math.PI + 80) * x) / (Math.PI + 80 * Math.abs(x));
       }
       dist.curve = curve;
       dist.oversample = "4x";
 
-      // Highpass to tame bass mud
-      const hp = ctx.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.value = 120;
+      // Filter to reduce harshness
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(800, now);
+      filter.frequency.exponentialRampToValueAtTime(300, now + 1.2);
 
       const master = ctx.createGain();
-      master.gain.value = 0.6;
+      master.gain.value = 0.25; // Lowered master volume significantly
 
-      dist.connect(hp);
-      hp.connect(master);
+      dist.connect(filter);
+      filter.connect(master);
       master.connect(ctx.destination);
 
       // Dissonant cluster of sawtooth oscillators
-      const cluster = [185, 196, 277, 294, 370];
+      const cluster = [140, 150, 210, 230];
       cluster.forEach((freq, i) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = "sawtooth";
         osc.frequency.setValueAtTime(freq, now);
         osc.frequency.exponentialRampToValueAtTime(
-          freq * (i % 2 === 0 ? 0.55 : 1.9),
+          freq * (i % 2 === 0 ? 0.5 : 1.5),
           now + 1.1
         );
         g.gain.setValueAtTime(0, now);
-        g.gain.linearRampToValueAtTime(0.09, now + 0.03);
-        g.gain.setValueAtTime(0.09, now + 0.7);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+        g.gain.linearRampToValueAtTime(0.04, now + 0.05); // Lowered gain
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
         osc.connect(g);
         g.connect(dist);
         osc.start(now);
         osc.stop(now + 1.3);
       });
 
-      // Noise burst through resonant bandpass
-      const bufLen = Math.floor(ctx.sampleRate * 1.1);
-      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < bufLen; i++) {
-        data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
-      }
-      const noise = ctx.createBufferSource();
-      noise.buffer = buf;
-
-      const bp = ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(2200, now);
-      bp.frequency.exponentialRampToValueAtTime(900, now + 1.0);
-      bp.Q.value = 6;
-
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.35, now);
-      ng.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
-
-      noise.connect(bp);
-      bp.connect(ng);
-      ng.connect(dist);
-      noise.start(now);
-
       // Low rumble
       const rumble = ctx.createOscillator();
       const rg = ctx.createGain();
       rumble.type = "sine";
-      rumble.frequency.setValueAtTime(48, now);
-      rumble.frequency.exponentialRampToValueAtTime(28, now + 1.1);
-      rg.gain.setValueAtTime(0.25, now);
+      rumble.frequency.setValueAtTime(40, now);
+      rumble.frequency.exponentialRampToValueAtTime(25, now + 1.1);
+      rg.gain.setValueAtTime(0.15, now); // Lowered gain
       rg.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
       rumble.connect(rg);
       rg.connect(ctx.destination);
@@ -390,12 +367,10 @@
           setLoginMode("signin");
           return;
         }
-        // Session auto-set
       } else {
         const { error } = await sb.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
-      // onAuthStateChange will handle UI transition
     } catch (err) {
       const msg = translateAuthError(err);
       showLoginError(msg);
@@ -445,21 +420,26 @@
     el.loadingState.hidden = false;
     el.emptyState.hidden = true;
 
-    const { data, error } = await sb
-      .from(TABLE)
-      .select("*")
-      .order("created_at", { ascending: false });
+    try {
+      const { data, error } = await sb
+        .from(TABLE)
+        .select("*")
+        .order("created_at", { ascending: false });
 
-    el.loadingState.hidden = true;
-
-    if (error) {
-      console.error(error);
-      showToast("خطا در بارگذاری", true);
+      if (error) {
+        console.error(error);
+        showToast("خطا در بارگذاری", true);
+        state.items = [];
+      } else {
+        state.items = data || [];
+      }
+    } catch (err) {
+      console.error(err);
       state.items = [];
-    } else {
-      state.items = data || [];
+    } finally {
+      el.loadingState.hidden = true;
+      applyFilter();
     }
-    applyFilter();
   }
 
   async function createItem(payload) {
@@ -808,8 +788,7 @@
       }
       listEl.innerHTML = filtered
         .map((val, i) => {
-          const v = el === undefined ? val : val;
-          return `<button type="button" class="combobox-option" data-idx="${i}">${escapeHtml(v)}</button>`;
+          return `<button type="button" class="combobox-option" data-idx="${i}">${escapeHtml(val)}</button>`;
         })
         .join("");
       listEl.hidden = false;
