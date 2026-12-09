@@ -55,22 +55,6 @@
     0 0 30px var(--glow-mid),
     0 0 68px var(--glow-outer);
   filter: drop-shadow(0 0 14px rgba(242, 220, 164, 0.36));
-  animation: wordPulse 2.6s var(--e-inout) infinite;
-}
-
-@keyframes wordPulse {
-  0%, 100% {
-    text-shadow:
-      0 0 10px var(--glow-core),
-      0 0 26px var(--glow-mid),
-      0 0 58px var(--glow-outer);
-  }
-  50% {
-    text-shadow:
-      0 0 16px var(--glow-core),
-      0 0 42px var(--glow-mid),
-      0 0 92px var(--glow-outer);
-  }
 }
 
 /* ---- Underline sweep ---------------------------------------------------- */
@@ -212,9 +196,6 @@
 @media (prefers-reduced-motion: reduce) {
   .word.is-glitching .word__slice,
   .word.is-glitching .word__glyph {
-    animation: none !important;
-  }
-  .word.is-active {
     animation: none !important;
   }
 }
