@@ -428,7 +428,7 @@ a {
 .field-floating input {
   width: 100%;
   height: 58px;
-  padding: 26px 16px 8px;
+  padding: 24px 16px 8px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 12px;
@@ -438,6 +438,13 @@ a {
               background-color 0.2s var(--ease-out),
               box-shadow 0.2s var(--ease-out);
   direction: rtl;
+}
+
+/* Force LTR text for Email and Password */
+#login-email,
+#login-password {
+  direction: ltr;
+  text-align: left;
 }
 
 .field-floating input:focus {

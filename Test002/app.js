@@ -21,9 +21,9 @@
   /* CONSTANTS                                                          */
   /* ------------------------------------------------------------------ */
   const RATINGS = {
-    good: { emoji: "\u{1F924}", label: "خوب", cls: "good" },
-    bad: { emoji: "\u{1F62E}\u200D\u{1F4A8}", label: "بد", cls: "bad" },
-    awful: { emoji: "\u2620\uFE0F", label: "افتضاح", cls: "awful" },
+    good: { emoji: "\u{1F525}", label: "خوب", cls: "good" }, // 🔥
+    bad: { emoji: "\u{1F44E}", label: "بد", cls: "bad" }, // 👎
+    awful: { emoji: "\u{1F480}", label: "افتضاح", cls: "awful" }, // 💀
   };
 
   const FA_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
