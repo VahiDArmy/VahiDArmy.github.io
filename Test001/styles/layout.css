@@ -1,7 +1,6 @@
 /* =========================================================================
    layout.css — topbar, stage, structural rhythm.
-   Stage is flex (not grid) so that very long supplication sections can
-   scroll from the top instead of being clipped by the viewport.
+   Adds the copy button next to the day index.
    ========================================================================= */
 
 /* ---- Topbar ------------------------------------------------------------- */
@@ -63,6 +62,37 @@
   opacity: 0.85;
 }
 
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  pointer-events: auto;
+}
+
+.topbar__copy {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ink-faint);
+  transition: color var(--t-base) var(--e-out), transform var(--t-base) var(--e-spring);
+}
+
+.topbar__copy:hover {
+  color: var(--gold-lift);
+  transform: scale(1.1);
+}
+
+.topbar__copy.copied {
+  color: var(--teal-lift);
+}
+
+.topbar__copy svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.5;
+}
+
 .topbar__index {
   display: flex;
   align-items: center;
@@ -103,8 +133,6 @@
 }
 
 /* ---- Stage -------------------------------------------------------------- */
-/* Flex column + margin:auto on the child gives us "centered when it fits,
-   scrolls from the top when it doesn't" without clipping the top.         */
 
 .stage {
   position: relative;

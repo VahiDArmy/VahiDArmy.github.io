@@ -1,5 +1,7 @@
 /* =========================================================================
    word.css — interactive word tokens, glow, glitch, selection.
+   Adds user-select: none to the glitch layers so native copying 
+   doesn't produce duplicated text.
    ========================================================================= */
 
 .word {
@@ -23,7 +25,9 @@
   z-index: 2;
   display: inline-block;
   transition: inherit;
-  text-shadow: inherit; /* Ensures the inner span receives the glow */
+  text-shadow: inherit;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 /* ---- Hover -------------------------------------------------------------- */
@@ -47,9 +51,6 @@
 }
 
 /* ---- Active ------------------------------------------------------------- */
-/* Added :hover to the selector to override the mobile "hover: none" reset 
-   in responsive.css. Removed the filter property which clips text-shadow 
-   on mobile browsers. Static glow is now permanently bright. */
 
 .word.is-active,
 .word.is-active:hover {
@@ -103,6 +104,8 @@
   white-space: nowrap;
   color: inherit;
   text-shadow: none;
+  user-select: none; /* Prevents native copy from grabbing duplicates */
+  -webkit-user-select: none;
 }
 
 .word.is-glitching .word__slice--a {

@@ -1,5 +1,6 @@
 /* =========================================================================
    words.js — token construction, selection, glow, glitch, keyboard traversal.
+   Adds physical space characters between words so native copy works perfectly.
    ========================================================================= */
 
 import { TIMING } from './config.js';
@@ -47,6 +48,13 @@ export function createWordLayer(container, { onSelect, onDeselect }) {
       if (!word.tr && !word.tl) span.dataset.void = 'true';
 
       container.appendChild(span);
+      
+      // Add a physical space node so the browser's native copy 
+      // grabs spaces correctly between words.
+      if (i < words.length - 1) {
+        container.appendChild(document.createTextNode(' '));
+      }
+
       tokens.push({ el: span, data: word, index: i });
     });
 

@@ -1,5 +1,6 @@
 /* =========================================================================
    app.js — bootstrap. Wires everything together.
+   Adds copy button logic.
    ========================================================================= */
 
 import {
@@ -55,6 +56,7 @@ const dockEl = el('#dock');
 const backdropCanvas = el('#backdrop');
 const flashEl = el('#flash');
 const haloEl = el('#halo');
+const copyBtn = el('#copy-btn');
 
 /* ---- Services ----------------------------------------------------------- */
 
@@ -155,6 +157,55 @@ const dock = createDock(dockEl, {
   onNext: () => goToOffset(offset + 1),
   onToday: () => goToOffset(0),
 });
+
+/* ---- Copy Logic --------------------------------------------------------- */
+
+function initCopy() {
+  if (!copyBtn) return;
+
+  on(copyBtn, 'click', async () => {
+    const current = verseView.getCurrent();
+    if (!current || !current.arabic) return;
+
+    const textToCopy = current.arabic;
+
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      indicateCopySuccess();
+    } catch (err) {
+      // Fallback for non-secure contexts or older browsers
+      const ta = document.createElement('textarea');
+      ta.value = textToCopy;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        indicateCopySuccess();
+      } catch (e) {
+        // Ignore
+      }
+      document.body.removeChild(ta);
+    }
+  });
+}
+
+function indicateCopySuccess() {
+  const iconCopy = copyBtn.querySelector('.icon-copy');
+  const iconCheck = copyBtn.querySelector('.icon-check');
+  if (!iconCopy || !iconCheck) return;
+
+  iconCopy.style.display = 'none';
+  iconCheck.style.display = 'block';
+  copyBtn.classList.add('copied');
+
+  setTimeout(() => {
+    iconCopy.style.display = 'block';
+    iconCheck.style.display = 'none';
+    copyBtn.classList.remove('copied');
+  }, 2000);
+}
 
 /* ---- Flash -------------------------------------------------------------- */
 
@@ -325,6 +376,7 @@ on(document, 'visibilitychange', () => {
 initHalo();
 initKeyboard();
 initRollover();
+initCopy();
 
 store.subscribe((state, changed) => {
   if (changed && changed.keys && changed.keys.includes('verse')) {

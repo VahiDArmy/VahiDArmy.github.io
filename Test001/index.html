@@ -58,9 +58,21 @@
       <span class="topbar__rule-line"></span>
     </div>
 
-    <div class="topbar__index">
-      <span class="topbar__index-num" id="day-index">٠٠٠</span>
-      <span class="topbar__index-bar"><i id="day-progress"></i></span>
+    <div class="topbar__actions">
+      <button class="topbar__copy" id="copy-btn" type="button" aria-label="&#8288;">
+        <svg class="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </button>
+
+      <div class="topbar__index">
+        <span class="topbar__index-num" id="day-index">٠٠٠</span>
+        <span class="topbar__index-bar"><i id="day-progress"></i></span>
+      </div>
     </div>
   </header>
 
