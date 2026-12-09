@@ -781,14 +781,19 @@ a {
 .row-awful:hover { border-color: var(--awful); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), 0 0 15px var(--awful-glow); }
 
 .table tbody tr td {
-  padding: 8px 12px; /* Compact padding */
+  padding: 8px 12px;
   font-size: 13px;
   vertical-align: middle;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: text-shadow 0.2s var(--ease-out);
+}
+
+/* Override for seller column to allow glow bleeding */
+.table tbody tr td.cell-seller {
+  overflow: visible;
+  white-space: normal;
 }
 
 .table tbody tr td:first-child {
@@ -822,70 +827,74 @@ a {
 /* NEON GLOW + GLITCH ON SELLER                              */
 /* ========================================================= */
 
-.table tbody tr td.cell-seller {
+.neon-text {
+  display: inline-block;
   font-weight: 700;
   font-size: 13px;
-  /* Base glitch animation */
-  animation: text-glitch 4s infinite linear alternate-reverse;
+  padding: 2px 4px;
+  border-radius: 6px;
+  /* Jitter animation without clip-path to prevent box artifact */
+  animation: neon-jitter 4s infinite linear alternate-reverse;
 }
 
 /* GOOD -> GOLD */
-.row-good td.cell-seller {
+.row-good .neon-text {
   color: #fff;
   text-shadow: 
     0 0 2px #fff,
-    0 0 5px #fff,
-    0 0 10px var(--good),
-    0 0 20px var(--good),
-    0 0 40px var(--good);
-  animation: neon-flicker-gold 2s infinite alternate, text-glitch 3s infinite;
+    0 0 4px #fff,
+    0 0 8px var(--good),
+    0 0 12px var(--good),
+    0 0 20px var(--good); /* Reduced blur from 40 to 20 */
+  animation: neon-flicker-gold 2.5s infinite alternate, neon-jitter 4s infinite;
 }
 
 /* BAD -> AMBER */
-.row-bad td.cell-seller {
+.row-bad .neon-text {
   color: #fff;
   text-shadow: 
     0 0 2px #fff,
-    0 0 5px #fff,
-    0 0 10px var(--bad),
-    0 0 20px var(--bad),
-    0 0 40px var(--bad);
-  animation: neon-flicker-amber 2s infinite alternate, text-glitch 3s infinite;
+    0 0 4px #fff,
+    0 0 8px var(--bad),
+    0 0 12px var(--bad),
+    0 0 20px var(--bad);
+  animation: neon-flicker-amber 2.5s infinite alternate, neon-jitter 4s infinite;
 }
 
 /* AWFUL -> RED */
-.row-awful td.cell-seller {
+.row-awful .neon-text {
   color: #fff;
   text-shadow: 
     0 0 2px #fff,
-    0 0 5px #fff,
-    0 0 10px var(--awful),
-    0 0 20px var(--awful),
-    0 0 40px var(--awful);
-  animation: neon-flicker-red 2s infinite alternate, text-glitch 3s infinite;
+    0 0 4px #fff,
+    0 0 8px var(--awful),
+    0 0 12px var(--awful),
+    0 0 20px var(--awful);
+  animation: neon-flicker-red 2.5s infinite alternate, neon-jitter 4s infinite;
 }
 
 @keyframes neon-flicker-gold {
-  0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 10px var(--good), 0 0 20px var(--good), 0 0 40px var(--good); }
-  20%, 24%, 55% { opacity: 0.8; text-shadow: none; }
+  0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; }
+  20%, 24%, 55% { opacity: 0.6; }
 }
 
 @keyframes neon-flicker-amber {
-  0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 10px var(--bad), 0 0 20px var(--bad), 0 0 40px var(--bad); }
-  20%, 24%, 55% { opacity: 0.8; text-shadow: none; }
+  0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; }
+  20%, 24%, 55% { opacity: 0.6; }
 }
 
 @keyframes neon-flicker-red {
-  0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 10px var(--awful), 0 0 20px var(--awful), 0 0 40px var(--awful); }
-  20%, 24%, 55% { opacity: 0.8; text-shadow: none; }
+  0%, 18%, 22%, 25%, 53%, 57%, 100% { opacity: 1; }
+  20%, 24%, 55% { opacity: 0.6; }
 }
 
-@keyframes text-glitch {
-  0%, 88%, 100% { transform: translate(0); clip-path: inset(0 0 0 0); }
-  89% { transform: translate(-2px, 1px); clip-path: inset(20% 0 60% 0); }
-  90% { transform: translate(2px, -1px); clip-path: inset(80% 0 5% 0); }
-  91% { transform: translate(-1px, -1px); clip-path: inset(10% 0 70% 0); }
-  92% { transform: translate(1px, 1px); clip-path: inset(50% 0 20% 0); }
+/* Subtle jitter instead of slice glitch */
+@keyframes neon-jitter {
+  0%, 91%, 100% { transform: translate(0, 0); }
+  92% { transform: translate(-1px, 0); }
+  93% { transform: translate(1px, 0); }
+  94% { transform: translate(0, -1px); }
+  95% { transform: translate(0, 1px); }
 }
 
 /* ========================================================= */
@@ -910,29 +919,22 @@ a {
 .row-bad .cell-rating .emoji { filter: drop-shadow(0 0 10px var(--bad-glow)); }
 .row-awful .cell-rating .emoji { filter: drop-shadow(0 0 10px var(--awful-glow)); }
 
-/* Highlight matched term with Neon glow */
+/* Highlight matched term with Neon glow (No box) */
 .hl {
   position: relative;
   color: #fff;
-  background: rgba(167, 139, 250, 0.2);
-  padding: 0 4px;
-  border-radius: 4px;
+  background: transparent; /* Removed box */
+  padding: 0 2px;
+  border-bottom: 1px solid var(--accent);
+  border-radius: 0;
   text-shadow: 0 0 8px #fff, 0 0 16px var(--accent);
-  box-shadow: 0 0 10px rgba(167, 139, 250, 0.3);
-  animation: hl-neon 1.5s ease-in-out infinite alternate, glitch-anim 4s infinite;
+  box-shadow: 0 4px 10px -4px rgba(167, 139, 250, 0.4);
+  animation: hl-neon 1.5s ease-in-out infinite alternate;
 }
 
 @keyframes hl-neon {
-  0% { box-shadow: 0 0 8px rgba(167, 139, 250, 0.3); text-shadow: 0 0 8px #fff, 0 0 12px var(--accent); }
-  100% { box-shadow: 0 0 16px rgba(167, 139, 250, 0.8); text-shadow: 0 0 12px #fff, 0 0 24px var(--accent); }
-}
-
-@keyframes glitch-anim {
-  0%, 88%, 100% { clip-path: inset(0 0 0 0); }
-  89% { clip-path: inset(20% 0 60% 0); }
-  90% { clip-path: inset(80% 0 5% 0); transform: translateX(2px); }
-  91% { clip-path: inset(10% 0 70% 0); transform: translateX(-2px); }
-  92% { clip-path: inset(0 0 0 0); }
+  0% { text-shadow: 0 0 6px #fff, 0 0 12px var(--accent); border-color: rgba(167, 139, 250, 0.4); }
+  100% { text-shadow: 0 0 10px #fff, 0 0 24px var(--accent); border-color: var(--accent); }
 }
 
 /* Empty */
@@ -1127,6 +1129,7 @@ a {
   text-shadow: none;
   color: inherit;
   animation: none;
+  border-bottom: none;
 }
 
 .combobox-empty {
@@ -1566,7 +1569,6 @@ body.shake {
     border-radius: 0 !important;
     white-space: normal;
     overflow: visible;
-    text-overflow: clip;
   }
 
   .cell-title {
@@ -1602,18 +1604,23 @@ body.shake {
   .cell-platform::before { content: "پلتفرم · "; color: var(--text-4); }
   .cell-seller::before { content: "فروشنده · "; color: var(--text-4); text-shadow: none; animation: none; }
 
+  .neon-text {
+    padding: 0;
+    font-size: 12px;
+  }
+
   /* Mobile neon adjustments */
-  .row-good td.cell-seller {
-    text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 10px var(--good), 0 0 15px var(--good);
-    animation: neon-flicker-gold 2s infinite alternate;
+  .row-good .neon-text {
+    text-shadow: 0 0 2px #fff, 0 0 5px var(--good), 0 0 10px var(--good);
+    animation: neon-flicker-gold 2s infinite alternate, neon-jitter 3s infinite;
   }
-  .row-bad td.cell-seller {
-    text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 10px var(--bad), 0 0 15px var(--bad);
-    animation: neon-flicker-amber 2s infinite alternate;
+  .row-bad .neon-text {
+    text-shadow: 0 0 2px #fff, 0 0 5px var(--bad), 0 0 10px var(--bad);
+    animation: neon-flicker-amber 2s infinite alternate, neon-jitter 3s infinite;
   }
-  .row-awful td.cell-seller {
-    text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 10px var(--awful), 0 0 15px var(--awful);
-    animation: neon-flicker-red 2s infinite alternate;
+  .row-awful .neon-text {
+    text-shadow: 0 0 2px #fff, 0 0 5px var(--awful), 0 0 10px var(--awful);
+    animation: neon-flicker-red 2s infinite alternate, neon-jitter 3s infinite;
   }
 
   .cell-rating {

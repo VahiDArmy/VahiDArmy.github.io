@@ -525,7 +525,11 @@
         const meta = RATINGS[item.rating] || RATINGS.good;
         const title = q ? highlightMatch(item.title, q) : escapeHtml(item.title);
         const platform = q ? highlightMatch(item.platform, q) : escapeHtml(item.platform);
-        const seller = q ? highlightMatch(item.seller, q) : escapeHtml(item.seller);
+        
+        // Wrap seller in .neon-text span for smooth glow
+        const rawSeller = q ? highlightMatch(item.seller, q) : escapeHtml(item.seller);
+        const seller = `<span class="neon-text">${rawSeller}</span>`;
+        
         const date = toJalali(item.created_at);
 
         return `<tr class="row-${meta.cls}" data-id="${item.id}" style="animation-delay:${Math.min(
