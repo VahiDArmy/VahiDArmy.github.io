@@ -13,7 +13,6 @@
   transition:
     color var(--t-base) var(--e-out),
     text-shadow var(--t-base) var(--e-out),
-    filter var(--t-base) var(--e-out),
     transform var(--t-fast) var(--e-out);
   -webkit-tap-highlight-color: transparent;
   will-change: transform, text-shadow;
@@ -24,6 +23,7 @@
   z-index: 2;
   display: inline-block;
   transition: inherit;
+  text-shadow: inherit; /* Ensures the inner span receives the glow */
 }
 
 /* ---- Hover -------------------------------------------------------------- */
@@ -47,14 +47,18 @@
 }
 
 /* ---- Active ------------------------------------------------------------- */
+/* Added :hover to the selector to override the mobile "hover: none" reset 
+   in responsive.css. Removed the filter property which clips text-shadow 
+   on mobile browsers. Static glow is now permanently bright. */
 
-.word.is-active {
+.word.is-active,
+.word.is-active:hover {
   color: var(--gold-lift);
   text-shadow:
     0 0 12px var(--glow-core),
-    0 0 30px var(--glow-mid),
-    0 0 68px var(--glow-outer);
-  filter: drop-shadow(0 0 14px rgba(242, 220, 164, 0.36));
+    0 0 32px var(--glow-mid),
+    0 0 64px var(--glow-outer),
+    0 0 96px rgba(216, 178, 106, 0.25);
 }
 
 /* ---- Underline sweep ---------------------------------------------------- */
@@ -79,7 +83,8 @@
   opacity: 0.6;
 }
 
-.word.is-active::after {
+.word.is-active::after,
+.word.is-active:hover::after {
   transform: scaleX(1);
   opacity: 0.95;
 }
