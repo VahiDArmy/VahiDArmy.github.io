@@ -40,6 +40,64 @@
 }
 
 /* =========================================================================
+   WORD SELECTION (Intense Glitch & Glow)
+   ========================================================================= */
+
+.word.is-active {
+  color: var(--gold-lift);
+  text-shadow: 
+    0 0 10px var(--glow-core),
+    0 0 20px var(--gold),
+    0 0 40px var(--glow-mid),
+    0 0 60px rgba(212, 105, 127, 0.6);
+  transform: scale(1.22) translateY(-2px);
+  z-index: 50;
+  transition: transform 0.3s var(--e-spring), text-shadow 0.3s var(--e-out), color 0.3s var(--e-out);
+}
+
+/* Override the default glitch to be intense and chaotic */
+.word.is-glitching .word__slice--a {
+  opacity: 1;
+  color: var(--glitch-a);
+  animation: intenseSliceA 200ms steps(3, end) infinite;
+}
+
+.word.is-glitching .word__slice--b {
+  opacity: 1;
+  color: var(--glitch-b);
+  animation: intenseSliceB 200ms steps(3, end) infinite;
+}
+
+.word.is-glitching .word__glyph {
+  animation: intenseGlyphSplit 200ms steps(3, end) infinite;
+}
+
+@keyframes intenseSliceA {
+  0%   { clip-path: inset(10% 0 60% 0); transform: translate3d(-8px, 0, 0); }
+  25%  { clip-path: inset(50% 0 20% 0); transform: translate3d(10px, 0, 0); }
+  50%  { clip-path: inset(30% 0 40% 0); transform: translate3d(-12px, 0, 0); }
+  75%  { clip-path: inset(70% 0 5% 0);  transform: translate3d(8px, 0, 0); }
+  100% { clip-path: inset(5% 0 80% 0);  transform: translate3d(-10px, 0, 0); }
+}
+
+@keyframes intenseSliceB {
+  0%   { clip-path: inset(60% 0 10% 0); transform: translate3d(8px, 0, 0); }
+  25%  { clip-path: inset(20% 0 50% 0); transform: translate3d(-10px, 0, 0); }
+  50%  { clip-path: inset(40% 0 30% 0); transform: translate3d(12px, 0, 0); }
+  75%  { clip-path: inset(5% 0 70% 0);  transform: translate3d(-8px, 0, 0); }
+  100% { clip-path: inset(80% 0 5% 0);  transform: translate3d(10px, 0, 0); }
+}
+
+@keyframes intenseGlyphSplit {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  25%  { transform: translate3d(3px, -1.5px, 0) scale(1.02); }
+  50%  { transform: translate3d(-3px, 1.5px, 0) scale(0.98); }
+  75%  { transform: translate3d(4px, 0, 0) scale(1.01); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+
+/* =========================================================================
    POPUP REDESIGN (Tab Bar)
    ========================================================================= */
 
