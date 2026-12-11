@@ -2,12 +2,18 @@
    verse.js — orchestration for rendering one section ("verse") at a time,
    and day-to-day swaps. Font size is now uniform regardless of length;
    long sections simply flow vertically within the scrollable stage.
+   Resets the stage scroll on swap so the new verse always starts at top.
    ========================================================================= */
 
-import { LIMITS, TIMING } from './config.js';
+import { TIMING } from './config.js';
 import { createWordLayer } from './words.js';
 import { toArabicDigits, wait, prefersReducedMotion } from './utils.js';
 import { clear, create, on } from './dom.js';
+
+function resetStageScroll() {
+  const stage = document.getElementById('stage');
+  if (stage) stage.scrollTop = 0;
+}
 
 export function createVerseView(
   { verseEl, arabicEl, refEl },
@@ -68,9 +74,6 @@ export function createVerseView(
     }
 
     verseEl.dataset.state = 'idle';
-    
-    // We no longer set a 'density' attribute, ensuring the font size 
-    // remains consistently large and natural.
 
     wordLayer.build(verse);
     renderRef(verse);
@@ -85,6 +88,7 @@ export function createVerseView(
 
   async function swap(verse, { animate = true } = {}) {
     if (!animate || prefersReducedMotion()) {
+      resetStageScroll();
       render(verse, { animate: false });
       return;
     }
@@ -93,6 +97,7 @@ export function createVerseView(
     verseEl.dataset.state = 'leaving';
     await wait(TIMING.DAY_SWEEP * 0.55);
 
+    resetStageScroll();
     render(verse, { animate: false });
     verseEl.dataset.state = 'entering';
 
@@ -104,9 +109,7 @@ export function createVerseView(
     verseEl.dataset.state = state;
   }
 
-  on(window, 'resize', () => {
-    // No font-size recalculation needed on resize anymore.
-  }, { passive: true });
+  on(window, 'resize', () => {}, { passive: true });
 
   return {
     render,

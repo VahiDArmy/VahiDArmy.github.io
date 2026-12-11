@@ -1,7 +1,9 @@
 /* =========================================================================
    word.css — interactive word tokens, glow, glitch, selection.
-   Adds user-select: none to the glitch layers so native copying 
-   doesn't produce duplicated text.
+   Adds per-word scroll reveal for words below the fold: they start hidden
+   and animate in with the same wordRise feel as the user scrolls them into
+   view. In-viewport words are unaffected and still use the data-state="in"
+   stagger in verse.css.
    ========================================================================= */
 
 .word {
@@ -104,7 +106,7 @@
   white-space: nowrap;
   color: inherit;
   text-shadow: none;
-  user-select: none; /* Prevents native copy from grabbing duplicates */
+  user-select: none;
   -webkit-user-select: none;
 }
 
@@ -199,11 +201,40 @@
   opacity: 0.94;
 }
 
+/* =========================================================================
+   SCROLL REVEAL — words below the fold charge in one by one
+   as they enter the viewport. Mirrors wordRise via transitions so the
+   look matches the initial stagger exactly.
+   ========================================================================= */
+
+.word--scroll {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0) scale(0.96);
+  filter: blur(5px);
+  transition:
+    opacity 720ms var(--e-out),
+    transform 720ms var(--e-out),
+    filter 720ms var(--e-out);
+}
+
+.word--scroll.is-revealed {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
 /* ---- Reduced motion ----------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
   .word.is-glitching .word__slice,
   .word.is-glitching .word__glyph {
     animation: none !important;
+  }
+
+  .word--scroll {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
   }
 }

@@ -1,8 +1,8 @@
 /* =========================================================================
    verse.css — the frame, the arabic block, the rule, the reference.
-   Removed density-based font shrinking. The text now maintains a 
-   consistent, natural size, and relies on the scrollable stage for 
-   long sections.
+   The initial wordRise stagger now excludes words flagged as `word--scroll`
+   (below the fold), so those words charge in on their own as the user
+   scrolls them into view. In-viewport words keep the original stagger.
    ========================================================================= */
 
 .verse {
@@ -149,7 +149,7 @@
   transition: color var(--t-slow) var(--e-out);
 }
 
-.verse__arabic[data-state="in"] .word {
+.verse__arabic[data-state="in"] .word:not(.word--scroll) {
   animation: wordRise 720ms var(--e-out) both;
   animation-delay: calc(var(--i, 0) * 34ms);
 }
