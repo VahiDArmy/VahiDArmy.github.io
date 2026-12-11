@@ -1,13 +1,14 @@
 /* =========================================================================
    app.js — bootstrap. Wires everything together.
-   Adds copy button logic.
+   Uses a scrollable verse stream (one panel per day) instead of a single
+   swap target. Chrome, dock, copy, telemetry, and popup are unchanged
+   in spirit — they simply track the *active* panel of the stream.
    ========================================================================= */
 
 import {
   SUPABASE_URL,
   SUPABASE_KEY,
   TIMING,
-  CACHE_KEYS,
   DEBUG,
 } from './config.js';
 
@@ -17,10 +18,6 @@ import {
   wait,
   debounce,
   prefersReducedMotion,
-  toArabicDigits,
-  clamp,
-  readJSON,
-  writeJSON,
 } from './utils.js';
 
 import { el, on } from './dom.js';
@@ -29,9 +26,8 @@ import { createSupabase } from './supabase.js';
 import { loadContent } from './content.js';
 import { verseForDay, resolveDailyOverride, dayProgress } from './daily.js';
 import { createBackdrop } from './backdrop.js';
-import { createVerseView } from './verse.js';
+import { createVerseStream } from './verse-stream.js';
 import { createPopup } from './popup.js';
-import { createTranslationView } from './translation.js';
 import { createDock } from './dock.js';
 import { createTelemetry } from './telemetry.js';
 
@@ -40,14 +36,11 @@ if (DEBUG) console.__debug = true;
 /* ---- Elements ----------------------------------------------------------- */
 
 const appEl = el('#app');
-const verseEl = el('#verse');
-const arabicEl = el('#verse-arabic');
-const refEl = el('#verse-ref');
+const stageEl = el('#stage');
+const streamEl = el('#verse-stream');
+const templateEl = el('#verse-template');
 const dayIndexEl = el('#day-index');
 const dayProgressEl = el('#day-progress');
-const translationRoot = el('#translation');
-const translationToggle = el('#translation-toggle');
-const translationText = el('#translation-text');
 const popupEl = el('#popup');
 const popupArrow = el('#popup-arrow');
 const popupTl = el('#popup-tl');
@@ -65,26 +58,40 @@ const popup = createPopup(popupEl, popupArrow, popupTl, popupTr);
 const telemetry = createTelemetry(supabase);
 const backdrop = createBackdrop(backdropCanvas);
 
-const translation = createTranslationView(translationRoot, translationToggle, translationText);
-
-const verseView = createVerseView(
-  { verseEl, arabicEl, refEl },
-  {
-    onWordSelect: (word, node) => {
-      popup.show({ tr: word.tr, tl: word.tl }, node);
-    },
-    onWordDeselect: () => {
-      popup.hide();
-    },
-  }
-);
-
 /* ---- State -------------------------------------------------------------- */
 
 let verses = [];
 let baseSerial = daySerial(new Date());
-let offset = 0;
-let busy = false;
+let activePanel = null;
+
+/* ---- Stream ------------------------------------------------------------- */
+
+const stream = createVerseStream({
+  stageEl,
+  streamEl,
+  templateEl,
+  resolveByOffset: (offset) => verseForDay(verses, baseSerial + offset),
+  onWordSelect: (word, node) => {
+    popup.show({ tr: word.tr, tl: word.tl }, node);
+  },
+  onWordDeselect: () => {
+    popup.hide();
+  },
+  onActiveChange: (offset, resolved, panel) => {
+    activePanel = panel;
+    updateDayChrome(baseSerial + offset);
+    updateDockState();
+    store.set(
+      {
+        daySerial: baseSerial + offset,
+        verseIndex: resolved.index,
+        verse: resolved.verse,
+      },
+      { silent: true }
+    );
+    telemetry.record(resolved.verse, baseSerial + offset);
+  },
+});
 
 /* ---- UI sync ------------------------------------------------------------ */
 
@@ -100,62 +107,28 @@ function updateDayChrome(serial) {
 }
 
 function updateDockState() {
-  if (dock) dock.setAtToday(offset === 0);
+  if (dock) dock.setAtToday(stream.getCurrentOffset() === 0);
 }
 
-/* ---- Rendering ---------------------------------------------------------- */
+/* ---- Navigation --------------------------------------------------------- */
 
-async function showDay(serial, { animate = true, override = null } = {}) {
-  if (!verses.length) return;
-
-  let resolved = override;
-  if (!resolved) {
-    resolved = verseForDay(verses, serial);
-    const remote = await resolveDailyOverride(supabase, verses, serial);
-    if (remote) resolved = remote;
-  }
-
-  if (!resolved) return;
-
-  store.set({
-    daySerial: serial,
-    verseIndex: resolved.index,
-    totalVerses: verses.length,
-    verse: resolved.verse,
-  });
-
-  translation.setText(resolved.verse.translation || '');
-  translation.close(true);
-  popup.hide(true);
-
-  await verseView.swap(resolved.verse, { animate });
-
-  updateDayChrome(serial);
-  updateDockState();
-
-  telemetry.record(resolved.verse, serial);
+function navByDay(delta) {
+  const target = stream.getCurrentOffset() + delta;
+  stream.scrollToOffset(target);
+  fireFlash();
 }
 
-async function goToOffset(nextOffset, { animate = true } = {}) {
-  if (busy) return;
-  busy = true;
-
-  try {
-    const clampedOffset = clamp(nextOffset, -3650, 3650);
-    offset = clampedOffset;
-    const serial = baseSerial + offset;
-    await showDay(serial, { animate });
-  } finally {
-    busy = false;
-  }
+function navToToday() {
+  stream.scrollToOffset(0);
+  fireFlash();
 }
 
 /* ---- Dock --------------------------------------------------------------- */
 
 const dock = createDock(dockEl, {
-  onPrev: () => goToOffset(offset - 1),
-  onNext: () => goToOffset(offset + 1),
-  onToday: () => goToOffset(0),
+  onPrev: () => navByDay(-1),
+  onNext: () => navByDay(1),
+  onToday: () => navToToday(),
 });
 
 /* ---- Copy Logic --------------------------------------------------------- */
@@ -164,7 +137,7 @@ function initCopy() {
   if (!copyBtn) return;
 
   on(copyBtn, 'click', async () => {
-    const current = verseView.getCurrent();
+    const current = stream.getCurrentVerse();
     if (!current || !current.arabic) return;
 
     const textToCopy = current.arabic;
@@ -173,7 +146,6 @@ function initCopy() {
       await navigator.clipboard.writeText(textToCopy);
       indicateCopySuccess();
     } catch (err) {
-      // Fallback for non-secure contexts or older browsers
       const ta = document.createElement('textarea');
       ta.value = textToCopy;
       ta.style.position = 'fixed';
@@ -184,7 +156,7 @@ function initCopy() {
         document.execCommand('copy');
         indicateCopySuccess();
       } catch (e) {
-        // Ignore
+        /* ignore */
       }
       document.body.removeChild(ta);
     }
@@ -264,24 +236,24 @@ function initKeyboard() {
 
     if (evt.key === 'Escape') {
       popup.hide();
-      translation.close();
+      if (activePanel) activePanel.translation.close();
       return;
     }
 
     if (evt.key === 'ArrowRight') {
       evt.preventDefault();
-      goToOffset(offset - 1);
+      navByDay(-1);
       return;
     }
 
     if (evt.key === 'ArrowLeft') {
       evt.preventDefault();
-      goToOffset(offset + 1);
+      navByDay(1);
       return;
     }
 
     if (evt.key === 't' || evt.key === 'T') {
-      translation.toggle();
+      if (activePanel) activePanel.translation.toggle();
     }
   });
 }
@@ -295,12 +267,16 @@ function initRollover() {
     if (now !== lastSerial) {
       lastSerial = now;
       baseSerial = now;
-      if (offset === 0) {
-        goToOffset(0, { animate: true });
+      if (stream.getCurrentOffset() === 0) {
+        window.location.reload();
       }
     }
   }, 30000);
 }
+
+/* ---- Popup hides on any scroll ----------------------------------------- */
+
+on(stageEl, 'scroll', () => popup.hide(), { passive: true });
 
 /* ---- Boot --------------------------------------------------------------- */
 
@@ -317,7 +293,6 @@ async function boot() {
 
   if (!verses.length) {
     appEl.dataset.boot = 'error';
-    verseView.setState('empty');
     return;
   }
 
@@ -326,16 +301,21 @@ async function boot() {
     source: 'ready',
   });
 
-  const serial = baseSerial + offset;
-
-  // Render immediately, without animation, then fade the shell in.
-  const resolved = verseForDay(verses, serial);
-  if (resolved) {
-    translation.setText(resolved.verse.translation || '');
-    verseView.render(resolved.verse, { animate: false });
-    updateDayChrome(serial);
+  const today = verseForDay(verses, baseSerial);
+  if (today) {
+    updateDayChrome(baseSerial);
     updateDockState();
+    store.set(
+      {
+        daySerial: baseSerial,
+        verseIndex: today.index,
+        verse: today.verse,
+      },
+      { silent: true }
+    );
   }
+
+  stream.init();
 
   const elapsed = performance.now() - started;
   if (elapsed < TIMING.BOOT_MIN) await wait(TIMING.BOOT_MIN - elapsed);
@@ -344,22 +324,22 @@ async function boot() {
 
   await wait(120);
 
-  if (resolved) {
-    arabicEl.dataset.state = 'in';
-    window.setTimeout(() => {
-      if (arabicEl) arabicEl.dataset.state = '';
-    }, 1100);
-    telemetry.record(resolved.verse, serial);
-  }
+  if (today) telemetry.record(today.verse, baseSerial);
 
-  // Late remote resolution (in case the daily table has an override).
-  resolveDailyOverride(supabase, verses, serial).then((remote) => {
-    if (remote && resolved && remote.verse.id !== resolved.verse.id) {
-      translation.setText(remote.verse.translation || '');
-      translation.close(true);
-      verseView.swap(remote.verse, { animate: true });
-      store.set({ verseIndex: remote.index, verse: remote.verse });
+  // Late remote override for today's panel, if the daily table has one.
+  resolveDailyOverride(supabase, verses, baseSerial).then((remote) => {
+    if (!remote) return;
+    const panel = stream.getPanel(0);
+    if (!panel || remote.verse.id === panel.verse.id) return;
+    panel.verse = remote.verse;
+    panel.resolved = remote;
+    try {
+      panel.verseView.render(remote.verse, { animate: false });
+      panel.translation.setText(remote.verse.translation || '');
+    } catch {
+      /* ignore */
     }
+    store.set({ verseIndex: remote.index, verse: remote.verse }, { silent: true });
   });
 }
 
@@ -378,16 +358,8 @@ initKeyboard();
 initRollover();
 initCopy();
 
-store.subscribe((state, changed) => {
-  if (changed && changed.keys && changed.keys.includes('verse')) {
-    const v = state.verse;
-    if (v) fireFlash();
-  }
-});
-
 boot();
 
-// Expose nothing globally except in debug mode.
 if (DEBUG) {
-  window.__istghfar = { store, supabase, verses: () => verses };
+  window.__istghfar = { store, supabase, verses: () => verses, stream };
 }

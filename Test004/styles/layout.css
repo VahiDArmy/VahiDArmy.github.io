@@ -194,3 +194,44 @@
     display: none;
   }
 }
+
+/* ---- Verse stream (scroll mode) ---------------------------------------- */
+/*
+   Additive rules only. Nothing above is modified. The stage becomes a
+   snap scroller; each verse panel is a snap target. Padding-block on the
+   stream lets the first/last panels scroll to center comfortably.
+   ------------------------------------------------------------------------ */
+
+.stage {
+  scroll-snap-type: y proximity;
+}
+
+.verse-stream {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: clamp(80px, 18vh, 160px);
+  padding-block: 32vh;
+}
+
+.verse-stream > .verse {
+  width: min(100%, var(--verse-max));
+  flex-shrink: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: normal;
+}
+
+@media (max-width: 640px) {
+  .verse-stream {
+    gap: clamp(60px, 14vh, 120px);
+    padding-block: 28vh;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .verse-stream {
+    gap: clamp(48px, 12vh, 96px);
+    padding-block: 22vh;
+  }
+}
