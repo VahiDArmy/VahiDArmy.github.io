@@ -51,14 +51,24 @@ async function init() {
   initHalo();
   
   try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      const { data: { user } } = await supabase.auth.signInAnonymously();
-      state.user = user;
-    } else {
-      state.user = session.user;
+    // Safely attempt auth - if Anonymous auth is disabled in Supabase, it will log a warning but NOT crash.
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        const { data: { user }, error: authError } = await supabase.auth.signInAnonymously();
+        if (authError) {
+          console.warn('Supabase Anonymous auth failed. Please enable it in Supabase Dashboard.', authError.message);
+        } else {
+          state.user = user;
+        }
+      } else {
+        state.user = session.user;
+      }
+    } catch (authEx) {
+      console.warn('Auth exception:', authEx);
     }
 
+    // Load data files
     state.index = await loadSurahIndex();
     state.istighfarData = await loadIstighfar();
     state.todayIstighfar = getIstighfarForDay(state.istighfarData);
@@ -80,6 +90,11 @@ async function init() {
   } catch (err) {
     console.error('Init error:', err);
     els.app.dataset.boot = 'error';
+    els.verseArabic.innerHTML = `<div style="color: var(--color-ember); text-align: center; padding: 20px; font-family: sans-serif;">
+      <p>خطا در بارگذاری اطلاعات</p>
+      <p style="font-size: 12px; opacity: 0.7; direction: ltr;">${err.message}</p>
+      <p style="font-size: 12px; opacity: 0.7; direction: ltr;">Ensure you uploaded the "data" and "content" folders.</p>
+    </div>`;
   }
 }
 
@@ -113,6 +128,7 @@ function restoreLastRead() {
 }
 
 async function loadModels() {
+  if (!state.user) return;
   const { data } = await supabase.from('ai_models').select('*').eq('active', true).order('sort');
   if (data && data.length) {
     state.models = data;
@@ -209,14 +225,12 @@ async function handleWordClick(e) {
     els.popup.dataset.visible = 'true';
   });
 
-  // Check if it's an Istighfar word (has local data)
   if (wordEl.dataset.fa) {
     els.popupGloss.textContent = wordEl.dataset.fa;
     els.popupGloss.className = 'popup__gloss';
     return;
   }
 
-  // Otherwise, it's a Quran word
   const surah = parseInt(wordEl.dataset.surah);
   const ayah = parseInt(wordEl.dataset.ayah);
   const index = parseInt(wordEl.dataset.index);
@@ -229,7 +243,7 @@ async function handleWordClick(e) {
     els.popupGloss.textContent = translation;
     els.popupGloss.className = 'popup__gloss';
   } catch (err) {
-    els.popupGloss.textContent = 'خطا در دریافت ترجمه';
+    els.popupGloss.textContent = err.message === 'No API key' ? 'کلید OpenRouter در تنظیمات وارد نشده' : 'خطا در دریافت ترجمه';
     els.popupGloss.className = 'popup__gloss popup__gloss--error';
   }
 }

@@ -18,7 +18,8 @@ button {
   transition: opacity var(--duration-normal), visibility var(--duration-normal);
 }
 
-.app[data-boot="ready"] .loader {
+.app[data-boot="ready"] .loader,
+.app[data-boot="error"] .loader {
   opacity: 0;
   visibility: hidden;
 }
