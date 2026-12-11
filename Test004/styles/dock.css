@@ -1,0 +1,187 @@
+/* =========================================================================
+   dock.css — bottom control rail. 3D glassmorphism, hover lift, deep press.
+   ========================================================================= */
+
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(18px, 3.6vh, 40px);
+  transform: translateX(-50%);
+  z-index: var(--z-dock);
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1vw, 14px);
+  padding: 8px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(216, 178, 106, 0.15);
+  background: linear-gradient(180deg, rgba(16, 21, 34, 0.85), rgba(6, 8, 14, 0.95));
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 24px 48px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(0, 0, 0, 0.5);
+  transition: opacity var(--t-slow) var(--e-out), border-color var(--t-slow) var(--e-out);
+  perspective: 800px;
+}
+
+.dock:hover {
+  border-color: rgba(216, 178, 106, 0.3);
+}
+
+/* ---- Buttons ------------------------------------------------------------ */
+
+.dock__btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--ink-faint);
+  overflow: visible;
+  transform-style: preserve-3d;
+  transition: transform 0.4s var(--e-spring);
+}
+
+.dock__btn-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255,255,255,0.06), rgba(255,255,255,0.01));
+  border: 1px solid rgba(255,255,255,0.04);
+  box-shadow:
+    0 4px 12px rgba(0,0,0,0.5),
+    inset 0 1px 1px rgba(255,255,255,0.1);
+  transform: translateZ(0px);
+  transition: transform 0.5s var(--e-spring), background 0.4s var(--e-out), border-color 0.4s var(--e-out), box-shadow 0.4s var(--e-out);
+}
+
+.dock__svg {
+  width: 26px;
+  height: 26px;
+  transform: translateZ(15px);
+  transition: transform 0.5s var(--e-spring), filter 0.4s var(--e-out);
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+}
+
+/* ---- 3D Hover Effects --------------------------------------------------- */
+
+.dock__btn:hover .dock__btn-inner {
+  background: linear-gradient(135deg, rgba(216,178,106,0.15), rgba(216,178,106,0.02));
+  border-color: rgba(216,178,106,0.4);
+  box-shadow:
+    0 8px 24px rgba(0,0,0,0.6),
+    inset 0 1px 1px rgba(255,255,255,0.2);
+  transform: translateZ(12px);
+}
+
+.dock__btn:hover .dock__svg {
+  transform: translateZ(32px) scale(1.15);
+  filter: drop-shadow(0 0 14px rgba(242, 220, 164, 0.8));
+}
+
+.dock__btn:hover .dock__svg--next {
+  transform: translateZ(32px) scale(1.15) translateX(-4px);
+}
+
+.dock__btn:hover .dock__svg--prev {
+  transform: translateZ(32px) scale(1.15) translateX(4px);
+}
+
+/* ---- 3D Press Effects --------------------------------------------------- */
+
+.dock__btn:active .dock__btn-inner {
+  transform: translateZ(-4px) scale(0.92);
+  box-shadow:
+    0 2px 6px rgba(0,0,0,0.8),
+    inset 0 4px 8px rgba(0,0,0,0.9);
+}
+
+.dock__btn:active .dock__svg {
+  transform: translateZ(5px) scale(0.9);
+  filter: drop-shadow(0 0 4px rgba(242, 220, 164, 0.4));
+}
+
+/* ---- Ripple ------------------------------------------------------------- */
+
+.dock__ripple {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(216, 178, 106, 0.4) 0%, transparent 70%);
+  opacity: 0;
+  transform: scale(0.6) translateZ(0);
+  transition: opacity 0.3s var(--e-out), transform 0.6s var(--e-spring);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.dock__btn:active .dock__ripple {
+  opacity: 1;
+  transform: scale(1.6) translateZ(5px);
+  transition-duration: 50ms;
+}
+
+/* ---- Today Marker & Animation ------------------------------------------- */
+
+.dock__btn--today {
+  width: 44px;
+  height: 44px;
+}
+
+.dock__btn--today .dock__svg--today {
+  animation: spinSlow 12s linear infinite;
+}
+
+@keyframes spinSlow {
+  0% { transform: translateZ(15px) rotate(0deg); }
+  100% { transform: translateZ(15px) rotate(360deg); }
+}
+
+.dock__btn--today:hover .dock__svg--today {
+  animation-play-state: paused;
+  transform: translateZ(32px) scale(1.2) rotate(180deg);
+}
+
+.dock__btn--today::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--gold);
+  opacity: 0;
+  box-shadow: 0 0 12px var(--glow-mid);
+  transition: opacity var(--t-base) var(--e-out);
+}
+
+.dock__btn--today[data-at-today="false"]::after {
+  opacity: 1;
+}
+
+/* ---- Hidden on idle ----------------------------------------------------- */
+
+.app:not([data-boot="ready"]) .dock {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- Reduced Motion ----------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .dock__btn,
+  .dock__btn-inner,
+  .dock__svg,
+  .dock__ripple {
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}

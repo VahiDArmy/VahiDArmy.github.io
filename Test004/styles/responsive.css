@@ -1,0 +1,246 @@
+/* =========================================================================
+   responsive.css — breakpoints. Last word on layout.
+   Removed density-specific font shrinks so mobile text stays large.
+   ========================================================================= */
+
+/* ---- Wide --------------------------------------------------------------- */
+
+@media (min-width: 1600px) {
+  :root {
+    --verse-max: 1180px;
+  }
+
+  .verse__arabic {
+    font-size: clamp(2.6rem, 3.4vw, 5.4rem);
+  }
+}
+
+/* ---- Laptop ------------------------------------------------------------- */
+
+@media (max-width: 1180px) {
+  .stage {
+    padding-left: clamp(16px, 5vw, 48px);
+    padding-right: clamp(16px, 5vw, 48px);
+  }
+
+  .verse__frame {
+    inset: -22px -24px;
+  }
+}
+
+/* ---- Tablet ------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  :root {
+    --lh-verse: 1.9;
+  }
+
+  .verse__arabic {
+    font-size: clamp(1.7rem, 4.6vw, 3.1rem);
+  }
+
+  .verse__frame {
+    inset: -16px -16px;
+  }
+
+  .verse__corner {
+    width: 16px;
+    height: 16px;
+  }
+
+  .topbar__rule {
+    display: none;
+  }
+
+  .topbar {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .translation__body {
+    width: min(100%, 620px);
+  }
+
+  .translation__text {
+    max-width: 52ch;
+  }
+}
+
+/* ---- Phone -------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  :root {
+    --lh-verse: 1.85;
+    --sp-7: 36px;
+    --sp-8: 48px;
+  }
+
+  .stage {
+    padding:
+      clamp(76px, 13vh, 108px)
+      clamp(14px, 5vw, 24px)
+      clamp(96px, 15vh, 130px);
+    align-items: center;
+  }
+
+  .verse {
+    gap: clamp(14px, 2.6vh, 26px);
+  }
+
+  .verse__arabic {
+    font-size: clamp(1.52rem, 6.2vw, 2.35rem);
+    line-height: 2;
+    word-spacing: 0.06em;
+  }
+
+  .verse__frame {
+    inset: -12px -10px;
+  }
+
+  .verse__corner {
+    width: 12px;
+    height: 12px;
+  }
+
+  .verse__edge {
+    left: 12px;
+    right: 12px;
+  }
+
+  .verse__rule {
+    width: min(100%, 240px);
+  }
+
+  .verse__ref {
+    letter-spacing: var(--track-mid);
+    gap: var(--sp-2);
+  }
+
+  .translation__text {
+    padding: 12px 4px 0;
+    font-size: clamp(0.8rem, 3.2vw, 0.92rem);
+    line-height: 1.8;
+    max-width: 40ch;
+  }
+
+  .translation__toggle {
+    width: 44px;
+    height: 28px;
+  }
+
+  .dock {
+    bottom: clamp(14px, 2.6vh, 26px);
+    gap: 2px;
+    padding: 5px 7px;
+  }
+
+  .dock__btn {
+    width: 46px;
+    height: 46px;
+  }
+
+  .dock__btn--today {
+    width: 42px;
+    height: 42px;
+  }
+
+  .popup {
+    max-width: 72vw;
+  }
+
+  .popup__inner {
+    padding: 6px 10px 7px;
+  }
+}
+
+/* ---- Small phone -------------------------------------------------------- */
+
+@media (max-width: 400px) {
+  .verse__arabic {
+    font-size: clamp(1.36rem, 6.8vw, 1.95rem);
+  }
+
+  .verse__frame {
+    display: none;
+  }
+
+  .topbar__index-bar {
+    width: 40px;
+  }
+}
+
+/* ---- Landscape phone ---------------------------------------------------- */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .stage {
+    padding-top: 56px;
+    padding-bottom: 76px;
+  }
+
+  .verse__arabic {
+    font-size: clamp(1.2rem, 4.2vw, 2rem);
+    line-height: 1.75;
+  }
+
+  .verse__frame {
+    display: none;
+  }
+
+  .dock {
+    bottom: 8px;
+  }
+}
+
+/* ---- Hover-less --------------------------------------------------------- */
+
+@media (hover: none) {
+  .word:hover {
+    color: inherit;
+    text-shadow: none;
+  }
+
+  .word:hover::after {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+
+  .word {
+    padding: 0 0.09em;
+  }
+
+  .dock__btn:hover {
+    background: none;
+    color: var(--ink-faint);
+  }
+
+  .dock__btn:hover svg {
+    transform: none;
+  }
+}
+
+/* ---- Print -------------------------------------------------------------- */
+
+@media print {
+  .backdrop,
+  .backdrop__veil,
+  .backdrop__grain,
+  .backdrop__scan,
+  .backdrop__vignette,
+  .orb,
+  .halo,
+  .dock,
+  .topbar,
+  .loader,
+  .popup {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+    color: #111;
+    overflow: visible;
+  }
+
+  .verse__arabic {
+    color: #111;
+  }
+}

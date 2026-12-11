@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#05060a" />
+<meta name="color-scheme" content="dark" />
+<title>استغفار</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:wght@300;400;500&family=Inter:wght@300;400;500&display=swap"
+  rel="stylesheet"
+/>
+
+<link rel="stylesheet" href="styles/tokens.css" />
+<link rel="stylesheet" href="styles/base.css" />
+<link rel="stylesheet" href="styles/backdrop.css" />
+<link rel="stylesheet" href="styles/layout.css" />
+<link rel="stylesheet" href="styles/verse.css" />
+<link rel="stylesheet" href="styles/word.css" />
+<link rel="stylesheet" href="styles/popup.css" />
+<link rel="stylesheet" href="styles/translation.css" />
+<link rel="stylesheet" href="styles/dock.css" />
+<link rel="stylesheet" href="styles/motion.css" />
+<link rel="stylesheet" href="styles/responsive.css" />
+</head>
+<body>
+
+<div class="app" id="app" data-boot="loading">
+
+  <canvas class="backdrop" id="backdrop" aria-hidden="true"></canvas>
+
+  <div class="backdrop__veil" aria-hidden="true"></div>
+  <div class="backdrop__grain" aria-hidden="true"></div>
+  <div class="backdrop__scan" aria-hidden="true"></div>
+  <div class="backdrop__vignette" aria-hidden="true"></div>
+
+  <div class="orb orb--a" aria-hidden="true"></div>
+  <div class="orb orb--b" aria-hidden="true"></div>
+  <div class="orb orb--c" aria-hidden="true"></div>
+
+  <div class="halo" id="halo" aria-hidden="true"></div>
+
+  <header class="topbar" aria-hidden="true">
+    <div class="topbar__mark">
+      <svg viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1">
+        <path d="M24 2 L29.5 18.5 L46 24 L29.5 29.5 L24 46 L18.5 29.5 L2 24 L18.5 18.5 Z" opacity=".85" />
+        <path d="M24 8 L27.6 20.4 L40 24 L27.6 27.6 L24 40 L20.4 27.6 L8 24 L20.4 20.4 Z" opacity=".5" />
+        <circle cx="24" cy="24" r="2.2" opacity=".9" />
+      </svg>
+    </div>
+
+    <div class="topbar__rule">
+      <span class="topbar__rule-line"></span>
+      <span class="topbar__rule-dot"></span>
+      <span class="topbar__rule-line"></span>
+    </div>
+
+    <div class="topbar__actions">
+      <button class="topbar__copy" id="copy-btn" type="button" aria-label="&#8288;">
+        <svg class="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </button>
+
+      <div class="topbar__index">
+        <span class="topbar__index-num" id="day-index">٠٠٠</span>
+        <span class="topbar__index-bar"><i id="day-progress"></i></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <section class="verse" id="verse" data-state="idle">
+
+      <div class="verse__frame" aria-hidden="true">
+        <span class="verse__corner verse__corner--tl"></span>
+        <span class="verse__corner verse__corner--tr"></span>
+        <span class="verse__corner verse__corner--bl"></span>
+        <span class="verse__corner verse__corner--br"></span>
+        <span class="verse__edge verse__edge--top"></span>
+        <span class="verse__edge verse__edge--bottom"></span>
+      </div>
+
+      <div class="verse__body">
+        <div class="verse__arabic" id="verse-arabic" dir="rtl"></div>
+
+        <div class="verse__rule" aria-hidden="true">
+          <span class="verse__rule-line"></span>
+          <span class="verse__rule-gem"></span>
+          <span class="verse__rule-line"></span>
+        </div>
+
+        <div class="verse__ref" id="verse-ref"></div>
+      </div>
+
+      <div class="translation" id="translation" data-open="false">
+        <button
+          class="translation__toggle"
+          id="translation-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="translation-body"
+          aria-label="&#8288;"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none"
+               stroke="currentColor" stroke-width="1.4"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9 L12 15 L18 9" />
+          </svg>
+        </button>
+
+        <div class="translation__body" id="translation-body">
+          <div class="translation__inner">
+            <p class="translation__text" id="translation-text" dir="auto"></p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <nav class="dock" id="dock" aria-label="&#8288;">
+    
+    <!-- Visual Right: Previous (RTL) -->
+    <button class="dock__btn" data-action="prev" type="button" aria-label="&#8288;">
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg dock__svg--prev">
+          <defs>
+            <linearGradient id="glowPrev" x1="100%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#f2dca4" />
+              <stop offset="100%" stop-color="#8e6c33" />
+            </linearGradient>
+            <filter id="shadowPrev">
+              <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#d8b26a" flood-opacity="0.4" />
+            </filter>
+          </defs>
+          <path d="M9 6 L15 12 L9 18" fill="none" stroke="url(#glowPrev)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadowPrev)"/>
+          <path d="M10 7 L14 12 L10 17" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <span class="dock__ripple"></span>
+    </button>
+
+    <!-- Visual Center: Today -->
+    <button class="dock__btn dock__btn--today" data-action="today" type="button" aria-label="&#8288;">
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg dock__svg--today">
+          <defs>
+            <radialGradient id="gradToday" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="30%" stop-color="#f2dca4" />
+              <stop offset="100%" stop-color="#8e6c33" />
+            </radialGradient>
+            <filter id="shadowToday">
+              <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#d8b26a" flood-opacity="0.5" />
+            </filter>
+          </defs>
+          <circle cx="12" cy="12" r="6" fill="url(#gradToday)" filter="url(#shadowToday)" />
+          <circle cx="12" cy="12" r="8" fill="none" stroke="rgba(216,178,106,0.4)" stroke-width="1" stroke-dasharray="3 4" />
+        </svg>
+      </div>
+      <span class="dock__ripple"></span>
+    </button>
+
+    <!-- Visual Left: Next (RTL) -->
+    <button class="dock__btn" data-action="next" type="button" aria-label="&#8288;">
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg dock__svg--next">
+          <defs>
+            <linearGradient id="glowNext" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f2dca4" />
+              <stop offset="100%" stop-color="#8e6c33" />
+            </linearGradient>
+            <filter id="shadowNext">
+              <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#d8b26a" flood-opacity="0.4" />
+            </filter>
+          </defs>
+          <path d="M15 6 L9 12 L15 18" fill="none" stroke="url(#glowNext)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadowNext)"/>
+          <path d="M14 7 L10 12 L14 17" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <span class="dock__ripple"></span>
+    </button>
+    
+  </nav>
+
+  <div class="popup" id="popup" hidden>
+    <span class="popup__arrow" id="popup-arrow" aria-hidden="true"></span>
+    <div class="popup__inner">
+      <span class="popup__tl" id="popup-tl"></span>
+      <span class="popup__tr" id="popup-tr"></span>
+    </div>
+  </div>
+
+  <div class="loader" id="loader" aria-hidden="true">
+    <span class="loader__ring loader__ring--a"></span>
+    <span class="loader__ring loader__ring--b"></span>
+    <span class="loader__ring loader__ring--c"></span>
+    <span class="loader__core"></span>
+  </div>
+
+  <div class="flash" id="flash" aria-hidden="true"></div>
+
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,251 @@
+/* =========================================================================
+   verse.css — the frame, the arabic block, the rule, the reference.
+   Removed density-based font shrinking. The text now maintains a 
+   consistent, natural size, and relies on the scrollable stage for 
+   long sections.
+   ========================================================================= */
+
+.verse {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(18px, 3.4vh, 40px);
+  transform: translateZ(0);
+  transition:
+    opacity var(--t-slow) var(--e-out),
+    transform var(--t-slow) var(--e-out),
+    filter var(--t-slow) var(--e-out);
+}
+
+.verse[data-state="leaving"] {
+  opacity: 0;
+  transform: translateY(-14px) scale(0.985);
+  filter: blur(3px);
+}
+
+.verse[data-state="entering"] {
+  opacity: 0;
+  transform: translateY(18px) scale(0.985);
+  filter: blur(3px);
+}
+
+.verse[data-state="idle"] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+.verse[data-has-ref="false"] .verse__ref {
+  display: none;
+}
+
+/* ---- Frame -------------------------------------------------------------- */
+
+.verse__frame {
+  position: absolute;
+  inset: -28px -34px;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.verse__corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--line-soft);
+  opacity: 0.7;
+  transition:
+    opacity var(--t-slow) var(--e-out),
+    border-color var(--t-slow) var(--e-out),
+    box-shadow var(--t-slow) var(--e-out);
+}
+
+.verse__corner--tl {
+  top: 0;
+  left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.verse__corner--tr {
+  top: 0;
+  right: 0;
+  border-left: 0;
+  border-bottom: 0;
+}
+
+.verse__corner--bl {
+  bottom: 0;
+  left: 0;
+  border-right: 0;
+  border-top: 0;
+}
+
+.verse__corner--br {
+  bottom: 0;
+  right: 0;
+  border-left: 0;
+  border-top: 0;
+}
+
+.verse:hover .verse__corner {
+  opacity: 1;
+  border-color: var(--line-mid);
+  box-shadow: 0 0 18px rgba(216, 178, 106, 0.12);
+}
+
+.verse__edge {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--line-faint) 18%,
+    var(--line-soft) 50%,
+    var(--line-faint) 82%,
+    transparent
+  );
+  opacity: 0.7;
+}
+
+.verse__edge--top {
+  top: 0;
+}
+
+.verse__edge--bottom {
+  bottom: 0;
+}
+
+/* ---- Body --------------------------------------------------------------- */
+
+.verse__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 2.6vh, 30px);
+  width: 100%;
+  padding: clamp(6px, 1.6vh, 18px) clamp(4px, 1vw, 16px);
+  text-align: center;
+}
+
+/* ---- Arabic ------------------------------------------------------------- */
+
+.verse__arabic {
+  font-family: var(--font-arabic);
+  font-size: var(--fs-verse-min);
+  font-weight: 400;
+  line-height: var(--lh-verse);
+  letter-spacing: 0;
+  color: var(--ink);
+  word-spacing: 0.12em;
+  text-align: center;
+  text-wrap: balance;
+  max-width: 100%;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35));
+  transition: color var(--t-slow) var(--e-out);
+}
+
+.verse__arabic[data-state="in"] .word {
+  animation: wordRise 720ms var(--e-out) both;
+  animation-delay: calc(var(--i, 0) * 34ms);
+}
+
+@keyframes wordRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.96);
+    filter: blur(5px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0.6px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+/* ---- Divider rule ------------------------------------------------------- */
+
+.verse__rule {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  width: min(100%, 420px);
+  opacity: 0.75;
+}
+
+.verse__rule-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-soft), transparent);
+}
+
+.verse__rule-gem {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, var(--gold-deep), var(--gold-lift));
+  box-shadow: 0 0 14px var(--glow-mid);
+  opacity: 0.9;
+  animation: gemSpin 12s linear infinite;
+}
+
+@keyframes gemSpin {
+  0%   { transform: rotate(45deg) scale(1); }
+  50%  { transform: rotate(225deg) scale(1.16); }
+  100% { transform: rotate(405deg) scale(1); }
+}
+
+/* ---- Reference ---------------------------------------------------------- */
+
+.verse__ref {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ref);
+  font-weight: 400;
+  letter-spacing: var(--track-wide);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  direction: ltr;
+  min-height: 1.2em;
+  transition: color var(--t-slow) var(--e-out);
+}
+
+.verse__ref .ref-name {
+  color: var(--ink-mute);
+  letter-spacing: var(--track-mid);
+}
+
+.verse__ref .ref-sep {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--line-mid);
+  display: inline-block;
+}
+
+.verse__ref .ref-ayah {
+  color: var(--gold-deep);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--track-tight);
+}
+
+.verse:hover .verse__ref {
+  color: var(--ink-mute);
+}
+
+/* ---- Empty / error states ---------------------------------------------- */
+
+.verse[data-state="empty"] .verse__arabic {
+  opacity: 0.3;
+}

@@ -1,0 +1,101 @@
+/* =========================================================================
+   motion.css — entrance choreography and shared keyframes.
+   ========================================================================= */
+
+/* ---- Stage entrance ----------------------------------------------------- */
+
+.app[data-boot="ready"] .topbar {
+  animation: fadeDown 900ms var(--e-out) both;
+}
+
+.app[data-boot="ready"] .stage {
+  animation: stageIn 1100ms var(--e-out) both;
+  animation-delay: 90ms;
+}
+
+.app[data-boot="ready"] .dock {
+  animation: fadeUp 900ms var(--e-out) both;
+  animation-delay: 260ms;
+}
+
+@keyframes stageIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.985);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes fadeDown {
+  0% { opacity: 0; transform: translate3d(0, -12px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes fadeUp {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* ---- Day change sweep --------------------------------------------------- */
+
+.verse[data-state="leaving"] .verse__arabic {
+  animation: none;
+}
+
+.verse[data-state="entering"] .verse__arabic {
+  animation: none;
+}
+
+/* ---- Word stagger override --------------------------------------------- */
+
+.verse__arabic[data-state="in"] .word:nth-child(9n + 1) { --i: 0; }
+.verse__arabic[data-state="in"] .word:nth-child(9n + 2) { --i: 1; }
+.verse__arabic[data-state="in"] .word:nth-child(9n + 3) { --i: 2; }
+.verse__arabic[data-state="in"] .word:nth-child(9n + 4) { --i: 3; }
+.verse__arabic[data-state="in"] .word:nth-child(9n + 5) { --i: 4; }
+.verse__arabic[data-state="in"] .word:nth-child(9n + 6) { --i: 5; }
+.verse__arabic[data-state="in"] .word:nth-child(9n + 7) { --i: 6; }
+.verse__arabic[data-state="in"] .word:nth-child(9n + 8) { --i: 7; }
+.verse__arabic[data-state="in"] .word:nth-child(9n + 9) { --i: 8; }
+
+/* ---- Caret / blink ------------------------------------------------------ */
+
+.blink {
+  animation: blink 1.6s steps(2, end) infinite;
+}
+
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+
+/* ---- Global reduce ------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  .app[data-boot="ready"] .topbar,
+  .app[data-boot="ready"] .stage,
+  .app[data-boot="ready"] .dock {
+    animation: none !important;
+  }
+
+  .verse__arabic[data-state="in"] .word {
+    animation: none !important;
+  }
+
+  .verse__rule-gem {
+    animation: none !important;
+  }
+
+  .topbar__mark {
+    animation: none !important;
+  }
+
+  .backdrop__grain {
+    animation: none !important;
+  }
+}

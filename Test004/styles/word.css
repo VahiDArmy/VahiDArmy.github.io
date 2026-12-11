@@ -1,0 +1,209 @@
+/* =========================================================================
+   word.css — interactive word tokens, glow, glitch, selection.
+   Adds user-select: none to the glitch layers so native copying 
+   doesn't produce duplicated text.
+   ========================================================================= */
+
+.word {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.055em;
+  margin: 0 0.005em;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--r-xs);
+  transition:
+    color var(--t-base) var(--e-out),
+    text-shadow var(--t-base) var(--e-out),
+    transform var(--t-fast) var(--e-out);
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform, text-shadow;
+}
+
+.word__glyph {
+  position: relative;
+  z-index: 2;
+  display: inline-block;
+  transition: inherit;
+  text-shadow: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ---- Hover -------------------------------------------------------------- */
+
+.word:hover {
+  color: var(--gold-lift);
+  text-shadow:
+    0 0 10px var(--glow-outer),
+    0 0 24px rgba(216, 178, 106, 0.10);
+}
+
+/* ---- Focus -------------------------------------------------------------- */
+
+.word:focus {
+  outline: none;
+}
+
+.word:focus-visible {
+  outline: 1px solid var(--line-mid);
+  outline-offset: 5px;
+}
+
+/* ---- Active ------------------------------------------------------------- */
+
+.word.is-active,
+.word.is-active:hover {
+  color: var(--gold-lift);
+  text-shadow:
+    0 0 12px var(--glow-core),
+    0 0 32px var(--glow-mid),
+    0 0 64px var(--glow-outer),
+    0 0 96px rgba(216, 178, 106, 0.25);
+}
+
+/* ---- Underline sweep ---------------------------------------------------- */
+
+.word::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -0.12em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  transform: scaleX(0);
+  transform-origin: center;
+  opacity: 0;
+  transition: transform var(--t-base) var(--e-out), opacity var(--t-base) var(--e-out);
+  pointer-events: none;
+}
+
+.word:hover::after {
+  transform: scaleX(0.9);
+  opacity: 0.6;
+}
+
+.word.is-active::after,
+.word.is-active:hover::after {
+  transform: scaleX(1);
+  opacity: 0.95;
+}
+
+/* =========================================================================
+   GLITCH — two pseudo slices over the glyph, briefly displaced.
+   ========================================================================= */
+
+.word__slice {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  display: block;
+  white-space: nowrap;
+  color: inherit;
+  text-shadow: none;
+  user-select: none; /* Prevents native copy from grabbing duplicates */
+  -webkit-user-select: none;
+}
+
+.word.is-glitching .word__slice--a {
+  opacity: 0.9;
+  color: var(--glitch-a);
+  animation: sliceA 380ms steps(4, end) 1;
+}
+
+.word.is-glitching .word__slice--b {
+  opacity: 0.9;
+  color: var(--glitch-b);
+  animation: sliceB 380ms steps(4, end) 1;
+}
+
+@keyframes sliceA {
+  0% {
+    clip-path: inset(0 0 68% 0);
+    transform: translate3d(-4px, 0, 0);
+    opacity: 0.9;
+  }
+  22% {
+    clip-path: inset(44% 0 34% 0);
+    transform: translate3d(5px, 0, 0);
+    opacity: 0.75;
+  }
+  48% {
+    clip-path: inset(12% 0 62% 0);
+    transform: translate3d(-6px, 0, 0);
+    opacity: 0.85;
+  }
+  72% {
+    clip-path: inset(62% 0 12% 0);
+    transform: translate3d(3px, 0, 0);
+    opacity: 0.5;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes sliceB {
+  0% {
+    clip-path: inset(58% 0 8% 0);
+    transform: translate3d(5px, 0, 0);
+    opacity: 0.9;
+  }
+  26% {
+    clip-path: inset(16% 0 58% 0);
+    transform: translate3d(-6px, 0, 0);
+    opacity: 0.7;
+  }
+  52% {
+    clip-path: inset(70% 0 4% 0);
+    transform: translate3d(4px, 0, 0);
+    opacity: 0.8;
+  }
+  76% {
+    clip-path: inset(30% 0 46% 0);
+    transform: translate3d(-3px, 0, 0);
+    opacity: 0.45;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+}
+
+/* ---- Chromatic split on the active word --------------------------------- */
+
+.word.is-glitching .word__glyph {
+  animation: glyphSplit 380ms steps(3, end) 1;
+}
+
+@keyframes glyphSplit {
+  0%   { transform: translate3d(0, 0, 0); }
+  18%  { transform: translate3d(-1.5px, 0.6px, 0); }
+  36%  { transform: translate3d(2px, -0.8px, 0); }
+  54%  { transform: translate3d(-1px, -0.4px, 0); }
+  72%  { transform: translate3d(1.4px, 0.5px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* ---- Disabled tokens ---------------------------------------------------- */
+
+.word[data-void="true"] {
+  cursor: default;
+  pointer-events: none;
+  opacity: 0.94;
+}
+
+/* ---- Reduced motion ----------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .word.is-glitching .word__slice,
+  .word.is-glitching .word__glyph {
+    animation: none !important;
+  }
+}
