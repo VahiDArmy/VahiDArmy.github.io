@@ -93,7 +93,7 @@ async function init() {
     els.verseArabic.innerHTML = `<div style="color: var(--color-ember); text-align: center; padding: 20px; font-family: sans-serif;">
       <p>خطا در بارگذاری اطلاعات</p>
       <p style="font-size: 12px; opacity: 0.7; direction: ltr;">${err.message}</p>
-      <p style="font-size: 12px; opacity: 0.7; direction: ltr;">Ensure you uploaded the "data" and "content" folders.</p>
+      <p style="font-size: 12px; opacity: 0.7; direction: ltr;">Ensure your JSON files are in the "data" and "content" folders.</p>
     </div>`;
   }
 }

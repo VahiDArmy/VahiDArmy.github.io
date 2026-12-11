@@ -7,7 +7,7 @@
 <meta name="color-scheme" content="dark" />
 <title>قرآن و استغفار</title>
 
-<!-- INDEPENDENT LOGGER: Will catch all crashes and display them on screen -->
+<!-- INDEPENDENT LOGGER: Catches JS crashes and displays them on screen -->
 <script>
   window.addEventListener('error', function(e) {
     document.body.innerHTML += '<div style="position:fixed;top:0;left:0;right:0;background:red;color:white;z-index:999999;padding:10px;font-family:monospace;direction:ltr;font-size:12px;">ERROR: ' + e.message + '<br>AT: ' + e.filename + ':' + e.lineno + '</div>';
