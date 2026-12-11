@@ -1,3 +1,8 @@
+/* CRITICAL FIX: Forces hidden overlays to actually disappear so they don't block clicks */
+[hidden] {
+  display: none !important;
+}
+
 body {
   font-family: var(--font-sans);
   color: var(--text-primary);
@@ -22,6 +27,7 @@ button {
 .app[data-boot="error"] .loader {
   opacity: 0;
   visibility: hidden;
+  pointer-events: none;
 }
 
 .loader__ring {

@@ -50,14 +50,17 @@ async function init() {
   initBackdrop();
   initHalo();
   
+  // CRITICAL FIX: Bind events immediately so buttons always work, even if data fails.
+  bindEvents();
+
   try {
-    // Safely attempt auth - if Anonymous auth is disabled in Supabase, it will log a warning but NOT crash.
+    // Safely attempt auth
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         const { data: { user }, error: authError } = await supabase.auth.signInAnonymously();
         if (authError) {
-          console.warn('Supabase Anonymous auth failed. Please enable it in Supabase Dashboard.', authError.message);
+          console.warn('Supabase Anonymous auth failed. UI will still work.', authError.message);
         } else {
           state.user = user;
         }
@@ -86,7 +89,6 @@ async function init() {
     await loadAndRenderAyah(state.currentSurah, state.currentAyah);
     
     els.app.dataset.boot = 'ready';
-    bindEvents();
   } catch (err) {
     console.error('Init error:', err);
     els.app.dataset.boot = 'error';
