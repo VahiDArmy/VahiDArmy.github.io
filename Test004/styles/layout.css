@@ -1,3 +1,100 @@
+/* =========================================================================
+   layout.css — topbar, stage, structural rhythm.
+   Adds the copy button next to the day index, and the shared site-switch.
+   ========================================================================= */
+
+/* ---- Topbar ------------------------------------------------------------- */
+
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-topbar);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: clamp(18px, 3.2vh, 34px) clamp(20px, 4.4vw, 62px);
+  pointer-events: none;
+  color: var(--gold);
+}
+
+.topbar__mark {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  opacity: 0.82;
+  filter: drop-shadow(0 0 14px var(--glow-outer));
+  animation: markBreathe 9s var(--e-inout) infinite;
+}
+
+@keyframes markBreathe {
+  0%, 100% { opacity: 0.6; transform: rotate(0deg) scale(1); }
+  50%      { opacity: 0.95; transform: rotate(6deg) scale(1.05); }
+}
+
+.topbar__rule {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  opacity: 0.6;
+}
+
+.topbar__rule-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--line-soft) 22%,
+    var(--line-faint) 78%,
+    transparent
+  );
+}
+
+.topbar__rule-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 12px var(--glow-mid);
+  opacity: 0.85;
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  pointer-events: auto;
+}
+
+.topbar__copy {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ink-faint);
+  transition: color var(--t-base) var(--e-out), transform var(--t-base) var(--e-spring);
+}
+
+.topbar__copy:hover {
+  color: var(--gold-lift);
+  transform: scale(1.1);
+}
+
+.topbar__copy.copied {
+  color: var(--teal-lift);
+}
+
+.topbar__copy svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.5;
+}
+
+/* ---- Site switch (shared by both sites) --------------------------------- */
+
 .topbar__switch {
   display: grid;
   place-items: center;
@@ -6,8 +103,116 @@
   color: var(--ink-faint);
   transition: color var(--t-base) var(--e-out), transform var(--t-base) var(--e-spring);
 }
+
 .topbar__switch:hover {
   color: var(--gold-lift);
   transform: scale(1.1);
 }
-.topbar__switch svg { width: 16px; height: 16px; }
+
+.topbar__switch svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+}
+
+.topbar__index {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  direction: ltr;
+}
+
+.topbar__index-num {
+  font-family: var(--font-ui);
+  font-size: var(--fs-num);
+  font-weight: 400;
+  letter-spacing: var(--track-wide);
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+  min-width: 3.4ch;
+  text-align: right;
+  transition: color var(--t-slow) var(--e-out);
+}
+
+.topbar__index-bar {
+  position: relative;
+  display: block;
+  width: clamp(38px, 6vw, 82px);
+  height: 1px;
+  background: var(--ink-ghost);
+  overflow: hidden;
+}
+
+.topbar__index-bar i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold-lift));
+  box-shadow: 0 0 10px var(--glow-mid);
+  transition: transform var(--t-slower) var(--e-out);
+}
+
+/* ---- Stage -------------------------------------------------------------- */
+
+.stage {
+  position: relative;
+  z-index: var(--z-stage);
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding:
+    clamp(74px, 12vh, 132px)
+    clamp(18px, 4.2vw, 64px)
+    clamp(84px, 13vh, 148px);
+  perspective: 1600px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-soft) transparent;
+}
+
+.stage > .verse {
+  width: min(100%, var(--verse-max));
+  margin-block: auto;
+}
+
+/* ---- Ambient seams ------------------------------------------------------ */
+
+.stage::before,
+.stage::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    var(--line-faint) 30%,
+    var(--line-faint) 70%,
+    transparent
+  );
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.stage::before {
+  left: clamp(10px, 2.2vw, 34px);
+}
+
+.stage::after {
+  right: clamp(10px, 2.2vw, 34px);
+}
+
+@media (max-width: 720px) {
+  .stage::before,
+  .stage::after {
+    display: none;
+  }
+}

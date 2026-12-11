@@ -1,6 +1,7 @@
 /* =========================================================================
    supabase.js — tiny REST client for Supabase (no SDK dependency).
    Read-only usage for anonymous visitors; graceful degradation everywhere.
+   Adds upsert() for word_translations writes.
    ========================================================================= */
 
 const DEFAULT_TIMEOUT = 9000;
@@ -46,6 +47,15 @@ class QueryBuilder {
     this.body = Array.isArray(rows) ? rows : [rows];
     this.headers['Content-Type'] = 'application/json';
     this.headers.Prefer = 'return=representation';
+    return this;
+  }
+
+  upsert(rows, { onConflict } = {}) {
+    this.method = 'POST';
+    this.body = Array.isArray(rows) ? rows : [rows];
+    this.headers['Content-Type'] = 'application/json';
+    this.headers.Prefer = 'return=representation,resolution=merge-duplicates';
+    if (onConflict) this.params.set('on_conflict', onConflict);
     return this;
   }
 

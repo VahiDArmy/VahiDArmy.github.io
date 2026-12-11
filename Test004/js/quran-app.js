@@ -1,13 +1,12 @@
 /* =========================================================================
    quran-app.js — bootstrap for the Quran site.
+   Last-read navigation + AI word translations + approve/edit.
    ========================================================================= */
 
 import { SUPABASE_URL, SUPABASE_KEY, TIMING } from './quran-config.js';
-import { QURAN_STORAGE } from './quran-config.js';
 import { el, on } from './dom.js';
 import {
   toArabicDigits, wait, debounce, prefersReducedMotion,
-  readRaw, writeRaw,
 } from './utils.js';
 import { createSupabase } from './supabase.js';
 import { loadSurahsIndex, loadSurah } from './quran-content.js';
@@ -21,47 +20,47 @@ import { createSurahDrawer } from './surah-drawer.js';
 import { getApiKey, getSelectedModel, translateAyah } from './ai-translate.js';
 import {
   createTranslationCache, fetchAyahTranslations,
-  upsertWordTranslation, updateTranslationStatus,
+  upsertWordTranslation, updateTranslationStatus, fetchAiModels,
 } from './word-translations.js';
 
 /* ---- Elements ----------------------------------------------------------- */
-const appEl            = el('#app');
-const verseEl          = el('#verse');
-const arabicEl         = el('#verse-arabic');
-const refEl            = el('#verse-ref');
-const ayahIndexEl      = el('#ayah-index');
-const ayahProgressEl   = el('#ayah-progress');
-const translationRoot  = el('#translation');
-const translationToggle= el('#translation-toggle');
-const translationText  = el('#translation-text');
-const popupEl          = el('#popup');
-const popupArrow       = el('#popup-arrow');
-const popupTl          = el('#popup-tl');
-const popupTr          = el('#popup-tr');
-const popupActions     = el('#popup-actions');
-const dockEl           = el('#dock');
-const backdropCanvas   = el('#backdrop');
-const flashEl          = el('#flash');
-const haloEl           = el('#halo');
-const copyBtn          = el('#copy-btn');
-const surahOpenBtn     = el('#surah-open');
-const settingsBtn      = el('#settings-btn');
+const appEl             = el('#app');
+const verseEl           = el('#verse');
+const arabicEl          = el('#verse-arabic');
+const refEl             = el('#verse-ref');
+const ayahIndexEl       = el('#ayah-index');
+const ayahProgressEl    = el('#ayah-progress');
+const translationRoot   = el('#translation');
+const translationToggle = el('#translation-toggle');
+const translationText   = el('#translation-text');
+const popupEl           = el('#popup');
+const popupArrow        = el('#popup-arrow');
+const popupTl           = el('#popup-tl');
+const popupTr           = el('#popup-tr');
+const popupActions      = el('#popup-actions');
+const dockEl            = el('#dock');
+const backdropCanvas    = el('#backdrop');
+const flashEl           = el('#flash');
+const haloEl            = el('#halo');
+const copyBtn           = el('#copy-btn');
+const surahOpenBtn      = el('#surah-open');
+const settingsBtn       = el('#settings-btn');
 
-const drawerEl         = el('#surah-drawer');
-const drawerList       = el('#drawer-list');
-const drawerClose      = el('#drawer-close');
-const drawerBackdrop   = el('#drawer-backdrop');
+const drawerEl          = el('#surah-drawer');
+const drawerList        = el('#drawer-list');
+const drawerClose       = el('#drawer-close');
+const drawerBackdrop    = el('#drawer-backdrop');
 
-const settingsModal    = el('#settings-modal');
-const settingsKey      = el('#settings-key');
-const settingsModel    = el('#settings-model');
-const settingsSave     = el('#settings-save');
-const settingsCancel   = el('#settings-cancel');
-const settingsBackdrop = el('#settings-backdrop');
+const settingsModal     = el('#settings-modal');
+const settingsKey       = el('#settings-key');
+const settingsModel     = el('#settings-model');
+const settingsSave      = el('#settings-save');
+const settingsCancel    = el('#settings-cancel');
+const settingsBackdrop  = el('#settings-backdrop');
 
 /* ---- Services ----------------------------------------------------------- */
-const supabase    = createSupabase(SUPABASE_URL, SUPABASE_KEY, { timeout: 9000 });
-const backdrop    = createBackdrop(backdropCanvas);
+const supabase          = createSupabase(SUPABASE_URL, SUPABASE_KEY, { timeout: 9000 });
+const backdrop          = createBackdrop(backdropCanvas);
 const translationsCache = createTranslationCache();
 
 /* ---- State -------------------------------------------------------------- */
@@ -73,6 +72,9 @@ const state = {
   busy: false,
 };
 
+/* ---- Translation panel -------------------------------------------------- */
+const translationView = createTranslationView(translationRoot, translationToggle, translationText);
+
 /* ---- Verse view --------------------------------------------------------- */
 const verseView = createVerseView(
   { verseEl, arabicEl, refEl },
@@ -81,7 +83,7 @@ const verseView = createVerseView(
       const ayah = state.surah?.ayahs?.[state.ayahIdx];
       if (!ayah) return;
       const cached = translationsCache.get(state.surah.number, ayah.v, index);
-      openWordPopup({
+      popup.show({
         ar: word.ar,
         tr: cached?.tr || '',
         status: cached?.status || null,
@@ -95,17 +97,15 @@ const verseView = createVerseView(
   },
 );
 
-const translationView = createTranslationView(translationRoot, translationToggle, translationText);
-
-/* ---- Popup -------------------------------------------------------------- */
+/* ---- Word popup --------------------------------------------------------- */
 const popup = createQuranPopup(
   { popupEl, arrowEl: popupArrow, tlEl: popupTl, trEl: popupTr, actionsEl: popupActions },
   {
     onTranslateAyah: async (p) => {
       const apiKey = getApiKey();
-      const model  = getSelectedModel() || (await defaultModel());
+      const model  = getSelectedModel() || await defaultModel();
       if (!apiKey) {
-        settings.open({ onSave: () => {} });
+        settings.open();
         throw new Error('Set your API key first');
       }
       if (!model) throw new Error('No model configured');
@@ -113,7 +113,6 @@ const popup = createQuranPopup(
       const list = p.words;
       const results = await translateAyah({ words: list, apiKey, model });
 
-      // Persist only words that are not already approved/edited
       for (let i = 0; i < list.length; i++) {
         const tr = results[i];
         if (!tr) continue;
@@ -153,10 +152,6 @@ const popup = createQuranPopup(
   },
 );
 
-function openWordPopup(payload, anchor) {
-  popup.show(payload, anchor);
-}
-
 /* ---- Settings + Drawer -------------------------------------------------- */
 const settings = createSettings(
   {
@@ -171,12 +166,7 @@ const settings = createSettings(
 );
 
 const drawer = createSurahDrawer(
-  {
-    drawerEl,
-    listEl: drawerList,
-    closeBtn: drawerClose,
-    backdropEl: drawerBackdrop,
-  },
+  { drawerEl, listEl: drawerList, closeBtn: drawerClose, backdropEl: drawerBackdrop },
   { onSelect: (n) => goToSurah(n, 1) },
 );
 
@@ -184,25 +174,22 @@ let defaultModelCache = null;
 async function defaultModel() {
   if (defaultModelCache) return defaultModelCache;
   try {
-    const { fetchAiModels } = await import('./word-translations.js');
     const models = await fetchAiModels(supabase);
-    defaultModelCache = models.find((m) => m.is_default)?.model_id
-      || models[0]?.model_id
-      || '';
+    defaultModelCache = models.find((m) => m.is_default)?.model_id || models[0]?.model_id || '';
     return defaultModelCache;
   } catch {
     return '';
   }
 }
 
-/* ---- Navigation --------------------------------------------------------- */
+/* ---- Helpers ------------------------------------------------------------ */
 function wordsOfAyah(ayah) {
   return String(ayah.ar || '').split(/\s+/).filter(Boolean);
 }
 
-function verseFor(surah, ayah, translationsFromCache) {
+function verseFor(surah, ayah) {
   const words = wordsOfAyah(ayah).map((ar, i) => {
-    const t = translationsFromCache.get(surah.number, ayah.v, i);
+    const t = translationsCache.get(surah.number, ayah.v, i);
     return { ar, tr: t?.tr || '', tl: '' };
   });
   return {
@@ -217,12 +204,14 @@ function verseFor(surah, ayah, translationsFromCache) {
   };
 }
 
+/* ---- Navigation --------------------------------------------------------- */
 async function goToSurah(surahNum, ayahNum) {
   if (state.busy) return;
   state.busy = true;
   try {
     const surah = await loadSurah(surahNum);
-    const idx = Math.max(0, surah.ayahs.findIndex((a) => a.v === ayahNum));
+    let idx = surah.ayahs.findIndex((a) => a.v === ayahNum);
+    if (idx < 0) idx = 0;
     state.surah = surah;
     state.ayahIdx = idx;
     state.lastRead = { surah: surahNum, ayah: surah.ayahs[idx].v };
@@ -236,8 +225,8 @@ async function goToSurah(surahNum, ayahNum) {
     }
 
     renderCurrent();
-  } catch (e) {
-    // Silent — could show a toast
+  } catch {
+    /* silent — a toast could be added later */
   } finally {
     state.busy = false;
   }
@@ -272,7 +261,7 @@ async function goNext() {
 function renderCurrent() {
   if (!state.surah) return;
   const ayah = state.surah.ayahs[state.ayahIdx];
-  const verse = verseFor(state.surah, ayah, translationsCache);
+  const verse = verseFor(state.surah, ayah);
   const wc = verse.words.length;
 
   verseEl.dataset.length = wc < 15 ? 'short'
@@ -285,6 +274,7 @@ function renderCurrent() {
   popup.hide(true);
   verseView.render(verse, { animate: false });
   updateChrome(ayah);
+  fireFlash();
 }
 
 function updateChrome(ayah) {
@@ -295,6 +285,13 @@ function updateChrome(ayah) {
   }
 }
 
+function fireFlash() {
+  if (!flashEl || prefersReducedMotion()) return;
+  flashEl.classList.remove('is-firing');
+  void flashEl.offsetWidth;
+  flashEl.classList.add('is-firing');
+}
+
 /* ---- Copy --------------------------------------------------------------- */
 function initCopy() {
   if (!copyBtn) return;
@@ -303,7 +300,7 @@ function initCopy() {
     if (!ayah?.ar) return;
     try {
       await navigator.clipboard.writeText(ayah.ar);
-      flashCopied(true);
+      flashCopied();
     } catch {
       const ta = document.createElement('textarea');
       ta.value = ayah.ar;
@@ -311,13 +308,14 @@ function initCopy() {
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); flashCopied(true); } catch {}
+      try { document.execCommand('copy'); flashCopied(); } catch {}
       document.body.removeChild(ta);
     }
   });
 }
-function flashCopied(ok) {
-  if (!ok || !copyBtn) return;
+
+function flashCopied() {
+  if (!copyBtn) return;
   const a = copyBtn.querySelector('.icon-copy');
   const b = copyBtn.querySelector('.icon-check');
   if (!a || !b) return;
@@ -358,12 +356,11 @@ function initDock() {
     const btn = e.target.closest('.dock__btn');
     if (!btn) return;
     const action = btn.dataset.action;
-    if (action === 'prev') goPrev();
-    if (action === 'next') goNext();
+    if (action === 'prev')  goPrev();
+    if (action === 'next')  goNext();
     if (action === 'surah') drawer.open();
   });
 
-  // Swipe
   let sx = 0, sy = 0, tracking = false;
   on(document, 'touchstart', (evt) => {
     if (!evt.touches || evt.touches.length !== 1) return;
@@ -452,7 +449,3 @@ initDock();
 initKeyboard();
 initCopy();
 boot();
-
-// Fire flash on ayah change (subtle cue matching original)
-const originalRender = renderCurrent;
-window.__quranBoot = true;
