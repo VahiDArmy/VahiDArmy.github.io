@@ -280,7 +280,7 @@
 .popup__badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
   padding: 2px 8px;
   border-radius: var(--r-pill);
   font-family: var(--font-ui);
@@ -290,28 +290,39 @@
   color: var(--teal-lift);
   border: 1px solid rgba(121, 214, 205, 0.28);
   background: rgba(121, 214, 205, 0.06);
+  min-width: 28px;
+  height: 22px;
 }
 .popup__badge--edited { color: var(--gold-lift); border-color: rgba(216, 178, 106, 0.28); background: rgba(216, 178, 106, 0.06); }
 .popup__badge--ai     { color: var(--ink-mute);  border-color: rgba(200, 207, 224, 0.18); background: rgba(200, 207, 224, 0.04); }
 
+/* Icon-only action buttons */
 .popup__btn {
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
-  font-family: var(--font-ui);
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
   border: 1px solid var(--line-faint);
   color: var(--ink-soft);
-  transition: color var(--t-base) var(--e-out), border-color var(--t-base) var(--e-out), background var(--t-base) var(--e-out);
+  transition: color var(--t-base) var(--e-out), border-color var(--t-base) var(--e-out), background var(--t-base) var(--e-out), transform var(--t-base) var(--e-spring);
 }
-.popup__btn:hover { color: var(--gold-lift); border-color: var(--line-mid); }
+.popup__btn svg { display: block; }
+.popup__btn:hover {
+  color: var(--gold-lift);
+  border-color: var(--line-mid);
+  transform: scale(1.06);
+}
 .popup__btn--primary {
   color: var(--bg-void);
   background: linear-gradient(180deg, var(--gold-lift), var(--gold));
   border-color: transparent;
-  font-weight: 500;
 }
-.popup__btn--primary:hover { color: var(--bg-void); background: linear-gradient(180deg, #fff, var(--gold-lift)); }
+.popup__btn--primary:hover {
+  color: var(--bg-void);
+  background: linear-gradient(180deg, #fff, var(--gold-lift));
+}
 
 .popup__edit {
   width: 100%;
@@ -333,6 +344,7 @@
   font-size: 0.7rem;
   color: var(--ink-faint);
   letter-spacing: 0.06em;
+  padding: 4px 8px;
 }
 
 .popup__error {
@@ -341,6 +353,7 @@
   color: var(--rose);
   letter-spacing: 0.02em;
   text-align: center;
+  padding: 0 6px;
 }
 
 /* Toast --------------------------------------------------------------- */

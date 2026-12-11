@@ -1,10 +1,37 @@
 /* =========================================================================
    quran-popup.js — word gloss popup with translate / approve / edit.
    Positioning logic mirrors the original popup.js.
+   The selected Arabic word is NOT repeated here (it's visible in the verse).
+   Action buttons are icon-only (aria-label + title carry the meaning).
    ========================================================================= */
 
 import { LIMITS, TIMING } from './quran-config.js';
 import { clamp, rectOf, viewport } from './utils.js';
+
+/* ---- Icons -------------------------------------------------------------- */
+function iconWand() {
+  return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M15 4V2M15 10V8M11 6h2M19 6h-2"/>'
+    + '<path d="M18 13l-8.5 8.5a2.12 2.12 0 0 1-3-3L15 10"/>'
+    + '</svg>';
+}
+function iconCheck() {
+  return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+    + '<polyline points="20 6 9 17 4 12"/>'
+    + '</svg>';
+}
+function iconPencil() {
+  return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M12 20h9"/>'
+    + '<path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/>'
+    + '</svg>';
+}
+function iconX() {
+  return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    + '<line x1="18" y1="6" x2="6" y2="18"/>'
+    + '<line x1="6" y1="6" x2="18" y2="18"/>'
+    + '</svg>';
+}
 
 export function createQuranPopup({
   popupEl, arrowEl, tlEl, trEl, actionsEl,
@@ -58,14 +85,17 @@ export function createQuranPopup({
 
   function render() {
     if (!payload) return;
-    tlEl.textContent = payload.ar || '';
+
+    // The selected Arabic word is already visible (highlighted) in the verse —
+    // don't repeat it inside the popup.
+    if (tlEl) tlEl.textContent = '';
+
     trEl.textContent = payload.tr || '';
     trEl.style.display = payload.tr ? '' : 'none';
 
     actionsEl.innerHTML = '';
 
     if (state === 'translating') {
-      actionsEl.textContent = '';
       const s = document.createElement('span');
       s.className = 'popup__loading';
       s.textContent = 'Translating…';
@@ -78,8 +108,7 @@ export function createQuranPopup({
       s.className = 'popup__error';
       s.textContent = errorMsg || 'Failed';
       actionsEl.appendChild(s);
-      const retry = mkBtn('Retry', 'primary', () => beginTranslate());
-      actionsEl.appendChild(retry);
+      actionsEl.appendChild(mkBtn('تلاش دوباره', 'primary', beginTranslate, iconWand()));
       return;
     }
 
@@ -92,32 +121,32 @@ export function createQuranPopup({
       ta.maxLength = 60;
       ta.dir = 'auto';
       actionsEl.appendChild(ta);
-      const save = mkBtn('Save', 'primary', () => commitEdit(ta.value));
-      const cancel = mkBtn('Cancel', '', () => { state = 'preview'; render(); place(); });
-      actionsEl.appendChild(save);
-      actionsEl.appendChild(cancel);
+      actionsEl.appendChild(mkBtn('ذخیره', 'primary', () => commitEdit(ta.value), iconCheck()));
+      actionsEl.appendChild(mkBtn('انصراف', '', () => { state = 'preview'; render(); place(); }, iconX()));
       setTimeout(() => { ta.focus(); ta.select(); }, 30);
       return;
     }
 
     // preview
     if (!payload.tr) {
-      actionsEl.appendChild(mkBtn('Translate', 'primary', beginTranslate));
+      actionsEl.appendChild(mkBtn('ترجمه', 'primary', beginTranslate, iconWand()));
     } else {
       const status = payload.status || 'ai';
       actionsEl.appendChild(mkBadge(status));
       if (status === 'ai') {
-        actionsEl.appendChild(mkBtn('Approve', 'primary', doApprove));
+        actionsEl.appendChild(mkBtn('تأیید', 'primary', doApprove, iconCheck()));
       }
-      actionsEl.appendChild(mkBtn('Edit', '', beginEdit));
+      actionsEl.appendChild(mkBtn('ویرایش', '', beginEdit, iconPencil()));
     }
   }
 
-  function mkBtn(label, variant, handler) {
+  function mkBtn(label, variant, handler, iconHtml) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `popup__btn ${variant === 'primary' ? 'popup__btn--primary' : ''}`.trim();
-    b.textContent = label;
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.innerHTML = iconHtml;
     b.addEventListener('click', (e) => { e.stopPropagation(); handler(); });
     return b;
   }
@@ -125,7 +154,7 @@ export function createQuranPopup({
   function mkBadge(status) {
     const s = document.createElement('span');
     s.className = `popup__badge popup__badge--${status}`;
-    s.textContent = status === 'ai' ? 'AI' : status === 'edited' ? '✓ Edited' : '✓ Approved';
+    s.textContent = status === 'ai' ? 'AI' : status === 'edited' ? '✓' : '✓';
     return s;
   }
 
