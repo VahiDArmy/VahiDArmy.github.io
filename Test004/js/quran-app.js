@@ -192,8 +192,8 @@ const popup = createQuranPopup(
       if (!model) throw new Error('No model configured');
 
       const list = p.words;
-      // Translate whole ayah with regenerate=true (higher temp + alternative prompt)
-      const results = await translateAyah({ words: list, apiKey, model, regenerate: true });
+      // Only request a new translation for THIS specific word, using the ayah as context
+      const results = await translateAyah({ words: list, apiKey, model, regenerateIndex: p.wordIndex });
       
       const newTr = results[p.wordIndex];
       if (!newTr) throw new Error('Could not regenerate this word');

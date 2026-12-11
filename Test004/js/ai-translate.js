@@ -1,7 +1,7 @@
 /* =========================================================================
    ai-translate.js — OpenRouter client for word-level Persian translations.
    The API key is read from localStorage (never sent anywhere else).
-   Adds `regenerate` option to ask the model for an alternative translation.
+   Supports translating a whole ayah OR regenerating just one specific word.
    ========================================================================= */
 
 import { QURAN_STORAGE, OPENROUTER } from './quran-config.js';
@@ -17,33 +17,45 @@ export function getSelectedModel() {
 
 /**
  * Translate the words of a single ayah into Persian.
- * words: array of Arabic words (already split on whitespace).
- * regenerate: boolean, if true, asks for a different alternative translation.
- * Returns: array of { translation: string|null } aligned to `words`.
+ * If `regenerateIndex` is provided, it will ONLY ask for a new translation
+ * for that specific word index (using the whole ayah as context).
  */
-export async function translateAyah({ words, apiKey, model, signal, regenerate = false }) {
+export async function translateAyah({ words, apiKey, model, signal, regenerateIndex = null }) {
   if (!apiKey) throw new Error('API key missing');
   if (!model)  throw new Error('Model missing');
   if (!Array.isArray(words) || !words.length) return [];
 
-  const numbered = words.map((w, i) => `${i + 1}. ${w}`).join('\n');
+  const isRegenerate = typeof regenerateIndex === 'number' && regenerateIndex >= 0 && regenerateIndex < words.length;
+  let prompt;
 
-  const prompt = [
-    `You translate Quranic Arabic words into Persian (Farsi) for a reader app.`,
-    `Input: a numbered list of ${words.length} Arabic words from a single ayah.`,
-    `Output: exactly ${words.length} lines, one per word, in the format "N. translation".`,
-    `Rules:`,
-    `- Keep each translation SHORT (1–3 Persian words).`,
-    `- Do NOT include the Arabic word in the output.`,
-    `- Do NOT add explanation, headers, or blank lines.`,
-    `- If a word is a particle or untranslatable alone, give its closest function-word gloss (e.g. "و" → "و").`,
-    regenerate ? `- Try to provide a slightly different, alternative accurate translation if possible.` : '',
-    ``,
-    `Arabic words:`,
-    numbered,
-    ``,
-    `Persian translations (numbered, one per line):`,
-  ].filter(Boolean).join('\n');
+  if (isRegenerate) {
+    const targetWord = words[regenerateIndex];
+    const fullAyah = words.join(' ');
+    prompt = [
+      `You are an expert Quranic translator.`,
+      `Context (the full ayah): ${fullAyah}`,
+      `Target word to translate: "${targetWord}" (word number ${regenerateIndex + 1} in the ayah).`,
+      `Provide a different, accurate Persian (Farsi) translation for this specific word (1-3 words).`,
+      `Output ONLY the Persian translation. Do NOT include the Arabic word, numbers, explanations, or quotes.`
+    ].join('\n');
+  } else {
+    const numbered = words.map((w, i) => `${i + 1}. ${w}`).join('\n');
+    prompt = [
+      `You translate Quranic Arabic words into Persian (Farsi) for a reader app.`,
+      `Input: a numbered list of ${words.length} Arabic words from a single ayah.`,
+      `Output: exactly ${words.length} lines, one per word, in the format "N. translation".`,
+      `Rules:`,
+      `- Keep each translation SHORT (1–3 Persian words).`,
+      `- Do NOT include the Arabic word in the output.`,
+      `- Do NOT add explanation, headers, or blank lines.`,
+      `- If a word is a particle or untranslatable alone, give its closest function-word gloss (e.g. "و" → "و").`,
+      ``,
+      `Arabic words:`,
+      numbered,
+      ``,
+      `Persian translations (numbered, one per line):`,
+    ].join('\n');
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OPENROUTER.TIMEOUT_MS);
@@ -63,7 +75,7 @@ export async function translateAyah({ words, apiKey, model, signal, regenerate =
       body: JSON.stringify({
         model,
         messages: [{ role: 'user', content: prompt }],
-        temperature: regenerate ? 0.85 : 0.25,
+        temperature: isRegenerate ? 0.85 : 0.25,
       }),
     });
   } catch (err) {
@@ -85,6 +97,19 @@ export async function translateAyah({ words, apiKey, model, signal, regenerate =
 
   const data = await res.json();
   const text = data?.choices?.[0]?.message?.content || '';
+
+  if (isRegenerate) {
+    let tr = text.trim()
+      .replace(/^[\s"«'“‘]+/, '')
+      .replace(/[\s"»'”’]+$/, '')
+      .trim();
+    if (tr.length > 60) tr = tr.slice(0, 60).trim();
+    
+    const out = new Array(words.length).fill(null);
+    out[regenerateIndex] = tr || null;
+    return out;
+  }
+
   return parseTranslations(text, words.length);
 }
 
@@ -101,7 +126,6 @@ function parseTranslations(text, expected) {
       .replace(/[\s"»'”’]+$/, '')
       .trim();
     if (!tr) continue;
-    // Enforce the DB constraint (1..60 chars)
     if (tr.length > 60) tr = tr.slice(0, 60).trim();
     out[idx] = tr;
   }
