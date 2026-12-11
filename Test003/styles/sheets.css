@@ -1,0 +1,247 @@
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(4px);
+  z-index: var(--z-sheet);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity var(--duration-normal);
+}
+
+.sheet-overlay[data-visible="true"] {
+  opacity: 1;
+}
+
+.sheet {
+  background: var(--bg-surface);
+  width: 100%;
+  max-width: 600px;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+  border: 1px solid var(--gold-hairline);
+  border-bottom: none;
+  transform: translateY(100%);
+  transition: transform var(--duration-normal) var(--ease-out);
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+}
+
+.sheet--full {
+  max-height: 100vh;
+  height: 100vh;
+  border-radius: 0;
+  border: none;
+}
+
+.sheet-overlay[data-visible="true"] .sheet {
+  transform: translateY(0);
+}
+
+.sheet__handle {
+  width: 40px;
+  height: 4px;
+  background: var(--gold-hairline);
+  border-radius: 2px;
+  margin: var(--spacing-sm) auto;
+}
+
+.sheet__header {
+  padding: var(--spacing-md) var(--spacing-lg);
+  border-bottom: 1px solid var(--gold-hairline);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sheet__title {
+  font-family: var(--font-arabic-display);
+  font-size: 24px;
+  color: var(--gold);
+  margin: 0;
+}
+
+.sheet__body {
+  padding: var(--spacing-lg);
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* Settings specific */
+.form-group {
+  margin-bottom: var(--spacing-lg);
+}
+
+.form-label {
+  display: block;
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-bottom: var(--spacing-sm);
+}
+
+.form-input {
+  width: 100%;
+  background: var(--bg-base);
+  border: 1px solid var(--gold-hairline);
+  border-radius: 4px;
+  padding: var(--spacing-sm) var(--spacing-md);
+  color: var(--text-primary);
+  font-family: monospace;
+  outline: none;
+  transition: border-color var(--duration-fast);
+}
+
+.form-input:focus {
+  border-color: var(--gold);
+}
+
+.form-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: var(--spacing-xs);
+}
+
+.model-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.model-chip {
+  background: var(--bg-base);
+  border: 1px solid var(--gold-hairline);
+  color: var(--text-muted);
+  padding: var(--spacing-xs) var(--spacing-md);
+  border-radius: 16px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all var(--duration-fast);
+}
+
+.model-chip[data-selected="true"] {
+  background: var(--gold-dim);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.btn-primary {
+  width: 100%;
+  background: var(--gold);
+  color: var(--bg-base);
+  border: none;
+  padding: var(--spacing-md);
+  border-radius: 4px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--duration-fast);
+}
+
+.btn-primary:hover {
+  background: var(--gold-bright);
+}
+
+.btn-text {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.btn-text:hover {
+  color: var(--gold);
+}
+
+/* Istighfar specific */
+.istighfar-text {
+  font-family: var(--font-arabic-display);
+  font-size: 24px;
+  line-height: 2;
+  color: var(--text-primary);
+  text-align: center;
+  padding: var(--spacing-xl) 0;
+  direction: rtl;
+}
+
+.istighfar-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--gold-hairline);
+  padding-top: var(--spacing-lg);
+  margin-top: var(--spacing-lg);
+}
+
+/* Surah Picker specific */
+.surah-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.surah-item {
+  display: flex;
+  align-items: center;
+  padding: var(--spacing-md);
+  background: var(--bg-base);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all var(--duration-fast);
+}
+
+.surah-item:hover {
+  border-color: var(--gold-hairline);
+  background: var(--bg-surface-hover);
+}
+
+.surah-item__number {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--gold-dim);
+  border-radius: 50%;
+  font-size: 12px;
+  color: var(--gold);
+  margin-right: var(--spacing-md);
+}
+
+.surah-item__name {
+  font-family: var(--font-arabic-display);
+  font-size: 20px;
+  color: var(--gold);
+  flex: 1;
+}
+
+.surah-item__fa {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  color: var(--text-muted);
+}
+
+.reading-card {
+  background: var(--bg-surface-hover);
+  border: 1px solid var(--gold-dim);
+  border-radius: 8px;
+  padding: var(--spacing-lg);
+  margin-bottom: var(--spacing-xl);
+  cursor: pointer;
+  text-align: center;
+}
+
+.reading-card__label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: var(--spacing-xs);
+}
+
+.reading-card__title {
+  font-family: var(--font-arabic-display);
+  font-size: 20px;
+  color: var(--gold);
+}
