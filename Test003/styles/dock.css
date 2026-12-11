@@ -1,0 +1,44 @@
+.dock__btn-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  border: 1px solid var(--gold-hairline);
+  transition: all var(--duration-normal) var(--ease-out);
+}
+
+.dock__btn:hover .dock__btn-inner {
+  border-color: var(--gold-dim);
+  background: var(--bg-surface-hover);
+  box-shadow: 0 0 16px rgba(216, 178, 106, 0.15);
+}
+
+.dock__svg {
+  width: 24px;
+  height: 24px;
+  color: var(--text-muted);
+  transition: color var(--duration-fast);
+}
+
+.dock__btn:hover .dock__svg {
+  color: var(--gold);
+}
+
+.dock__btn--center .dock__btn-inner {
+  background: radial-gradient(circle, var(--bg-surface-hover) 0%, var(--bg-surface) 100%);
+  border-color: var(--gold);
+  box-shadow: 0 0 24px rgba(216, 178, 106, 0.2);
+  width: 56px;
+  height: 56px;
+}
+
+.dock__btn--center .dock__svg {
+  color: var(--gold);
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 0 8px var(--gold));
+}

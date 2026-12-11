@@ -1,0 +1,14 @@
+.backdrop {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.halo {
+  background: radial-gradient(
+    circle at var(--halo-x, 50%) var(--halo-y, 40%),
+    rgba(216, 178, 106, 0.08) 0%,
+    transparent 40%
+  );
+  transition: background 0.1s linear;
+}

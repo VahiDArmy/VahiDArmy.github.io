@@ -1,0 +1,10 @@
+/* Additional word-specific styles if needed beyond verse.css */
+.word[data-fa] {
+  text-decoration: underline;
+  text-decoration-color: var(--gold-hairline);
+  text-underline-offset: 4px;
+}
+
+.word[data-fa]:hover {
+  text-decoration-color: var(--gold);
+}

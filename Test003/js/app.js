@@ -1,10 +1,10 @@
 import { SUPABASE_URL, SUPABASE_KEY, CACHE_KEYS } from './config.js';
 import { createSupabase } from './supabase.js';
 import { loadSurahIndex, loadSurah, loadIstighfar, getIstighfarForDay } from './content.js';
+import { initBackdrop } from './backdrop.js';
 
 const supabase = createSupabase(SUPABASE_URL, SUPABASE_KEY);
 
-// DOM Elements
 const els = {
   app: document.getElementById('app'),
   surahName: document.getElementById('topbar-surah'),
@@ -17,7 +17,6 @@ const els = {
   istighfarCard: document.getElementById('istighfar-card'),
   istighfarOverlay: document.getElementById('istighfar-overlay'),
   istighfarText: document.getElementById('istighfar-text'),
-  istighfarTitle: document.getElementById('istighfar-title'),
   settingsBtn: document.getElementById('settings-btn'),
   settingsOverlay: document.getElementById('settings-overlay'),
   openRouterKey: document.getElementById('openrouter-key'),
@@ -31,10 +30,10 @@ const els = {
   popup: document.getElementById('popup'),
   popupWord: document.getElementById('popup-word'),
   popupGloss: document.getElementById('popup-gloss'),
-  dockButtons: document.querySelectorAll('.dock__btn')
+  dockButtons: document.querySelectorAll('.dock__btn'),
+  halo: document.getElementById('halo')
 };
 
-// State
 let state = {
   index: [],
   currentSurah: 1,
@@ -47,8 +46,10 @@ let state = {
   user: null
 };
 
-// Initialization
 async function init() {
+  initBackdrop();
+  initHalo();
+  
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) {
@@ -67,7 +68,6 @@ async function init() {
     updateIstighfarUI();
     renderSurahList();
 
-    // Default to 1:1 if no last read
     if (!state.currentSurah) {
       state.currentSurah = 1;
       state.currentAyah = 1;
@@ -81,6 +81,24 @@ async function init() {
     console.error('Init error:', err);
     els.app.dataset.boot = 'error';
   }
+}
+
+function initHalo() {
+  if (!els.halo) return;
+  let tx = 50, ty = 40, cx = 50, cy = 40;
+  window.addEventListener('pointermove', (e) => {
+    tx = (e.clientX / window.innerWidth) * 100;
+    ty = (e.clientY / window.innerHeight) * 100;
+  });
+  
+  function loop() {
+    cx += (tx - cx) * 0.05;
+    cy += (ty - cy) * 0.05;
+    els.halo.style.setProperty('--halo-x', `${cx}%`);
+    els.halo.style.setProperty('--halo-y', `${cy}%`);
+    requestAnimationFrame(loop);
+  }
+  loop();
 }
 
 function restoreLastRead() {
@@ -119,7 +137,7 @@ async function loadAndRenderAyah(surahNum, ayahNum) {
   
   const meta = state.index.find(s => s.number === surahNum);
   els.surahName.textContent = meta ? meta.name_ar : `سوره ${surahNum}`;
-  els.ayahCount.textContent = `${ayahNum} / ${data.ayahs.length}`;
+  els.ayahCount.textContent = `${toArabicDigits(ayahNum)} / ${toArabicDigits(data.ayahs.length)}`;
 
   const ayahObj = data.ayahs.find(a => a.v === ayahNum);
   if (!ayahObj) return;
@@ -127,10 +145,8 @@ async function loadAndRenderAyah(surahNum, ayahNum) {
   els.translationText.textContent = ayahObj.fa || '';
   els.translationRoot.dataset.open = 'false';
 
-  // Tokenize and render words
   const words = ayahObj.ar.split(' ');
   words.forEach((word, i) => {
-    // Skip waqf symbols
     if (['ۖ', 'ۗ', 'ۚ', 'ۘ', 'ۙ', 'ۛ'].includes(word)) {
       const span = document.createElement('span');
       span.textContent = word + ' ';
@@ -141,6 +157,7 @@ async function loadAndRenderAyah(surahNum, ayahNum) {
 
     const span = document.createElement('span');
     span.className = 'word';
+    span.style.animationDelay = `${i * 0.05}s`;
     span.textContent = word;
     span.dataset.word = word;
     span.dataset.index = i;
@@ -150,7 +167,6 @@ async function loadAndRenderAyah(surahNum, ayahNum) {
     els.verseArabic.appendChild(document.createTextNode(' '));
   });
 
-  // Add Ayah Medallion
   const medallion = document.createElement('span');
   medallion.className = 'ayah-medallion';
   medallion.textContent = toArabicDigits(ayahNum);
@@ -177,27 +193,36 @@ async function saveLastRead(surah, ayah) {
   }
 }
 
-// Translation Logic
 async function handleWordClick(e) {
   const wordEl = e.target.closest('.word');
   if (!wordEl) return;
 
   const rect = wordEl.getBoundingClientRect();
   const word = wordEl.dataset.word;
-  const surah = parseInt(wordEl.dataset.surah);
-  const ayah = parseInt(wordEl.dataset.ayah);
-  const index = parseInt(wordEl.dataset.index);
-
+  
   els.popup.style.left = `${rect.left + rect.width / 2}px`;
   els.popup.style.top = `${rect.top + window.scrollY}px`;
   els.popupWord.textContent = word;
-  els.popupGloss.textContent = '...';
-  els.popupGloss.className = 'popup__gloss popup__gloss--loading';
   els.popup.hidden = false;
   
   requestAnimationFrame(() => {
     els.popup.dataset.visible = 'true';
   });
+
+  // Check if it's an Istighfar word (has local data)
+  if (wordEl.dataset.fa) {
+    els.popupGloss.textContent = wordEl.dataset.fa;
+    els.popupGloss.className = 'popup__gloss';
+    return;
+  }
+
+  // Otherwise, it's a Quran word
+  const surah = parseInt(wordEl.dataset.surah);
+  const ayah = parseInt(wordEl.dataset.ayah);
+  const index = parseInt(wordEl.dataset.index);
+
+  els.popupGloss.textContent = '...';
+  els.popupGloss.className = 'popup__gloss popup__gloss--loading';
 
   try {
     const translation = await getTranslation(surah, ayah, index, word);
@@ -210,7 +235,6 @@ async function handleWordClick(e) {
 }
 
 async function getTranslation(surah, ayah, index, word) {
-  // 1. Check Supabase Cache
   const { data } = await supabase
     .from('word_translations')
     .select('translation')
@@ -221,7 +245,6 @@ async function getTranslation(surah, ayah, index, word) {
 
   if (data && data.translation) return data.translation;
 
-  // 2. Fetch from OpenRouter
   const apiKey = localStorage.getItem(CACHE_KEYS.OPENROUTER_KEY);
   if (!apiKey) throw new Error('No API key');
 
@@ -244,7 +267,6 @@ async function getTranslation(surah, ayah, index, word) {
   const json = await response.json();
   const translation = json.choices[0].message.content.trim();
 
-  // 3. Save to Supabase
   if (state.user) {
     await supabase.from('word_translations').insert({
       surah, ayah, word_index: index, word_ar: word, translation, model: state.selectedModel, user_id: state.user.id
@@ -255,8 +277,9 @@ async function getTranslation(surah, ayah, index, word) {
 }
 
 function bindEvents() {
-  // Word Popup
   els.verseArabic.addEventListener('click', handleWordClick);
+  els.istighfarText.addEventListener('click', handleWordClick);
+  
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.word') && !e.target.closest('.popup')) {
       els.popup.dataset.visible = 'false';
@@ -264,14 +287,12 @@ function bindEvents() {
     }
   });
 
-  // Translation Toggle
   els.translationToggle.addEventListener('click', () => {
     const isOpen = els.translationRoot.dataset.open === 'true';
     els.translationRoot.dataset.open = (!isOpen).toString();
     els.translationToggle.setAttribute('aria-expanded', (!isOpen).toString());
   });
 
-  // Dock Navigation
   els.dockButtons.forEach(btn => {
     btn.addEventListener('click', async () => {
       const action = btn.dataset.action;
@@ -291,7 +312,6 @@ function bindEvents() {
     });
   });
 
-  // Istighfar Card
   els.istighfarCard.addEventListener('click', () => {
     if (!state.todayIstighfar) return;
     els.istighfarText.innerHTML = '';
@@ -299,24 +319,16 @@ function bindEvents() {
       const span = document.createElement('span');
       span.className = 'word';
       span.textContent = w.ar + ' ';
+      span.dataset.word = w.ar;
       span.dataset.fa = w.fa;
       els.istighfarText.appendChild(span);
     });
     openSheet(els.istighfarOverlay);
   });
-  
-  // Istighfar word tap
-  els.istighfarText.addEventListener('click', (e) => {
-    const wordEl = e.target.closest('.word');
-    if (!wordEl) return;
-    // In a real scenario, show popup. Here just alert for simplicity in pass 2.
-    alert(wordEl.dataset.fa);
-  });
 
   document.getElementById('close-istighfar').addEventListener('click', () => closeSheet(els.istighfarOverlay));
   document.getElementById('close-picker').addEventListener('click', () => closeSheet(els.pickerOverlay));
   
-  // Settings
   els.settingsBtn.addEventListener('click', () => {
     els.openRouterKey.value = localStorage.getItem(CACHE_KEYS.OPENROUTER_KEY) || '';
     renderModelChips();
@@ -329,7 +341,6 @@ function bindEvents() {
     closeSheet(els.settingsOverlay);
   });
   
-  // Close overlays on backdrop click
   [els.settingsOverlay, els.istighfarOverlay, els.pickerOverlay].forEach(overlay => {
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) closeSheet(overlay);
@@ -398,5 +409,4 @@ function updateReadingCard() {
   }
 }
 
-// Start
 init();
