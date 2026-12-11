@@ -1,5 +1,5 @@
 /* =========================================================================
-   quran-popup.js — word gloss popup with translate / approve / edit.
+   quran-popup.js — word gloss popup with translate / regenerate / approve / edit.
    Positioning logic mirrors the original popup.js.
    Uses a sleek bottom tab bar for actions.
    ========================================================================= */
@@ -12,6 +12,12 @@ function iconWand() {
   return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M15 4V2M15 10V8M11 6h2M19 6h-2"/>'
     + '<path d="M18 13l-8.5 8.5a2.12 2.12 0 0 1-3-3L15 10"/>'
+    + '</svg>';
+}
+function iconRefresh() {
+  return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>'
+    + '<path d="M21 3v5h-5"/>'
     + '</svg>';
 }
 function iconCheck() {
@@ -35,7 +41,7 @@ function iconX() {
 export function createQuranPopup({
   popupEl, arrowEl, tlEl, trEl, actionsEl,
 }, {
-  onTranslateAyah, onApprove, onEdit,
+  onTranslateAyah, onRegenerate, onApprove, onEdit,
 }) {
   if (!popupEl) return { show() {}, hide() {}, reposition() {}, isOpen: () => false, update() {} };
 
@@ -119,7 +125,8 @@ export function createQuranPopup({
     if (state === 'error') {
       trEl.textContent = errorMsg || 'Failed';
       trEl.style.display = '';
-      actionsEl.appendChild(mkTab('تلاش دوباره', 'primary', beginTranslate, iconWand()));
+      const retryAction = payload.tr ? beginRegenerate : beginTranslate;
+      actionsEl.appendChild(mkTab('تلاش دوباره', 'primary', retryAction, iconWand()));
       return;
     }
 
@@ -137,9 +144,14 @@ export function createQuranPopup({
       actionsEl.appendChild(mkTab('ترجمه', 'primary', beginTranslate, iconWand()));
     } else {
       const status = payload.status || 'ai';
+      
+      // Regenerate button is always available if there is a translation
+      actionsEl.appendChild(mkTab('تولید مجدد', '', beginRegenerate, iconRefresh()));
+      
       if (status === 'ai') {
         actionsEl.appendChild(mkTab('تأیید', '', doApprove, iconCheck()));
       }
+      
       actionsEl.appendChild(mkTab('ویرایش', '', beginEdit, iconPencil()));
     }
     
@@ -165,6 +177,24 @@ export function createQuranPopup({
     try {
       const result = await onTranslateAyah(payload);
       payload.tr = result.tr || payload.tr;
+      payload.status = result.status || 'ai';
+      state = 'preview';
+      render(); place();
+    } catch (err) {
+      errorMsg = (err && err.message) || 'Failed';
+      state = 'error';
+      render(); place();
+    }
+  }
+
+  async function beginRegenerate() {
+    if (!payload) return;
+    state = 'translating';
+    errorMsg = '';
+    render(); place();
+    try {
+      const result = await onRegenerate(payload);
+      payload.tr = result.tr;
       payload.status = result.status || 'ai';
       state = 'preview';
       render(); place();

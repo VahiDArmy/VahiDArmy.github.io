@@ -1,6 +1,7 @@
 /* =========================================================================
    ai-translate.js — OpenRouter client for word-level Persian translations.
    The API key is read from localStorage (never sent anywhere else).
+   Adds `regenerate` option to ask the model for an alternative translation.
    ========================================================================= */
 
 import { QURAN_STORAGE, OPENROUTER } from './quran-config.js';
@@ -17,9 +18,10 @@ export function getSelectedModel() {
 /**
  * Translate the words of a single ayah into Persian.
  * words: array of Arabic words (already split on whitespace).
+ * regenerate: boolean, if true, asks for a different alternative translation.
  * Returns: array of { translation: string|null } aligned to `words`.
  */
-export async function translateAyah({ words, apiKey, model, signal }) {
+export async function translateAyah({ words, apiKey, model, signal, regenerate = false }) {
   if (!apiKey) throw new Error('API key missing');
   if (!model)  throw new Error('Model missing');
   if (!Array.isArray(words) || !words.length) return [];
@@ -35,12 +37,13 @@ export async function translateAyah({ words, apiKey, model, signal }) {
     `- Do NOT include the Arabic word in the output.`,
     `- Do NOT add explanation, headers, or blank lines.`,
     `- If a word is a particle or untranslatable alone, give its closest function-word gloss (e.g. "و" → "و").`,
+    regenerate ? `- Try to provide a slightly different, alternative accurate translation if possible.` : '',
     ``,
     `Arabic words:`,
     numbered,
     ``,
     `Persian translations (numbered, one per line):`,
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OPENROUTER.TIMEOUT_MS);
@@ -60,7 +63,7 @@ export async function translateAyah({ words, apiKey, model, signal }) {
       body: JSON.stringify({
         model,
         messages: [{ role: 'user', content: prompt }],
-        temperature: 0.25,
+        temperature: regenerate ? 0.85 : 0.25,
       }),
     });
   } catch (err) {

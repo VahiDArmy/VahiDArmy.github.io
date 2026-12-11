@@ -182,6 +182,33 @@ const popup = createQuranPopup(
       return { tr: mine.tr, status: mine.status || 'ai' };
     },
 
+    onRegenerate: async (p) => {
+      const apiKey = getApiKey();
+      const model  = getSelectedModel() || await defaultModel();
+      if (!apiKey) {
+        settings.open();
+        throw new Error('Set your API key first');
+      }
+      if (!model) throw new Error('No model configured');
+
+      const list = p.words;
+      // Translate whole ayah with regenerate=true (higher temp + alternative prompt)
+      const results = await translateAyah({ words: list, apiKey, model, regenerate: true });
+      
+      const newTr = results[p.wordIndex];
+      if (!newTr) throw new Error('Could not regenerate this word');
+
+      // Upsert ONLY this specific word and reset its status to 'ai'
+      const ok = await upsertWordTranslation(supabase, {
+        surah: p.surah, ayah: p.ayahNum,
+        wordIndex: p.wordIndex, wordAr: list[p.wordIndex], translation: newTr, status: 'ai',
+      });
+      if (!ok) throw new Error('Failed to save regenerated translation');
+      
+      translationsCache.set(p.surah, p.ayahNum, p.wordIndex, newTr, 'ai');
+      return { tr: newTr, status: 'ai' };
+    },
+
     onApprove: async (p) => {
       const ok = await updateTranslationStatus(supabase, {
         surah: p.surah, ayah: p.ayahNum, wordIndex: p.wordIndex, status: 'approved',
@@ -203,7 +230,7 @@ const popup = createQuranPopup(
   },
 );
 
-/* ---- Verse view (markVoid: false — every word is clickable) ------------- */
+/* ---- Verse view --------------------------------------------------------- */
 const verseView = createVerseView(
   { verseEl, arabicEl, refEl },
   {
