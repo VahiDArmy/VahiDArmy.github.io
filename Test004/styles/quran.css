@@ -1,5 +1,6 @@
 /* =========================================================================
    quran.css — additions for the Quran site.
+   Note: .topbar__switch lives in layout.css (shared by both sites).
    ========================================================================= */
 
 /* Clickable topbar mark (opens surah drawer) */
@@ -10,9 +11,8 @@
 }
 .topbar__mark:hover { opacity: 1; transform: rotate(-6deg) scale(1.08); }
 
-/* Extra topbar buttons */
-.topbar__settings,
-.topbar__switch {
+/* Extra topbar button */
+.topbar__settings {
   display: grid;
   place-items: center;
   width: 28px;
@@ -20,13 +20,11 @@
   color: var(--ink-faint);
   transition: color var(--t-base) var(--e-out), transform var(--t-base) var(--e-spring);
 }
-.topbar__settings:hover,
-.topbar__switch:hover {
+.topbar__settings:hover {
   color: var(--gold-lift);
   transform: scale(1.1);
 }
-.topbar__settings svg,
-.topbar__switch svg { width: 16px; height: 16px; }
+.topbar__settings svg { width: 16px; height: 16px; }
 
 /* Very-long ayah scaling ------------------------------------------------ */
 .verse[data-length="long"] .verse__arabic {
@@ -339,7 +337,103 @@
   text-align: center;
 }
 
+/* Toast --------------------------------------------------------------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(100px, 14vh, 160px);
+  transform: translate(-50%, 20px);
+  z-index: var(--z-flash);
+  padding: 10px 18px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, rgba(20, 25, 38, 0.96), rgba(9, 12, 20, 0.98));
+  border: 1px solid var(--line-mid);
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  box-shadow: var(--sh-mid);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-base) var(--e-out), transform var(--t-base) var(--e-out);
+  max-width: min(90vw, 480px);
+  text-align: center;
+}
+.toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+/* Boot error ---------------------------------------------------------- */
+.boot-error {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-flash);
+  display: grid;
+  place-items: center;
+  background: rgba(4, 5, 10, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: var(--sp-5);
+}
+
+.boot-error__card {
+  width: min(560px, 100%);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: var(--sp-6);
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line-mid);
+  background: linear-gradient(180deg, rgba(20, 25, 38, 0.98), rgba(9, 12, 20, 0.99));
+  box-shadow: var(--sh-deep);
+  color: var(--ink);
+}
+
+.boot-error__title {
+  font-family: var(--font-arabic);
+  font-size: 1.25rem;
+  color: var(--gold);
+  margin-bottom: var(--sp-4);
+  letter-spacing: var(--track-mid);
+}
+
+.boot-error__msg {
+  margin: 0 0 var(--sp-4);
+  padding: var(--sp-4);
+  border-radius: var(--r-sm);
+  background: rgba(4, 5, 10, 0.6);
+  border: 1px solid var(--line-faint);
+  color: var(--ink-soft);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 0.74rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.boot-error__hint {
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  color: var(--ink-mute);
+  margin-bottom: var(--sp-5);
+  line-height: 1.5;
+}
+
+.boot-error__retry {
+  padding: var(--sp-2) var(--sp-5);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-mid);
+  color: var(--gold-lift);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  transition: background var(--t-base) var(--e-out), color var(--t-base) var(--e-out);
+}
+.boot-error__retry:hover { background: rgba(216, 178, 106, 0.1); }
+
+/* Mobile tweaks ------------------------------------------------------- */
 @media (max-width: 640px) {
   .drawer__panel { width: 100%; border-left: 0; }
   .modal__card { padding: var(--sp-5); }
+  .boot-error__card { padding: var(--sp-4); }
+  .boot-error__msg { font-size: 0.7rem; }
 }
