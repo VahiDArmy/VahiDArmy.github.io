@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#05060a" />
+<meta name="color-scheme" content="dark" />
+<title>قرآن و استغفار</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:wght@300;400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+
+<link rel="stylesheet" href="styles/tokens.css" />
+<link rel="stylesheet" href="styles/base.css" />
+<link rel="stylesheet" href="styles/backdrop.css" />
+<link rel="stylesheet" href="styles/layout.css" />
+<link rel="stylesheet" href="styles/verse.css" />
+<link rel="stylesheet" href="styles/word.css" />
+<link rel="stylesheet" href="styles/popup.css" />
+<link rel="stylesheet" href="styles/translation.css" />
+<link rel="stylesheet" href="styles/dock.css" />
+<link rel="stylesheet" href="styles/motion.css" />
+<link rel="stylesheet" href="styles/sheets.css" />
+<link rel="stylesheet" href="styles/responsive.css" />
+</head>
+<body>
+
+<div class="app" id="app" data-boot="loading">
+  <canvas class="backdrop" id="backdrop" aria-hidden="true"></canvas>
+  <div class="backdrop__veil" aria-hidden="true"></div>
+  <div class="backdrop__grain" aria-hidden="true"></div>
+  <div class="backdrop__vignette" aria-hidden="true"></div>
+  <div class="halo" id="halo" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar__left">
+      <button class="topbar__icon-btn" id="settings-btn" type="button" aria-label="تنظیمات">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="topbar__center">
+      <div class="topbar__surah" id="topbar-surah">سُوْرَةُ ...</div>
+    </div>
+
+    <div class="topbar__right">
+      <div class="topbar__ayah" id="topbar-ayah">٠ / ٠</div>
+      <button class="topbar__icon-btn" id="copy-btn" type="button" aria-label="کپی">
+        <svg class="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <section class="verse" id="verse" data-state="idle">
+      <div class="verse__frame" aria-hidden="true">
+        <span class="verse__corner verse__corner--tl"></span>
+        <span class="verse__corner verse__corner--tr"></span>
+        <span class="verse__corner verse__corner--bl"></span>
+        <span class="verse__corner verse__corner--br"></span>
+        <span class="verse__edge verse__edge--top"></span>
+        <span class="verse__edge verse__edge--bottom"></span>
+      </div>
+
+      <div class="verse__body">
+        <div class="verse__arabic" id="verse-arabic" dir="rtl"></div>
+      </div>
+
+      <div class="translation" id="translation" data-open="false">
+        <button class="translation__toggle" id="translation-toggle" type="button" aria-expanded="false" aria-label="ترجمه">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9 L12 15 L18 9" />
+          </svg>
+        </button>
+        <div class="translation__body" id="translation-body">
+          <div class="translation__inner">
+            <p class="translation__text" id="translation-text" dir="rtl"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="istighfar-card" id="istighfar-card" aria-label="استغفار امروز">
+      <div class="istighfar-card__gem">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
+           <path d="M12 2 L15 9 L22 12 L15 15 L12 22 L9 15 L2 12 L9 9 Z" opacity=".85"/>
+        </svg>
+      </div>
+      <div class="istighfar-card__label">استغفار امروز</div>
+      <div class="istighfar-card__preview" id="istighfar-preview">اللَّهُمَّ إِنِّي أَسْتَغْفِرُكَ...</div>
+      <div class="istighfar-card__chevron">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6"/>
+        </svg>
+      </div>
+    </section>
+  </main>
+
+  <nav class="dock" id="dock" aria-label="ناوبری">
+    <button class="dock__btn" data-action="prev" type="button" aria-label="قبلی">
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg"><path d="M9 6 L15 12 L9 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </div>
+    </button>
+    <button class="dock__btn dock__btn--center" data-action="picker" type="button" aria-label="لیست سوره‌ها">
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg"><circle cx="12" cy="12" r="6" fill="currentColor"/></svg>
+      </div>
+    </button>
+    <button class="dock__btn" data-action="next" type="button" aria-label="بعدی">
+      <div class="dock__btn-inner">
+        <svg viewBox="0 0 24 24" class="dock__svg"><path d="M15 6 L9 12 L15 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </div>
+    </button>
+  </nav>
+
+  <div class="popup" id="popup" hidden>
+    <span class="popup__arrow" id="popup-arrow" aria-hidden="true"></span>
+    <div class="popup__inner">
+      <div class="popup__word" id="popup-word"></div>
+      <div class="popup__divider"></div>
+      <div class="popup__gloss" id="popup-gloss"></div>
+    </div>
+  </div>
+
+  <!-- Settings Sheet -->
+  <div class="sheet-overlay" id="settings-overlay" hidden>
+    <div class="sheet" id="settings-sheet">
+      <div class="sheet__handle"></div>
+      <div class="sheet__header">
+        <h2 class="sheet__title">تنظیمات</h2>
+      </div>
+      <div class="sheet__body">
+        <div class="form-group">
+          <label class="form-label">کلید OpenRouter</label>
+          <input type="password" class="form-input" id="openrouter-key" placeholder="sk-or-v1-..." dir="ltr" />
+          <p class="form-hint">روی این دستگاه ذخیره می‌شود.</p>
+        </div>
+        <div class="form-group">
+          <label class="form-label">مدل ترجمه</label>
+          <div class="model-chips" id="model-chips"></div>
+        </div>
+        <button class="btn-primary" id="save-settings">ذخیره</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Istighfar Sheet -->
+  <div class="sheet-overlay" id="istighfar-overlay" hidden>
+    <div class="sheet" id="istighfar-sheet">
+      <div class="sheet__handle"></div>
+      <div class="sheet__header">
+        <h2 class="sheet__title" id="istighfar-title">استغفار امروز</h2>
+      </div>
+      <div class="sheet__body">
+        <div class="istighfar-text" id="istighfar-text" dir="rtl"></div>
+        <div class="istighfar-actions">
+          <button class="btn-text" id="copy-istighfar">کپی</button>
+          <button class="btn-text" id="close-istighfar">بستن</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Surah Picker Overlay -->
+  <div class="sheet-overlay" id="picker-overlay" hidden>
+    <div class="sheet sheet--full" id="picker-sheet">
+      <div class="sheet__header">
+        <h2 class="sheet__title">سوره‌ها</h2>
+        <button class="btn-text" id="close-picker">بستن</button>
+      </div>
+      <div class="sheet__body">
+        <div class="reading-card" id="reading-card" hidden>
+          <div class="reading-card__label">ادامۀ تلاوت</div>
+          <div class="reading-card__title" id="reading-card-title"></div>
+        </div>
+        <div class="surah-list" id="surah-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="loader" id="loader" aria-hidden="true">
+    <span class="loader__ring"></span>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

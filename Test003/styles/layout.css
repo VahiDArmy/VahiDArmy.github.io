@@ -1,0 +1,194 @@
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* Topbar */
+.topbar {
+  position: relative;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--spacing-md) var(--spacing-lg);
+  height: 64px;
+}
+
+.topbar__left, .topbar__right {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  flex: 1;
+}
+
+.topbar__right {
+  justify-content: flex-end;
+}
+
+.topbar__center {
+  flex: 1;
+  text-align: center;
+}
+
+.topbar__surah {
+  font-family: var(--font-arabic-display);
+  font-size: 20px;
+  color: var(--gold);
+  letter-spacing: 0.02em;
+}
+
+.topbar__ayah {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+}
+
+.topbar__icon-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--duration-fast);
+}
+
+.topbar__icon-btn:hover {
+  color: var(--gold);
+}
+
+.topbar__icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Stage */
+.stage {
+  flex: 1;
+  position: relative;
+  z-index: var(--z-stage);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--spacing-lg);
+  overflow: hidden;
+}
+
+/* Istighfar Card */
+.istighfar-card {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-xl);
+  padding: var(--spacing-md) var(--spacing-lg);
+  border: 1px solid var(--gold-hairline);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  cursor: pointer;
+  transition: background var(--duration-fast), border-color var(--duration-fast);
+  position: relative;
+  overflow: hidden;
+}
+
+.istighfar-card:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--gold-dim);
+}
+
+.istighfar-card__gem {
+  color: var(--gold);
+  opacity: 0.6;
+  display: flex;
+}
+
+.istighfar-card__label {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  color: var(--text-primary);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.istighfar-card__preview {
+  flex: 1;
+  font-family: var(--font-arabic-display);
+  font-size: 16px;
+  color: var(--gold);
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  mask-image: linear-gradient(to left, transparent, black 20%);
+  -webkit-mask-image: linear-gradient(to left, transparent, black 20%);
+  text-align: left;
+}
+
+.istighfar-card__chevron {
+  color: var(--text-muted);
+  display: flex;
+}
+
+/* Dock */
+.dock {
+  position: relative;
+  z-index: var(--z-dock);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-2xl);
+  padding: var(--spacing-lg) var(--spacing-xl) var(--spacing-2xl);
+}
+
+.dock__btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: var(--spacing-sm);
+  color: var(--text-muted);
+  transition: color var(--duration-fast), transform var(--duration-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dock__btn:hover {
+  color: var(--gold);
+  transform: scale(1.1);
+}
+
+.dock__btn svg {
+  width: 32px;
+  height: 32px;
+}
+
+.dock__btn--center {
+  color: var(--gold);
+}
+
+.dock__btn--center svg {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 0 8px rgba(216, 178, 106, 0.4));
+}

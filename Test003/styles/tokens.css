@@ -1,0 +1,48 @@
+:root {
+  /* Colors */
+  --bg-base: #05060a;
+  --bg-surface: #0a0c12;
+  --bg-surface-hover: #12151e;
+  
+  --gold: #d8b26a;
+  --gold-bright: #f2dca4;
+  --gold-dim: rgba(216, 178, 106, 0.2);
+  --gold-hairline: rgba(216, 178, 106, 0.15);
+  
+  --text-primary: #f5efe0;
+  --text-muted: #c8bfa8;
+  --text-dim: #8a8375;
+  
+  --accent-teal: #79d6cd;
+  --accent-lavender: #a99cff;
+  --color-ember: #c76a4a; /* Error state */
+  
+  /* Typography */
+  --font-arabic-display: 'Amiri', serif;
+  --font-arabic-body: 'Amiri', serif;
+  --font-serif: 'Cormorant Garamond', serif;
+  --font-sans: 'Inter', sans-serif;
+  
+  /* Layout & Spacing */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+  
+  /* Animations & Easing */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 300ms;
+  --duration-slow: 600ms;
+  
+  /* Z-Index */
+  --z-backdrop: 0;
+  --z-stage: 10;
+  --z-topbar: 20;
+  --z-dock: 30;
+  --z-popup: 40;
+  --z-sheet: 50;
+}
