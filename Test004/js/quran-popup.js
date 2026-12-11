@@ -1,8 +1,7 @@
 /* =========================================================================
    quran-popup.js — word gloss popup with translate / approve / edit.
    Positioning logic mirrors the original popup.js.
-   The selected Arabic word is NOT repeated here (it's visible in the verse).
-   Action buttons are icon-only (aria-label + title carry the meaning).
+   Uses a sleek bottom tab bar for actions.
    ========================================================================= */
 
 import { LIMITS, TIMING } from './quran-config.js';
@@ -86,31 +85,10 @@ export function createQuranPopup({
   function render() {
     if (!payload) return;
 
-    // The selected Arabic word is already visible (highlighted) in the verse —
-    // don't repeat it inside the popup.
-    if (tlEl) tlEl.textContent = '';
+    const existingEdit = popupEl.querySelector('.popup__edit');
+    if (existingEdit) existingEdit.remove();
 
-    trEl.textContent = payload.tr || '';
-    trEl.style.display = payload.tr ? '' : 'none';
-
-    actionsEl.innerHTML = '';
-
-    if (state === 'translating') {
-      const s = document.createElement('span');
-      s.className = 'popup__loading';
-      s.textContent = 'Translating…';
-      actionsEl.appendChild(s);
-      return;
-    }
-
-    if (state === 'error') {
-      const s = document.createElement('span');
-      s.className = 'popup__error';
-      s.textContent = errorMsg || 'Failed';
-      actionsEl.appendChild(s);
-      actionsEl.appendChild(mkBtn('تلاش دوباره', 'primary', beginTranslate, iconWand()));
-      return;
-    }
+    if (tlEl) tlEl.textContent = ''; // Hide the selected Arabic word
 
     if (state === 'editing') {
       trEl.style.display = 'none';
@@ -120,42 +98,63 @@ export function createQuranPopup({
       ta.rows = 2;
       ta.maxLength = 60;
       ta.dir = 'auto';
-      actionsEl.appendChild(ta);
-      actionsEl.appendChild(mkBtn('ذخیره', 'primary', () => commitEdit(ta.value), iconCheck()));
-      actionsEl.appendChild(mkBtn('انصراف', '', () => { state = 'preview'; render(); place(); }, iconX()));
+      actionsEl.parentNode.insertBefore(ta, actionsEl);
       setTimeout(() => { ta.focus(); ta.select(); }, 30);
+    } else {
+      trEl.style.display = payload.tr ? '' : 'none';
+      trEl.textContent = payload.tr || '';
+    }
+
+    actionsEl.innerHTML = '';
+
+    if (state === 'translating') {
+      trEl.style.display = '';
+      trEl.textContent = 'Translating…';
+      trEl.style.opacity = '0.6';
+      return;
+    }
+
+    trEl.style.opacity = '';
+
+    if (state === 'error') {
+      trEl.textContent = errorMsg || 'Failed';
+      trEl.style.display = '';
+      actionsEl.appendChild(mkTab('تلاش دوباره', 'primary', beginTranslate, iconWand()));
+      return;
+    }
+
+    if (state === 'editing') {
+      actionsEl.appendChild(mkTab('ذخیره', 'primary', () => {
+        const ta = popupEl.querySelector('.popup__edit');
+        if (ta) commitEdit(ta.value);
+      }, iconCheck()));
+      actionsEl.appendChild(mkTab('انصراف', '', () => { state = 'preview'; render(); place(); }, iconX()));
       return;
     }
 
     // preview
     if (!payload.tr) {
-      actionsEl.appendChild(mkBtn('ترجمه', 'primary', beginTranslate, iconWand()));
+      actionsEl.appendChild(mkTab('ترجمه', 'primary', beginTranslate, iconWand()));
     } else {
       const status = payload.status || 'ai';
-      actionsEl.appendChild(mkBadge(status));
       if (status === 'ai') {
-        actionsEl.appendChild(mkBtn('تأیید', 'primary', doApprove, iconCheck()));
+        actionsEl.appendChild(mkTab('تأیید', '', doApprove, iconCheck()));
       }
-      actionsEl.appendChild(mkBtn('ویرایش', '', beginEdit, iconPencil()));
+      actionsEl.appendChild(mkTab('ویرایش', '', beginEdit, iconPencil()));
     }
+    
+    place();
   }
 
-  function mkBtn(label, variant, handler, iconHtml) {
+  function mkTab(label, variant, handler, iconHtml) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `popup__btn ${variant === 'primary' ? 'popup__btn--primary' : ''}`.trim();
+    b.className = `popup__tab ${variant === 'primary' ? 'popup__tab--primary' : ''}`.trim();
     b.setAttribute('aria-label', label);
     b.title = label;
     b.innerHTML = iconHtml;
     b.addEventListener('click', (e) => { e.stopPropagation(); handler(); });
     return b;
-  }
-
-  function mkBadge(status) {
-    const s = document.createElement('span');
-    s.className = `popup__badge popup__badge--${status}`;
-    s.textContent = status === 'ai' ? 'AI' : status === 'edited' ? '✓' : '✓';
-    return s;
   }
 
   async function beginTranslate() {

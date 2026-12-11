@@ -39,13 +39,122 @@
   text-wrap: pretty;
 }
 
-/* Popup: re-enable hit-testing (popup.css sets pointer-events: none,
-   and pointer-events IS inherited — so buttons were unclickable). */
+/* =========================================================================
+   POPUP REDESIGN (Tab Bar)
+   ========================================================================= */
+
+/* Make the inner container edge-to-edge for the tab bar */
 .popup__inner {
-  pointer-events: auto;
+  padding: 0 !important; 
+  gap: 0 !important;
+  pointer-events: auto; /* Fix for inherited pointer-events: none */
+  background: linear-gradient(180deg, rgba(20, 25, 38, 0.98), rgba(9, 12, 20, 0.99)) !important;
 }
 
-/* Surah drawer ---------------------------------------------------------- */
+/* Fix the top highlight to match the new shape */
+.popup__inner::before {
+  background: linear-gradient(180deg, rgba(216, 178, 106, 0.10), transparent 42%) !important;
+}
+
+/* The translation text container */
+.popup__tr {
+  padding: 8px 14px;
+  min-width: 100px;
+  text-align: center;
+  display: block;
+  font-size: var(--fs-popup);
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+/* Textarea for editing */
+.popup__edit {
+  width: calc(100% - 16px);
+  margin: 8px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-mid);
+  background: rgba(4, 5, 10, 0.6);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  resize: vertical;
+  outline: none;
+  direction: auto;
+}
+
+/* The Tab Bar */
+.popup__actions {
+  display: flex !important;
+  width: 100%;
+  margin-top: 0 !important;
+  border-top: 1px solid rgba(216, 178, 106, 0.15);
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 0 0 var(--r-sm) var(--r-sm);
+  overflow: hidden;
+}
+
+.popup__tab {
+  flex: 1;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-mute);
+  border-right: 1px solid rgba(216, 178, 106, 0.1);
+  transition: all var(--t-base) var(--e-out);
+  cursor: pointer;
+  background: transparent;
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.popup__tab:last-child {
+  border-right: none;
+}
+
+.popup__tab:hover {
+  background: rgba(216, 178, 106, 0.1);
+  color: var(--gold-lift);
+}
+
+.popup__tab--primary {
+  color: var(--gold);
+}
+
+.popup__tab--primary:hover {
+  background: rgba(216, 178, 106, 0.15);
+  color: var(--gold-lift);
+}
+
+.popup__tab svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.popup__loading,
+.popup__error {
+  padding: 8px;
+  width: 100%;
+  text-align: center;
+  font-size: 0.72rem;
+}
+
+.popup__error {
+  color: var(--rose);
+}
+
+/* Arrow adjust to match the darker bottom tab bar */
+.popup.is-above .popup__arrow {
+  background: rgba(9, 12, 20, 0.99);
+}
+
+/* =========================================================================
+   Drawer & Modal
+   ========================================================================= */
+
 .drawer {
   position: fixed;
   inset: 0;
@@ -266,95 +375,6 @@
   font-weight: 500;
 }
 .btn--primary:hover { color: var(--bg-void); background: linear-gradient(180deg, #fff, var(--gold-lift)); }
-
-/* Popup actions -------------------------------------------------------- */
-.popup__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-  justify-content: center;
-  align-items: center;
-}
-
-.popup__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 8px;
-  border-radius: var(--r-pill);
-  font-family: var(--font-ui);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--teal-lift);
-  border: 1px solid rgba(121, 214, 205, 0.28);
-  background: rgba(121, 214, 205, 0.06);
-  min-width: 28px;
-  height: 22px;
-}
-.popup__badge--edited { color: var(--gold-lift); border-color: rgba(216, 178, 106, 0.28); background: rgba(216, 178, 106, 0.06); }
-.popup__badge--ai     { color: var(--ink-mute);  border-color: rgba(200, 207, 224, 0.18); background: rgba(200, 207, 224, 0.04); }
-
-/* Icon-only action buttons */
-.popup__btn {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--line-faint);
-  color: var(--ink-soft);
-  transition: color var(--t-base) var(--e-out), border-color var(--t-base) var(--e-out), background var(--t-base) var(--e-out), transform var(--t-base) var(--e-spring);
-}
-.popup__btn svg { display: block; }
-.popup__btn:hover {
-  color: var(--gold-lift);
-  border-color: var(--line-mid);
-  transform: scale(1.06);
-}
-.popup__btn--primary {
-  color: var(--bg-void);
-  background: linear-gradient(180deg, var(--gold-lift), var(--gold));
-  border-color: transparent;
-}
-.popup__btn--primary:hover {
-  color: var(--bg-void);
-  background: linear-gradient(180deg, #fff, var(--gold-lift));
-}
-
-.popup__edit {
-  width: 100%;
-  min-height: 42px;
-  padding: 6px 8px;
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-mid);
-  background: rgba(4, 5, 10, 0.85);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 0.82rem;
-  resize: vertical;
-  outline: none;
-  direction: auto;
-}
-
-.popup__loading {
-  font-family: var(--font-ui);
-  font-size: 0.7rem;
-  color: var(--ink-faint);
-  letter-spacing: 0.06em;
-  padding: 4px 8px;
-}
-
-.popup__error {
-  font-family: var(--font-ui);
-  font-size: 0.7rem;
-  color: var(--rose);
-  letter-spacing: 0.02em;
-  text-align: center;
-  padding: 0 6px;
-}
 
 /* Toast --------------------------------------------------------------- */
 .toast {
