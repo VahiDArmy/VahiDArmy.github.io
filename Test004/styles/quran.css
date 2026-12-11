@@ -40,7 +40,7 @@
 }
 
 /* =========================================================================
-   WORD SELECTION (Intense Glitch & Glow)
+   WORD SELECTION IN VERSE (Intense Glitch & Glow)
    ========================================================================= */
 
 .word.is-active {
@@ -55,7 +55,7 @@
   transition: transform 0.3s var(--e-spring), text-shadow 0.3s var(--e-out), color 0.3s var(--e-out);
 }
 
-/* Override the default glitch to be intense and chaotic */
+/* Override the default glitch to be intense and chaotic for the Arabic word */
 .word.is-glitching .word__slice--a {
   opacity: 1;
   color: var(--glitch-a);
@@ -98,7 +98,7 @@
 
 
 /* =========================================================================
-   POPUP REDESIGN (Tab Bar)
+   POPUP REDESIGN (Tab Bar & Translation Glitch)
    ========================================================================= */
 
 /* Make the inner container edge-to-edge for the tab bar */
@@ -107,6 +107,8 @@
   gap: 0 !important;
   pointer-events: auto; /* Fix for inherited pointer-events: none */
   background: linear-gradient(180deg, rgba(20, 25, 38, 0.98), rgba(9, 12, 20, 0.99)) !important;
+  /* Ensure the glow from translation text doesn't get clipped */
+  overflow: visible !important; 
 }
 
 /* Fix the top highlight to match the new shape */
@@ -114,15 +116,63 @@
   background: linear-gradient(180deg, rgba(216, 178, 106, 0.10), transparent 42%) !important;
 }
 
-/* The translation text container */
+/* The translation text container (LARGER, GLOWING, INTENSE GLITCH) */
 .popup__tr {
-  padding: 8px 14px;
+  padding: 14px 18px;
   min-width: 100px;
   text-align: center;
   display: block;
-  font-size: var(--fs-popup);
-  color: var(--ink-soft);
-  line-height: 1.45;
+  font-family: var(--font-ui);
+  font-size: 1.15rem; /* Larger font */
+  font-weight: 500;
+  color: var(--gold-lift);
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  text-shadow: 
+    0 0 10px var(--gold),
+    0 0 20px var(--glow-mid),
+    0 0 40px var(--glow-outer);
+  animation: textGlitch 3s infinite step-end;
+  overflow-wrap: break-word;
+}
+
+/* Intense text glitch animation (RGB split + shake) */
+@keyframes textGlitch {
+  0%, 88%, 100% {
+    transform: translate(0) skew(0);
+    text-shadow: 
+      0 0 10px var(--gold),
+      0 0 20px var(--glow-mid),
+      0 0 40px var(--glow-outer);
+  }
+  89% {
+    transform: translate(-2px, 1px) skewX(-10deg);
+    text-shadow: 
+      -3px 0 0 var(--glitch-a),
+      3px 0 0 var(--glitch-b),
+      0 0 10px var(--gold);
+  }
+  91% {
+    transform: translate(3px, -1px) skewX(10deg);
+    text-shadow: 
+      3px 0 0 var(--glitch-a),
+      -3px 0 0 var(--glitch-b),
+      0 0 10px var(--gold);
+  }
+  93% {
+    transform: translate(-1px, -2px) scale(1.05);
+    text-shadow: 
+      -2px 0 0 var(--glitch-a),
+      2px 0 0 var(--glitch-b),
+      0 0 10px var(--gold);
+  }
+  95% {
+    transform: translate(2px, 2px) scale(0.95);
+    text-shadow: 
+      2px 0 0 var(--glitch-a),
+      -2px 0 0 var(--glitch-b),
+      0 0 10px var(--gold);
+  }
 }
 
 /* Textarea for editing */
@@ -194,14 +244,15 @@
 
 .popup__loading,
 .popup__error {
-  padding: 8px;
+  padding: 14px;
   width: 100%;
   text-align: center;
-  font-size: 0.72rem;
+  font-size: 0.82rem;
 }
 
 .popup__error {
   color: var(--rose);
+  text-shadow: 0 0 10px rgba(212, 105, 127, 0.4);
 }
 
 /* Arrow adjust to match the darker bottom tab bar */
