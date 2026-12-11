@@ -203,7 +203,7 @@ const popup = createQuranPopup(
   },
 );
 
-/* ---- Verse view --------------------------------------------------------- */
+/* ---- Verse view (markVoid: false — every word is clickable) ------------- */
 const verseView = createVerseView(
   { verseEl, arabicEl, refEl },
   {
@@ -222,6 +222,7 @@ const verseView = createVerseView(
       }, node);
     },
     onWordDeselect: () => popup.hide(),
+    markVoid: false,
   },
 );
 
@@ -493,7 +494,6 @@ async function boot() {
   const started = performance.now();
   appEl.dataset.boot = 'loading';
 
-  // 1. Load the surah index (throws with full path list on failure).
   try {
     state.surahsIndex = await loadSurahsIndex();
   } catch (e) {
@@ -514,8 +514,6 @@ async function boot() {
 
   drawer.setIndex(state.surahsIndex);
 
-  // 2. Build an attempt list: last-read first, then 1:1, then every surah
-  //    in the index. Stops on the first surah that actually loads.
   state.lastRead = loadLastRead();
   const tried = new Set();
   const attempts = [];
@@ -555,7 +553,6 @@ async function boot() {
     return;
   }
 
-  // 3. Ready.
   const elapsed = performance.now() - started;
   if (elapsed < TIMING.BOOT_MIN) await wait(TIMING.BOOT_MIN - elapsed);
 

@@ -1,64 +1,21 @@
 /* =========================================================================
    words.js — token construction, selection, glow, glitch, keyboard traversal.
    Adds physical space characters between words so native copy works perfectly.
-   Adds per-word scroll reveal: words below the fold stay hidden until they
-   scroll into view, then run the same wordRise ("charge in") animation
-   individually. Words already in view keep the original data-state="in"
-   stagger, so short verses look exactly as before.
+   Adds `markVoid` option (defaults true) — Quran site passes false so words
+   with no cached translation are still clickable.
    ========================================================================= */
 
 import { TIMING } from './config.js';
 import { create, clear, on } from './dom.js';
 import { prefersReducedMotion } from './utils.js';
 
-export function createWordLayer(container, { onSelect, onDeselect }) {
+export function createWordLayer(container, { onSelect, onDeselect, markVoid = true }) {
   let tokens = [];
   let activeIndex = -1;
   let glitchTimer = 0;
-  let revealObserver = null;
-
-  function teardownReveal() {
-    if (revealObserver) {
-      revealObserver.disconnect();
-      revealObserver = null;
-    }
-  }
-
-  function setupScrollReveal() {
-    teardownReveal();
-    if (!container || prefersReducedMotion()) return;
-
-    const viewportHeight = window.innerHeight;
-    const belowFold = [];
-
-    for (const token of tokens) {
-      const rect = token.el.getBoundingClientRect();
-      if (rect.top > viewportHeight + 24) {
-        token.el.classList.add('word--scroll');
-        belowFold.push(token.el);
-      }
-    }
-
-    if (!belowFold.length) return;
-
-    revealObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-revealed');
-            revealObserver.unobserve(entry.target);
-          }
-        }
-      },
-      { threshold: 0.08 }
-    );
-
-    for (const el of belowFold) revealObserver.observe(el);
-  }
 
   function build(verse) {
     if (!container) return;
-    teardownReveal();
     clear(container);
     tokens = [];
     activeIndex = -1;
@@ -90,21 +47,18 @@ export function createWordLayer(container, { onSelect, onDeselect }) {
       span.appendChild(sliceB);
       span.appendChild(glyph);
 
-      if (!word.tr && !word.tl) span.dataset.void = 'true';
+      if (markVoid && !word.tr && !word.tl) span.dataset.void = 'true';
 
       container.appendChild(span);
 
+      // Add a physical space node so the browser's native copy
+      // grabs spaces correctly between words.
       if (i < words.length - 1) {
         container.appendChild(document.createTextNode(' '));
       }
 
       tokens.push({ el: span, data: word, index: i });
     });
-
-    // Mark below-the-fold words BEFORE the data-state="in" trigger fires,
-    // so the CSS selector `.verse__arabic[data-state="in"] .word:not(.word--scroll)`
-    // excludes them from the initial stagger.
-    setupScrollReveal();
 
     container.dataset.state = 'in';
     window.setTimeout(() => {
