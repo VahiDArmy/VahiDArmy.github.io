@@ -216,6 +216,48 @@
     </div>
   </div>
 
+  <!-- DeepSeek modal -->
+  <div class="modal" id="deepseek-modal" hidden data-open="false">
+    <div class="modal__backdrop" id="deepseek-backdrop"></div>
+    <div class="modal__card modal__card--deepseek" role="dialog" aria-label="DeepSeek">
+      <h2>ترجمه با DeepSeek</h2>
+
+      <div class="deepseek__word" id="deepseek-word"></div>
+
+      <div class="modal__field">
+        <label for="deepseek-prompt">پرامپت</label>
+        <textarea class="deepseek__prompt" id="deepseek-prompt" readonly rows="7"></textarea>
+      </div>
+
+      <div class="modal__actions" style="justify-content: stretch;">
+        <button class="btn btn--primary" id="deepseek-open" type="button" style="width: 100%;">
+          کپی پرامپت و باز کردن DeepSeek
+        </button>
+      </div>
+
+      <div class="deepseek__divider">— یا —</div>
+
+      <div class="modal__field">
+        <label for="deepseek-share-url">Share URL (اختیاری)</label>
+        <div class="deepseek__row">
+          <input type="url" id="deepseek-share-url" placeholder="https://chat.deepseek.com/share/..." dir="ltr" />
+          <button class="btn" id="deepseek-fetch" type="button">بازخوانی</button>
+        </div>
+        <div class="modal__hint">در DeepSeek روی Share بزنید و لینک را اینجا پیست کنید</div>
+      </div>
+
+      <div class="modal__field">
+        <label for="deepseek-translation">ترجمه</label>
+        <textarea id="deepseek-translation" rows="2" maxlength="60" dir="auto" placeholder="ترجمه را اینجا پیست کنید"></textarea>
+      </div>
+
+      <div class="modal__actions">
+        <button class="btn" id="deepseek-cancel" type="button">انصراف</button>
+        <button class="btn btn--primary" id="deepseek-apply" type="button">اعمال</button>
+      </div>
+    </div>
+  </div>
+
   <div class="loader" id="loader" aria-hidden="true">
     <span class="loader__ring loader__ring--a"></span>
     <span class="loader__ring loader__ring--b"></span>

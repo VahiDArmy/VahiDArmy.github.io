@@ -1,7 +1,6 @@
 /* =========================================================================
-   quran-popup.js — word gloss popup with translate / regenerate / approve / edit.
-   Positioning logic mirrors the original popup.js.
-   Uses a sleek bottom tab bar for actions.
+   quran-popup.js — word gloss popup with translate / regenerate / approve /
+   edit / deepseek. Positioning mirrors original popup.js. Uses bottom tab bar.
    ========================================================================= */
 
 import { LIMITS, TIMING } from './quran-config.js';
@@ -37,18 +36,25 @@ function iconX() {
     + '<line x1="6" y1="6" x2="18" y2="18"/>'
     + '</svg>';
 }
+function iconDeepSeek() {
+  return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
+    + '<circle cx="9" cy="10" r="1" fill="currentColor"/>'
+    + '<circle cx="15" cy="10" r="1" fill="currentColor"/>'
+    + '</svg>';
+}
 
 export function createQuranPopup({
   popupEl, arrowEl, tlEl, trEl, actionsEl,
 }, {
-  onTranslateAyah, onRegenerate, onApprove, onEdit,
+  onTranslateAyah, onRegenerate, onApprove, onEdit, onDeepSeek = () => {},
 }) {
   if (!popupEl) return { show() {}, hide() {}, reposition() {}, isOpen: () => false, update() {} };
 
   let anchorEl = null;
   let open = false;
   let hideTimer = 0;
-  let state = 'preview'; // preview | translating | editing | error
+  let state = 'preview';
   let payload = null;
   let errorMsg = '';
 
@@ -94,7 +100,7 @@ export function createQuranPopup({
     const existingEdit = popupEl.querySelector('.popup__edit');
     if (existingEdit) existingEdit.remove();
 
-    if (tlEl) tlEl.textContent = ''; // Hide the selected Arabic word
+    if (tlEl) tlEl.textContent = '';
 
     if (state === 'editing') {
       trEl.style.display = 'none';
@@ -142,19 +148,17 @@ export function createQuranPopup({
     // preview
     if (!payload.tr) {
       actionsEl.appendChild(mkTab('ترجمه', 'primary', beginTranslate, iconWand()));
+      actionsEl.appendChild(mkTab('DeepSeek', '', () => onDeepSeek(payload), iconDeepSeek()));
     } else {
       const status = payload.status || 'ai';
-      
-      // Regenerate button is always available if there is a translation
       actionsEl.appendChild(mkTab('تولید مجدد', '', beginRegenerate, iconRefresh()));
-      
+      actionsEl.appendChild(mkTab('DeepSeek', '', () => onDeepSeek(payload), iconDeepSeek()));
       if (status === 'ai') {
         actionsEl.appendChild(mkTab('تأیید', '', doApprove, iconCheck()));
       }
-      
       actionsEl.appendChild(mkTab('ویرایش', '', beginEdit, iconPencil()));
     }
-    
+
     place();
   }
 
@@ -171,8 +175,7 @@ export function createQuranPopup({
 
   async function beginTranslate() {
     if (!payload) return;
-    state = 'translating';
-    errorMsg = '';
+    state = 'translating'; errorMsg = '';
     render(); place();
     try {
       const result = await onTranslateAyah(payload);
@@ -189,8 +192,7 @@ export function createQuranPopup({
 
   async function beginRegenerate() {
     if (!payload) return;
-    state = 'translating';
-    errorMsg = '';
+    state = 'translating'; errorMsg = '';
     render(); place();
     try {
       const result = await onRegenerate(payload);
@@ -205,25 +207,12 @@ export function createQuranPopup({
     }
   }
 
-  function beginEdit() {
-    state = 'editing';
-    render(); place();
-  }
+  function beginEdit() { state = 'editing'; render(); place(); }
 
   async function commitEdit(value) {
     const trimmed = String(value || '').trim();
-    if (!trimmed) {
-      errorMsg = 'Translation is required';
-      state = 'error';
-      render(); place();
-      return;
-    }
-    if (trimmed.length > 60) {
-      errorMsg = 'Max 60 characters';
-      state = 'error';
-      render(); place();
-      return;
-    }
+    if (!trimmed) { errorMsg = 'Translation is required'; state = 'error'; render(); place(); return; }
+    if (trimmed.length > 60) { errorMsg = 'Max 60 characters'; state = 'error'; render(); place(); return; }
     try {
       const result = await onEdit(payload, trimmed);
       payload.tr = result.tr || trimmed;
@@ -258,11 +247,9 @@ export function createQuranPopup({
     payload = next;
     state = 'preview';
     errorMsg = '';
-
     popupEl.hidden = false;
     popupEl.classList.remove('is-visible');
     void popupEl.offsetWidth;
-
     render();
     place();
     requestAnimationFrame(() => {

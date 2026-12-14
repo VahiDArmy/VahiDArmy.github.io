@@ -1,8 +1,6 @@
 /* =========================================================================
    quran-app.js — bootstrap for the Quran site.
-   Last-read navigation + AI word translations + approve/edit.
-   Adds visible error UI + a boot fallback that walks the surah index
-   until it finds a surah file that actually exists.
+   Last-read navigation + AI word translations + approve/edit + DeepSeek.
    ========================================================================= */
 
 import { SUPABASE_URL, SUPABASE_KEY, TIMING } from './quran-config.js';
@@ -23,44 +21,59 @@ import { createSettings } from './settings.js';
 import { createSurahDrawer } from './surah-drawer.js';
 import { getApiKey, getSelectedModel, translateAyah } from './ai-translate.js';
 import {
+  buildPrompt, buildBaseUrl, copyToClipboard,
+  fetchShareTranslation, parseDirectPaste,
+} from './deepseek.js';
+import {
   createTranslationCache, fetchAyahTranslations,
   upsertWordTranslation, updateTranslationStatus, fetchAiModels,
 } from './word-translations.js';
 
 /* ---- Elements ----------------------------------------------------------- */
-const appEl             = el('#app');
-const verseEl           = el('#verse');
-const arabicEl          = el('#verse-arabic');
-const refEl             = el('#verse-ref');
-const ayahIndexEl       = el('#ayah-index');
-const ayahProgressEl    = el('#ayah-progress');
-const translationRoot   = el('#translation');
-const translationToggle = el('#translation-toggle');
-const translationText   = el('#translation-text');
-const popupEl           = el('#popup');
-const popupArrow        = el('#popup-arrow');
-const popupTl           = el('#popup-tl');
-const popupTr           = el('#popup-tr');
-const popupActions      = el('#popup-actions');
-const dockEl            = el('#dock');
-const backdropCanvas    = el('#backdrop');
-const flashEl           = el('#flash');
-const haloEl            = el('#halo');
-const copyBtn           = el('#copy-btn');
-const surahOpenBtn      = el('#surah-open');
-const settingsBtn       = el('#settings-btn');
+const appEl                = el('#app');
+const verseEl              = el('#verse');
+const arabicEl             = el('#verse-arabic');
+const refEl                = el('#verse-ref');
+const ayahIndexEl          = el('#ayah-index');
+const ayahProgressEl       = el('#ayah-progress');
+const translationRoot      = el('#translation');
+const translationToggle    = el('#translation-toggle');
+const translationText      = el('#translation-text');
+const popupEl              = el('#popup');
+const popupArrow           = el('#popup-arrow');
+const popupTl              = el('#popup-tl');
+const popupTr              = el('#popup-tr');
+const popupActions         = el('#popup-actions');
+const dockEl               = el('#dock');
+const backdropCanvas       = el('#backdrop');
+const flashEl              = el('#flash');
+const haloEl               = el('#halo');
+const copyBtn              = el('#copy-btn');
+const surahOpenBtn         = el('#surah-open');
+const settingsBtn          = el('#settings-btn');
 
-const drawerEl          = el('#surah-drawer');
-const drawerList        = el('#drawer-list');
-const drawerClose       = el('#drawer-close');
-const drawerBackdrop    = el('#drawer-backdrop');
+const drawerEl             = el('#surah-drawer');
+const drawerList           = el('#drawer-list');
+const drawerClose          = el('#drawer-close');
+const drawerBackdrop       = el('#drawer-backdrop');
 
-const settingsModal     = el('#settings-modal');
-const settingsKey       = el('#settings-key');
-const settingsModel     = el('#settings-model');
-const settingsSave      = el('#settings-save');
-const settingsCancel    = el('#settings-cancel');
-const settingsBackdrop  = el('#settings-backdrop');
+const settingsModal        = el('#settings-modal');
+const settingsKey          = el('#settings-key');
+const settingsModel        = el('#settings-model');
+const settingsSave         = el('#settings-save');
+const settingsCancel       = el('#settings-cancel');
+const settingsBackdrop     = el('#settings-backdrop');
+
+const deepseekModal        = el('#deepseek-modal');
+const deepseekBackdrop     = el('#deepseek-backdrop');
+const deepseekWord         = el('#deepseek-word');
+const deepseekPromptEl     = el('#deepseek-prompt');
+const deepseekOpenBtn      = el('#deepseek-open');
+const deepseekShareUrl     = el('#deepseek-share-url');
+const deepseekFetchBtn     = el('#deepseek-fetch');
+const deepseekTranslationEl= el('#deepseek-translation');
+const deepseekCancelBtn    = el('#deepseek-cancel');
+const deepseekApplyBtn     = el('#deepseek-apply');
 
 /* ---- Services ----------------------------------------------------------- */
 const supabase          = createSupabase(SUPABASE_URL, SUPABASE_KEY, { timeout: 9000 });
@@ -74,6 +87,7 @@ const state = {
   ayahIdx: 0,
   lastRead: { surah: 1, ayah: 1 },
   busy: false,
+  deepseekPayload: null,
 };
 
 /* ---- Error + toast UI --------------------------------------------------- */
@@ -128,7 +142,7 @@ function showBootError(message) {
     try {
       localStorage.removeItem('quran.ds.surah_index.v1');
       localStorage.removeItem('quran.ds.lastread.v1');
-    } catch { /* ignore */ }
+    } catch {}
     location.reload();
   });
 
@@ -148,6 +162,39 @@ function clearBootError() {
 /* ---- Translation panel -------------------------------------------------- */
 const translationView = createTranslationView(translationRoot, translationToggle, translationText);
 
+/* ---- DeepSeek modal ----------------------------------------------------- */
+function openDeepSeekModal(payload) {
+  state.deepseekPayload = payload;
+  const ayah = state.surah && state.surah.ayahs ? state.surah.ayahs[state.ayahIdx] : null;
+  const ayahAr = ayah ? ayah.ar : '';
+  const surahName = state.surah ? state.surah.name_ar : '';
+  const ayahNum = payload.ayahNum;
+
+  const prompt = buildPrompt({
+    ar: payload.ar,
+    ayahAr,
+    surahName,
+    ayahNum,
+  });
+
+  deepseekPromptEl.value = prompt;
+  deepseekWord.textContent = payload.ar;
+  deepseekShareUrl.value = '';
+  deepseekTranslationEl.value = payload.tr || '';
+
+  popup.hide(true);
+  deepseekModal.hidden = false;
+  requestAnimationFrame(() => { deepseekModal.dataset.open = 'true'; });
+}
+
+function closeDeepSeekModal() {
+  deepseekModal.dataset.open = 'false';
+  setTimeout(() => {
+    deepseekModal.hidden = true;
+    state.deepseekPayload = null;
+  }, 220);
+}
+
 /* ---- Word popup --------------------------------------------------------- */
 const popup = createQuranPopup(
   { popupEl, arrowEl: popupArrow, tlEl: popupTl, trEl: popupTr, actionsEl: popupActions },
@@ -155,10 +202,7 @@ const popup = createQuranPopup(
     onTranslateAyah: async (p) => {
       const apiKey = getApiKey();
       const model  = getSelectedModel() || await defaultModel();
-      if (!apiKey) {
-        settings.open();
-        throw new Error('Set your API key first');
-      }
+      if (!apiKey) { settings.open(); throw new Error('Set your API key first'); }
       if (!model) throw new Error('No model configured');
 
       const list = p.words;
@@ -169,7 +213,6 @@ const popup = createQuranPopup(
         if (!tr) continue;
         const existing = translationsCache.get(p.surah, p.ayahNum, i);
         if (existing && (existing.status === 'approved' || existing.status === 'edited')) continue;
-
         const ok = await upsertWordTranslation(supabase, {
           surah: p.surah, ayah: p.ayahNum,
           wordIndex: i, wordAr: list[i], translation: tr, status: 'ai',
@@ -185,26 +228,21 @@ const popup = createQuranPopup(
     onRegenerate: async (p) => {
       const apiKey = getApiKey();
       const model  = getSelectedModel() || await defaultModel();
-      if (!apiKey) {
-        settings.open();
-        throw new Error('Set your API key first');
-      }
+      if (!apiKey) { settings.open(); throw new Error('Set your API key first'); }
       if (!model) throw new Error('No model configured');
 
       const list = p.words;
-      // Only request a new translation for THIS specific word, using the ayah as context
       const results = await translateAyah({ words: list, apiKey, model, regenerateIndex: p.wordIndex });
-      
+
       const newTr = results[p.wordIndex];
       if (!newTr) throw new Error('Could not regenerate this word');
 
-      // Upsert ONLY this specific word and reset its status to 'ai'
       const ok = await upsertWordTranslation(supabase, {
         surah: p.surah, ayah: p.ayahNum,
         wordIndex: p.wordIndex, wordAr: list[p.wordIndex], translation: newTr, status: 'ai',
       });
       if (!ok) throw new Error('Failed to save regenerated translation');
-      
+
       translationsCache.set(p.surah, p.ayahNum, p.wordIndex, newTr, 'ai');
       return { tr: newTr, status: 'ai' };
     },
@@ -226,6 +264,10 @@ const popup = createQuranPopup(
       if (!ok) throw new Error('Save failed');
       translationsCache.set(p.surah, p.ayahNum, p.wordIndex, newTr, 'edited');
       return { tr: newTr, status: 'edited' };
+    },
+
+    onDeepSeek: (p) => {
+      openDeepSeekModal(p);
     },
   },
 );
@@ -346,10 +388,7 @@ async function goToSurah(surahNum, ayahNum) {
 async function goPrev() {
   if (!state.surah) return;
   const ayah = state.surah.ayahs[state.ayahIdx];
-  if (ayah.v > 1) {
-    await goToSurah(state.surah.number, ayah.v - 1);
-    return;
-  }
+  if (ayah.v > 1) { await goToSurah(state.surah.number, ayah.v - 1); return; }
   if (state.surah.number > 1) {
     const prevNum = state.surah.number - 1;
     try {
@@ -364,13 +403,8 @@ async function goPrev() {
 async function goNext() {
   if (!state.surah) return;
   const ayah = state.surah.ayahs[state.ayahIdx];
-  if (ayah.v < state.surah.ayah_count) {
-    await goToSurah(state.surah.number, ayah.v + 1);
-    return;
-  }
-  if (state.surah.number < 114) {
-    await goToSurah(state.surah.number + 1, 1);
-  }
+  if (ayah.v < state.surah.ayah_count) { await goToSurah(state.surah.number, ayah.v + 1); return; }
+  if (state.surah.number < 114) { await goToSurah(state.surah.number + 1, 1); }
 }
 
 /* ---- Render ------------------------------------------------------------- */
@@ -424,7 +458,7 @@ function initCopy() {
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); flashCopied(); } catch { /* ignore */ }
+      try { document.execCommand('copy'); flashCopied(); } catch {}
       document.body.removeChild(ta);
     }
   });
@@ -499,11 +533,85 @@ function initDock() {
   }, { passive: true });
 }
 
+/* ---- DeepSeek wiring ---------------------------------------------------- */
+function initDeepSeek() {
+  if (deepseekOpenBtn) {
+    deepseekOpenBtn.addEventListener('click', async () => {
+      const prompt = deepseekPromptEl.value || '';
+      const copied = await copyToClipboard(prompt);
+      window.open(buildBaseUrl(), '_blank', 'noopener');
+      showToast(copied
+        ? 'پرامپت کپی شد — در DeepSeek پیست کنید'
+        : 'DeepSeek باز شد — پرامپت را کپی کنید');
+    });
+  }
+
+  if (deepseekFetchBtn) {
+    deepseekFetchBtn.addEventListener('click', async () => {
+      const url = (deepseekShareUrl.value || '').trim();
+      if (!url) { showToast('لینک اشتراک را پیست کنید'); return; }
+      const original = deepseekFetchBtn.textContent;
+      deepseekFetchBtn.disabled = true;
+      deepseekFetchBtn.textContent = '...';
+      try {
+        const tr = await fetchShareTranslation(url);
+        if (!tr) throw new Error('ترجمه استخراج نشد');
+        deepseekTranslationEl.value = tr;
+        showToast('ترجمه استخراج شد');
+      } catch (e) {
+        showToast('خطا: ' + (e && e.message ? e.message : 'ناموفق'));
+      } finally {
+        deepseekFetchBtn.disabled = false;
+        deepseekFetchBtn.textContent = original;
+      }
+    });
+  }
+
+  if (deepseekApplyBtn) {
+    deepseekApplyBtn.addEventListener('click', async () => {
+      const p = state.deepseekPayload;
+      if (!p) return;
+      const raw = (deepseekTranslationEl.value || '').trim();
+      if (!raw) { showToast('ترجمه خالی است'); return; }
+      const tr = parseDirectPaste(raw);
+      if (!tr) { showToast('ترجمه معتبر نیست'); return; }
+
+      try {
+        const ok = await upsertWordTranslation(supabase, {
+          surah: p.surah,
+          ayah: p.ayahNum,
+          wordIndex: p.wordIndex,
+          wordAr: p.ar,
+          translation: tr,
+          status: 'approved',
+        });
+        if (!ok) throw new Error('ذخیره نشد');
+        translationsCache.set(p.surah, p.ayahNum, p.wordIndex, tr, 'approved');
+        closeDeepSeekModal();
+        showToast('ترجمه ذخیره شد');
+        renderCurrent();
+      } catch (e) {
+        showToast('خطا: ' + (e && e.message ? e.message : 'ذخیره نشد'));
+      }
+    });
+  }
+
+  if (deepseekCancelBtn) deepseekCancelBtn.addEventListener('click', closeDeepSeekModal);
+  if (deepseekBackdrop) deepseekBackdrop.addEventListener('click', closeDeepSeekModal);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && deepseekModal && deepseekModal.dataset.open === 'true') {
+      closeDeepSeekModal();
+    }
+  });
+}
+
 /* ---- Keyboard ----------------------------------------------------------- */
 function initKeyboard() {
   on(document, 'keydown', (evt) => {
     if (evt.target && evt.target.closest('.word')) return;
     if (evt.target && evt.target.matches('input, textarea, select')) return;
+    if (deepseekModal && deepseekModal.dataset.open === 'true') return;
 
     if (evt.key === 'Escape') { popup.hide(); translationView.close(); return; }
     if (evt.key === 'ArrowRight') { evt.preventDefault(); goPrev(); return; }
@@ -544,7 +652,6 @@ async function boot() {
   state.lastRead = loadLastRead();
   const tried = new Set();
   const attempts = [];
-
   const push = (s, a) => {
     const k = `${s}:${a}`;
     if (tried.has(k)) return;
@@ -558,7 +665,6 @@ async function boot() {
 
   let loaded = false;
   let lastErr = null;
-
   for (const [s, a] of attempts) {
     try {
       await goToSurahStrict(s, a);
@@ -607,4 +713,5 @@ initHalo();
 initDock();
 initKeyboard();
 initCopy();
+initDeepSeek();
 boot();
