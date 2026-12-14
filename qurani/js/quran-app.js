@@ -21,8 +21,7 @@ import { createSettings } from './settings.js';
 import { createSurahDrawer } from './surah-drawer.js';
 import { getApiKey, getSelectedModel, translateAyah } from './ai-translate.js';
 import {
-  buildPrompt, buildBaseUrl, copyToClipboard,
-  fetchShareTranslation, parseDirectPaste,
+  buildPrompt, buildDeepSeekUrl, copyToClipboard, parseDirectPaste,
 } from './deepseek.js';
 import {
   createTranslationCache, fetchAyahTranslations,
@@ -69,8 +68,6 @@ const deepseekBackdrop     = el('#deepseek-backdrop');
 const deepseekWord         = el('#deepseek-word');
 const deepseekPromptEl     = el('#deepseek-prompt');
 const deepseekOpenBtn      = el('#deepseek-open');
-const deepseekShareUrl     = el('#deepseek-share-url');
-const deepseekFetchBtn     = el('#deepseek-fetch');
 const deepseekTranslationEl= el('#deepseek-translation');
 const deepseekCancelBtn    = el('#deepseek-cancel');
 const deepseekApplyBtn     = el('#deepseek-apply');
@@ -179,7 +176,6 @@ function openDeepSeekModal(payload) {
 
   deepseekPromptEl.value = prompt;
   deepseekWord.textContent = payload.ar;
-  deepseekShareUrl.value = '';
   deepseekTranslationEl.value = payload.tr || '';
 
   popup.hide(true);
@@ -533,37 +529,15 @@ function initDock() {
   }, { passive: true });
 }
 
-/* ---- DeepSeek wiring ---------------------------------------------------- */
+/* ---- DeepSeek wiring (simplified) --------------------------------------- */
 function initDeepSeek() {
   if (deepseekOpenBtn) {
     deepseekOpenBtn.addEventListener('click', async () => {
       const prompt = deepseekPromptEl.value || '';
-      const copied = await copyToClipboard(prompt);
-      window.open(buildBaseUrl(), '_blank', 'noopener');
-      showToast(copied
-        ? 'پرامپت کپی شد — در DeepSeek پیست کنید'
-        : 'DeepSeek باز شد — پرامپت را کپی کنید');
-    });
-  }
-
-  if (deepseekFetchBtn) {
-    deepseekFetchBtn.addEventListener('click', async () => {
-      const url = (deepseekShareUrl.value || '').trim();
-      if (!url) { showToast('لینک اشتراک را پیست کنید'); return; }
-      const original = deepseekFetchBtn.textContent;
-      deepseekFetchBtn.disabled = true;
-      deepseekFetchBtn.textContent = '...';
-      try {
-        const tr = await fetchShareTranslation(url);
-        if (!tr) throw new Error('ترجمه استخراج نشد');
-        deepseekTranslationEl.value = tr;
-        showToast('ترجمه استخراج شد');
-      } catch (e) {
-        showToast('خطا: ' + (e && e.message ? e.message : 'ناموفق'));
-      } finally {
-        deepseekFetchBtn.disabled = false;
-        deepseekFetchBtn.textContent = original;
-      }
+      const url = buildDeepSeekUrl(prompt);
+      window.open(url, '_blank', 'noopener');
+      await copyToClipboard(prompt);
+      showToast('DeepSeek باز شد — پرامپت هم کپی شد');
     });
   }
 
