@@ -1,6 +1,6 @@
 /* =========================================================================
    quran-app.js — bootstrap for the Quran site.
-   Last-read navigation + AI word translations + approve/edit + DeepSeek.
+   Last-read + AI word translations + approve/edit + DeepSeek URL round-trip.
    ========================================================================= */
 
 import { SUPABASE_URL, SUPABASE_KEY, TIMING } from './quran-config.js';
@@ -21,7 +21,8 @@ import { createSettings } from './settings.js';
 import { createSurahDrawer } from './surah-drawer.js';
 import { getApiKey, getSelectedModel, translateAyah } from './ai-translate.js';
 import {
-  buildPrompt, buildDeepSeekUrl, copyToClipboard, parseDirectPaste,
+  buildPrompt, buildDeepSeekUrl, parseUrlParams, parseIncomingParams,
+  stripIncomingParams, copyToClipboard, getSiteBase,
 } from './deepseek.js';
 import {
   createTranslationCache, fetchAyahTranslations,
@@ -68,9 +69,10 @@ const deepseekBackdrop     = el('#deepseek-backdrop');
 const deepseekWord         = el('#deepseek-word');
 const deepseekPromptEl     = el('#deepseek-prompt');
 const deepseekOpenBtn      = el('#deepseek-open');
-const deepseekTranslationEl= el('#deepseek-translation');
+const deepseekUrlAnchor    = el('#deepseek-url-anchor');
+const deepseekResultUrl    = el('#deepseek-result-url');
+const deepseekApplyUrlBtn  = el('#deepseek-apply-url');
 const deepseekCancelBtn    = el('#deepseek-cancel');
-const deepseekApplyBtn     = el('#deepseek-apply');
 
 /* ---- Services ----------------------------------------------------------- */
 const supabase          = createSupabase(SUPABASE_URL, SUPABASE_KEY, { timeout: 9000 });
@@ -115,7 +117,6 @@ function showBootError(message) {
     document.body.appendChild(node);
   }
   node.innerHTML = '';
-
   const card = document.createElement('div');
   card.className = 'boot-error__card';
 
@@ -165,18 +166,26 @@ function openDeepSeekModal(payload) {
   const ayah = state.surah && state.surah.ayahs ? state.surah.ayahs[state.ayahIdx] : null;
   const ayahAr = ayah ? ayah.ar : '';
   const surahName = state.surah ? state.surah.name_ar : '';
-  const ayahNum = payload.ayahNum;
+  const surahNum = state.surah ? state.surah.number : 0;
 
   const prompt = buildPrompt({
     ar: payload.ar,
     ayahAr,
     surahName,
-    ayahNum,
+    surahNum,
+    ayahNum: payload.ayahNum,
+    wordIndex: payload.wordIndex,
   });
+  const url = buildDeepSeekUrl(prompt);
 
   deepseekPromptEl.value = prompt;
   deepseekWord.textContent = payload.ar;
-  deepseekTranslationEl.value = payload.tr || '';
+  if (deepseekResultUrl) deepseekResultUrl.value = '';
+
+  if (deepseekUrlAnchor) {
+    deepseekUrlAnchor.href = url;
+    deepseekUrlAnchor.textContent = url;
+  }
 
   popup.hide(true);
   deepseekModal.hidden = false;
@@ -262,9 +271,7 @@ const popup = createQuranPopup(
       return { tr: newTr, status: 'edited' };
     },
 
-    onDeepSeek: (p) => {
-      openDeepSeekModal(p);
-    },
+    onDeepSeek: (p) => openDeepSeekModal(p),
   },
 );
 
@@ -317,9 +324,7 @@ async function defaultModel() {
     const def = models.find((m) => m.is_default);
     defaultModelCache = (def && def.model_id) || (models[0] && models[0].model_id) || '';
     return defaultModelCache;
-  } catch {
-    return '';
-  }
+  } catch { return ''; }
 }
 
 /* ---- Helpers ------------------------------------------------------------ */
@@ -344,6 +349,77 @@ function verseFor(surah, ayah) {
   };
 }
 
+/* ---- Apply a translation from parsed params ----------------------------- */
+async function applyTranslationParams(params, { autoPopup = true, silent = false } = {}) {
+  if (!params) return false;
+  const { surah: surahNum, ayah: ayahNum, wordIndex, translation } = params;
+
+  let surah;
+  try {
+    surah = await loadSurah(surahNum);
+  } catch (e) {
+    if (!silent) showToast(`سوره ${toArabicDigits(surahNum)} در دسترس نیست`);
+    return false;
+  }
+
+  const idx = surah.ayahs.findIndex((a) => a.v === ayahNum);
+  if (idx < 0) {
+    if (!silent) showToast('آیه یافت نشد');
+    return false;
+  }
+
+  const list = wordsOfAyah(surah.ayahs[idx]);
+  if (wordIndex < 0 || wordIndex >= list.length) {
+    if (!silent) showToast('ایندکس کلمه نامعتبر است');
+    return false;
+  }
+
+  // Update state
+  state.surah = surah;
+  state.ayahIdx = idx;
+  state.lastRead = { surah: surahNum, ayah: ayahNum };
+  saveLastRead(state.lastRead);
+  drawer.setCurrent(surahNum);
+
+  // Load any existing cached translations for this ayah
+  try {
+    const rows = await fetchAyahTranslations(supabase, surahNum, ayahNum);
+    for (const r of rows) {
+      translationsCache.set(surahNum, ayahNum, r.word_index, r.translation, r.status || 'ai');
+    }
+  } catch {}
+
+  // Save the incoming translation as approved
+  const ok = await upsertWordTranslation(supabase, {
+    surah: surahNum,
+    ayah: ayahNum,
+    wordIndex,
+    wordAr: list[wordIndex],
+    translation,
+    status: 'approved',
+  });
+
+  if (ok) {
+    translationsCache.set(surahNum, ayahNum, wordIndex, translation, 'approved');
+  }
+
+  clearBootError();
+  renderCurrent();
+
+  if (ok && autoPopup) {
+    const words = verseView.getWords();
+    if (words && typeof words.activate === 'function') {
+      // let the DOM settle, then activate word + open popup
+      setTimeout(() => words.activate(wordIndex), 120);
+    }
+  }
+
+  if (!silent) {
+    showToast(ok ? `ترجمه ذخیره شد: ${translation}` : 'خطا در ذخیره');
+  }
+  return true;
+}
+
 /* ---- Navigation (strict) ------------------------------------------------ */
 async function goToSurahStrict(surahNum, ayahNum) {
   if (state.busy) throw new Error('busy');
@@ -352,7 +428,6 @@ async function goToSurahStrict(surahNum, ayahNum) {
     const surah = await loadSurah(surahNum);
     let idx = surah.ayahs.findIndex((a) => a.v === ayahNum);
     if (idx < 0) idx = 0;
-
     state.surah = surah;
     state.ayahIdx = idx;
     state.lastRead = { surah: surahNum, ayah: surah.ayahs[idx].v };
@@ -390,9 +465,7 @@ async function goPrev() {
     try {
       const prev = await loadSurah(prevNum);
       await goToSurah(prev.number, prev.ayah_count);
-    } catch {
-      showToast(`سوره ${toArabicDigits(prevNum)} در دسترس نیست`);
-    }
+    } catch { showToast(`سوره ${toArabicDigits(prevNum)} در دسترس نیست`); }
   }
 }
 
@@ -529,8 +602,9 @@ function initDock() {
   }, { passive: true });
 }
 
-/* ---- DeepSeek wiring (simplified) --------------------------------------- */
+/* ---- DeepSeek wiring ---------------------------------------------------- */
 function initDeepSeek() {
+  // Open DeepSeek with prompt
   if (deepseekOpenBtn) {
     deepseekOpenBtn.addEventListener('click', async () => {
       const prompt = deepseekPromptEl.value || '';
@@ -541,31 +615,34 @@ function initDeepSeek() {
     });
   }
 
-  if (deepseekApplyBtn) {
-    deepseekApplyBtn.addEventListener('click', async () => {
-      const p = state.deepseekPayload;
-      if (!p) return;
-      const raw = (deepseekTranslationEl.value || '').trim();
-      if (!raw) { showToast('ترجمه خالی است'); return; }
-      const tr = parseDirectPaste(raw);
-      if (!tr) { showToast('ترجمه معتبر نیست'); return; }
+  // Clickable URL anchor: clicking copies the prompt as backup
+  if (deepseekUrlAnchor) {
+    deepseekUrlAnchor.addEventListener('click', () => {
+      copyToClipboard(deepseekPromptEl.value || '');
+    });
+  }
 
+  // Paste URL field → apply
+  if (deepseekApplyUrlBtn) {
+    deepseekApplyUrlBtn.addEventListener('click', async () => {
+      const raw = (deepseekResultUrl.value || '').trim();
+      if (!raw) { showToast('URL را پیست کنید'); return; }
+      const params = parseUrlParams(raw);
+      if (!params) { showToast('URL معتبر نیست'); return; }
+
+      const original = deepseekApplyUrlBtn.textContent;
+      deepseekApplyUrlBtn.disabled = true;
+      deepseekApplyUrlBtn.textContent = '...';
       try {
-        const ok = await upsertWordTranslation(supabase, {
-          surah: p.surah,
-          ayah: p.ayahNum,
-          wordIndex: p.wordIndex,
-          wordAr: p.ar,
-          translation: tr,
-          status: 'approved',
-        });
-        if (!ok) throw new Error('ذخیره نشد');
-        translationsCache.set(p.surah, p.ayahNum, p.wordIndex, tr, 'approved');
-        closeDeepSeekModal();
-        showToast('ترجمه ذخیره شد');
-        renderCurrent();
-      } catch (e) {
-        showToast('خطا: ' + (e && e.message ? e.message : 'ذخیره نشد'));
+        const ok = await applyTranslationParams(params, { autoPopup: true });
+        if (ok) {
+          closeDeepSeekModal();
+        } else {
+          showToast('اعمال ناموفق');
+        }
+      } finally {
+        deepseekApplyUrlBtn.disabled = false;
+        deepseekApplyUrlBtn.textContent = original;
       }
     });
   }
@@ -603,6 +680,7 @@ async function boot() {
   const started = performance.now();
   appEl.dataset.boot = 'loading';
 
+  // 1. Load index
   try {
     state.surahsIndex = await loadSurahsIndex();
   } catch (e) {
@@ -623,41 +701,53 @@ async function boot() {
 
   drawer.setIndex(state.surahsIndex);
 
-  state.lastRead = loadLastRead();
-  const tried = new Set();
-  const attempts = [];
-  const push = (s, a) => {
-    const k = `${s}:${a}`;
-    if (tried.has(k)) return;
-    tried.add(k);
-    attempts.push([s, a]);
-  };
-
-  push(state.lastRead.surah, state.lastRead.ayah);
-  push(1, 1);
-  for (const s of state.surahsIndex) push(s.number, 1);
-
+  // 2. If URL has translation params → apply them
+  const incoming = parseIncomingParams();
   let loaded = false;
-  let lastErr = null;
-  for (const [s, a] of attempts) {
-    try {
-      await goToSurahStrict(s, a);
-      loaded = true;
-      break;
-    } catch (e) {
-      lastErr = e;
-      console.warn(`[quran] surah ${s}:${a} failed:`, e && e.message);
-    }
+
+  if (incoming) {
+    const ok = await applyTranslationParams(incoming, { autoPopup: true, silent: true });
+    stripIncomingParams();
+    if (ok) loaded = true;
   }
 
+  // 3. Otherwise, normal last-read boot
   if (!loaded) {
-    showBootError(
-      `No surah file could be loaded.\n\n` +
-      `Last error:\n${lastErr ? lastErr.message : 'unknown'}\n\n` +
-      `Attempted paths (last 20):\n${getLastAttemptedPaths().slice(-20).join('\n')}`
-    );
-    appEl.dataset.boot = 'error';
-    return;
+    state.lastRead = loadLastRead();
+    const tried = new Set();
+    const attempts = [];
+    const push = (s, a) => {
+      const k = `${s}:${a}`;
+      if (tried.has(k)) return;
+      tried.add(k);
+      attempts.push([s, a]);
+    };
+
+    push(state.lastRead.surah, state.lastRead.ayah);
+    push(1, 1);
+    for (const s of state.surahsIndex) push(s.number, 1);
+
+    let lastErr = null;
+    for (const [s, a] of attempts) {
+      try {
+        await goToSurahStrict(s, a);
+        loaded = true;
+        break;
+      } catch (e) {
+        lastErr = e;
+        console.warn(`[quran] surah ${s}:${a} failed:`, e && e.message);
+      }
+    }
+
+    if (!loaded) {
+      showBootError(
+        `No surah file could be loaded.\n\n` +
+        `Last error:\n${lastErr ? lastErr.message : 'unknown'}\n\n` +
+        `Attempted paths (last 20):\n${getLastAttemptedPaths().slice(-20).join('\n')}`
+      );
+      appEl.dataset.boot = 'error';
+      return;
+    }
   }
 
   const elapsed = performance.now() - started;

@@ -1,9 +1,7 @@
 /* =========================================================================
-   quran.css — additions for the Quran site.
-   Note: .topbar__switch lives in layout.css (shared by both sites).
+   quran.css
    ========================================================================= */
 
-/* Clickable topbar mark (opens surah drawer) */
 .topbar__mark {
   pointer-events: auto;
   cursor: pointer;
@@ -11,7 +9,6 @@
 }
 .topbar__mark:hover { opacity: 1; transform: rotate(-6deg) scale(1.08); }
 
-/* Extra topbar button */
 .topbar__settings {
   display: grid;
   place-items: center;
@@ -20,13 +17,9 @@
   color: var(--ink-faint);
   transition: color var(--t-base) var(--e-out), transform var(--t-base) var(--e-spring);
 }
-.topbar__settings:hover {
-  color: var(--gold-lift);
-  transform: scale(1.1);
-}
+.topbar__settings:hover { color: var(--gold-lift); transform: scale(1.1); }
 .topbar__settings svg { width: 16px; height: 16px; }
 
-/* Very-long ayah scaling ------------------------------------------------ */
 .verse[data-length="long"] .verse__arabic {
   font-size: clamp(1.4rem, 2.6vw, 3.2rem);
   line-height: 1.8;
@@ -39,10 +32,7 @@
   text-wrap: pretty;
 }
 
-/* =========================================================================
-   WORD SELECTION (Intense Glitch & Glow)
-   ========================================================================= */
-
+/* ---- Word selection ---- */
 .word.is-active {
   color: var(--gold-lift);
   text-shadow:
@@ -54,20 +44,9 @@
   z-index: 50;
   transition: transform 0.3s var(--e-spring), text-shadow 0.3s var(--e-out), color 0.3s var(--e-out);
 }
-
-.word.is-glitching .word__slice--a {
-  opacity: 1;
-  color: var(--glitch-a);
-  animation: intenseSliceA 200ms steps(3, end) infinite;
-}
-.word.is-glitching .word__slice--b {
-  opacity: 1;
-  color: var(--glitch-b);
-  animation: intenseSliceB 200ms steps(3, end) infinite;
-}
-.word.is-glitching .word__glyph {
-  animation: intenseGlyphSplit 200ms steps(3, end) infinite;
-}
+.word.is-glitching .word__slice--a { opacity: 1; color: var(--glitch-a); animation: intenseSliceA 200ms steps(3, end) infinite; }
+.word.is-glitching .word__slice--b { opacity: 1; color: var(--glitch-b); animation: intenseSliceB 200ms steps(3, end) infinite; }
+.word.is-glitching .word__glyph { animation: intenseGlyphSplit 200ms steps(3, end) infinite; }
 
 @keyframes intenseSliceA {
   0%   { clip-path: inset(10% 0 60% 0); transform: translate3d(-8px, 0, 0); }
@@ -91,14 +70,8 @@
   100% { transform: translate3d(0, 0, 0) scale(1); }
 }
 
-/* =========================================================================
-   POPUP (Tab Bar & Translation Glitch)
-   ========================================================================= */
-
-.popup {
-  min-width: 180px; /* wider to accommodate 4 tabs */
-}
-
+/* ---- Popup ---- */
+.popup { min-width: 180px; }
 .popup__inner {
   padding: 0 !important;
   gap: 0 !important;
@@ -110,7 +83,6 @@
 .popup__inner::before {
   background: linear-gradient(180deg, rgba(216, 178, 106, 0.10), transparent 42%) !important;
 }
-
 .popup__tr {
   padding: 14px 18px;
   min-width: 100px;
@@ -122,52 +94,32 @@
   color: var(--gold-lift);
   line-height: 1.4;
   letter-spacing: 0.02em;
-  text-shadow:
-    0 0 10px var(--gold),
-    0 0 20px var(--glow-mid),
-    0 0 40px var(--glow-outer);
+  text-shadow: 0 0 10px var(--gold), 0 0 20px var(--glow-mid), 0 0 40px var(--glow-outer);
   animation: textGlitch 3s infinite step-end;
   overflow-wrap: break-word;
 }
-
 @keyframes textGlitch {
   0%, 88%, 100% {
     transform: translate(0) skew(0);
-    text-shadow:
-      0 0 10px var(--gold),
-      0 0 20px var(--glow-mid),
-      0 0 40px var(--glow-outer);
+    text-shadow: 0 0 10px var(--gold), 0 0 20px var(--glow-mid), 0 0 40px var(--glow-outer);
   }
   89% {
     transform: translate(-2px, 1px) skewX(-10deg);
-    text-shadow:
-      -3px 0 0 var(--glitch-a),
-      3px 0 0 var(--glitch-b),
-      0 0 10px var(--gold);
+    text-shadow: -3px 0 0 var(--glitch-a), 3px 0 0 var(--glitch-b), 0 0 10px var(--gold);
   }
   91% {
     transform: translate(3px, -1px) skewX(10deg);
-    text-shadow:
-      3px 0 0 var(--glitch-a),
-      -3px 0 0 var(--glitch-b),
-      0 0 10px var(--gold);
+    text-shadow: 3px 0 0 var(--glitch-a), -3px 0 0 var(--glitch-b), 0 0 10px var(--gold);
   }
   93% {
     transform: translate(-1px, -2px) scale(1.05);
-    text-shadow:
-      -2px 0 0 var(--glitch-a),
-      2px 0 0 var(--glitch-b),
-      0 0 10px var(--gold);
+    text-shadow: -2px 0 0 var(--glitch-a), 2px 0 0 var(--glitch-b), 0 0 10px var(--gold);
   }
   95% {
     transform: translate(2px, 2px) scale(0.95);
-    text-shadow:
-      2px 0 0 var(--glitch-a),
-      -2px 0 0 var(--glitch-b),
-      0 0 10px var(--gold);
+    text-shadow: 2px 0 0 var(--glitch-a), -2px 0 0 var(--glitch-b), 0 0 10px var(--gold);
   }
 }
-
 .popup__edit {
   width: calc(100% - 16px);
   margin: 8px;
@@ -183,7 +135,6 @@
   outline: none;
   direction: auto;
 }
-
 .popup__actions {
   display: flex !important;
   width: 100%;
@@ -193,7 +144,6 @@
   border-radius: 0 0 var(--r-sm) var(--r-sm);
   overflow: hidden;
 }
-
 .popup__tab {
   flex: 1;
   height: 30px;
@@ -215,21 +165,16 @@
 .popup__tab--primary:hover { background: rgba(216, 178, 106, 0.15); color: var(--gold-lift); }
 .popup__tab svg { display: block; width: 14px; height: 14px; }
 
-.popup__loading,
-.popup__error {
+.popup__loading, .popup__error {
   padding: 14px;
   width: 100%;
   text-align: center;
   font-size: 0.82rem;
 }
 .popup__error { color: var(--rose); text-shadow: 0 0 10px rgba(212, 105, 127, 0.4); }
-
 .popup.is-above .popup__arrow { background: rgba(9, 12, 20, 0.99); }
 
-/* =========================================================================
-   Drawer & Modal
-   ========================================================================= */
-
+/* ---- Drawer / Modal ---- */
 .drawer {
   position: fixed;
   inset: 0;
@@ -241,7 +186,6 @@
   transition: opacity var(--t-base) var(--e-out);
 }
 .drawer[data-open="true"] { opacity: 1; pointer-events: auto; }
-
 .drawer__backdrop {
   position: absolute;
   inset: 0;
@@ -249,7 +193,6 @@
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
-
 .drawer__panel {
   position: relative;
   width: min(420px, 92vw);
@@ -263,7 +206,6 @@
   transition: transform var(--t-slow) var(--e-out);
 }
 .drawer[data-open="true"] .drawer__panel { transform: none; }
-
 .drawer__header {
   display: flex;
   align-items: center;
@@ -275,18 +217,14 @@
   font-size: 1.15rem;
   letter-spacing: var(--track-mid);
 }
-
 .drawer__close {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
   color: var(--ink-faint);
   border-radius: var(--r-pill);
   transition: color var(--t-base) var(--e-out), background var(--t-base) var(--e-out);
 }
 .drawer__close:hover { color: var(--gold-lift); background: rgba(255, 255, 255, 0.04); }
-
 .drawer__list {
   flex: 1;
   overflow-y: auto;
@@ -296,7 +234,6 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line-soft) transparent;
 }
-
 .drawer__item {
   display: grid;
   grid-template-columns: 44px 1fr auto;
@@ -309,16 +246,10 @@
   transition: background var(--t-base) var(--e-out), color var(--t-base) var(--e-out);
 }
 .drawer__item:hover { background: rgba(216, 178, 106, 0.06); color: var(--ink); }
-.drawer__item[aria-current="true"] {
-  background: rgba(216, 178, 106, 0.08);
-  color: var(--gold-lift);
-}
-
+.drawer__item[aria-current="true"] { background: rgba(216, 178, 106, 0.08); color: var(--gold-lift); }
 .drawer__num {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+  display: grid; place-items: center;
+  width: 32px; height: 32px;
   border-radius: 50%;
   border: 1px solid var(--line-faint);
   color: var(--gold-deep);
@@ -330,7 +261,6 @@
   border-color: var(--line-mid);
   color: var(--gold-lift);
 }
-
 .drawer__name-ar {
   font-family: var(--font-arabic);
   font-size: 1.02rem;
@@ -344,7 +274,6 @@
   text-align: left;
 }
 
-/* Settings modal ------------------------------------------------------- */
 .modal {
   position: fixed;
   inset: 0;
@@ -356,7 +285,6 @@
   transition: opacity var(--t-base) var(--e-out);
 }
 .modal[data-open="true"] { opacity: 1; pointer-events: auto; }
-
 .modal__backdrop {
   position: absolute;
   inset: 0;
@@ -364,7 +292,6 @@
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
-
 .modal__card {
   position: relative;
   width: min(440px, 92vw);
@@ -378,7 +305,6 @@
   transition: transform var(--t-slow) var(--e-out);
 }
 .modal[data-open="true"] .modal__card { transform: none; }
-
 .modal__card h2 {
   margin: 0 0 var(--sp-5);
   font-family: var(--font-arabic);
@@ -387,7 +313,6 @@
   letter-spacing: var(--track-mid);
   color: var(--gold);
 }
-
 .modal__field {
   display: flex;
   flex-direction: column;
@@ -416,7 +341,6 @@
 }
 .modal__field input:focus,
 .modal__field select:focus { border-color: var(--line-mid); }
-
 .modal__hint {
   font-family: var(--font-ui);
   font-size: 0.7rem;
@@ -424,7 +348,6 @@
   margin-top: var(--sp-1);
 }
 .modal__hint a { color: var(--teal-lift); text-decoration: underline; }
-
 .modal__actions {
   display: flex;
   justify-content: flex-end;
@@ -452,16 +375,12 @@
 .btn--primary:hover { color: var(--bg-void); background: linear-gradient(180deg, #fff, var(--gold-lift)); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-/* =========================================================================
-   DEEPSEEK MODAL
-   ========================================================================= */
-
+/* ---- DeepSeek modal ---- */
 .modal__card--deepseek {
-  width: min(560px, 94vw);
+  width: min(620px, 94vw);
   max-height: 90vh;
   overflow-y: auto;
 }
-
 .deepseek__word {
   padding: var(--sp-3) var(--sp-4);
   margin-bottom: var(--sp-4);
@@ -475,7 +394,6 @@
   direction: rtl;
   text-shadow: 0 0 14px var(--glow-mid);
 }
-
 .deepseek__prompt {
   width: 100%;
   padding: var(--sp-3);
@@ -484,23 +402,52 @@
   background: rgba(4, 5, 10, 0.7);
   color: var(--ink-soft);
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   line-height: 1.5;
   resize: vertical;
   outline: none;
   direction: ltr;
   white-space: pre-wrap;
 }
-
+.deepseek__actions-row {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+.deepseek__actions-row .btn { flex: 1; }
+.deepseek__url-anchor {
+  display: block;
+  margin-top: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-sm);
+  background: rgba(121, 214, 205, 0.06);
+  border: 1px solid rgba(121, 214, 205, 0.2);
+  color: var(--teal-lift);
+  font-family: ui-monospace, monospace;
+  font-size: 0.66rem;
+  line-height: 1.5;
+  direction: ltr;
+  text-align: left;
+  word-break: break-all;
+  text-decoration: none;
+  transition: background var(--t-base) var(--e-out), border-color var(--t-base) var(--e-out);
+}
+.deepseek__url-anchor:hover {
+  background: rgba(121, 214, 205, 0.12);
+  border-color: rgba(121, 214, 205, 0.4);
+}
+.deepseek__url-anchor:empty { display: none; }
 .deepseek__divider {
   text-align: center;
   font-family: var(--font-ui);
   font-size: 0.72rem;
   color: var(--ink-faint);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   margin: var(--sp-4) 0;
+  padding: var(--sp-2) 0;
+  border-top: 1px dashed var(--line-faint);
+  border-bottom: 1px dashed var(--line-faint);
 }
-
 .deepseek__row {
   display: flex;
   gap: var(--sp-2);
@@ -513,7 +460,7 @@
   background: rgba(4, 5, 10, 0.6);
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   outline: none;
   direction: ltr;
 }
@@ -524,22 +471,7 @@
   white-space: nowrap;
 }
 
-#deepseek-translation {
-  width: 100%;
-  padding: var(--sp-3);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line-faint);
-  background: rgba(4, 5, 10, 0.6);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: 0.95rem;
-  resize: vertical;
-  outline: none;
-  direction: auto;
-}
-#deepseek-translation:focus { border-color: var(--line-mid); }
-
-/* Toast --------------------------------------------------------------- */
+/* ---- Toast / Boot error ---- */
 .toast {
   position: fixed;
   left: 50%;
@@ -563,7 +495,6 @@
 }
 .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
 
-/* Boot error ---------------------------------------------------------- */
 .boot-error {
   position: fixed;
   inset: 0;
@@ -627,7 +558,6 @@
 }
 .boot-error__retry:hover { background: rgba(216, 178, 106, 0.1); }
 
-/* Mobile tweaks ------------------------------------------------------- */
 @media (max-width: 640px) {
   .drawer__panel { width: 100%; border-left: 0; }
   .modal__card { padding: var(--sp-5); }

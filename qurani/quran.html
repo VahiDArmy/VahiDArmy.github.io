@@ -216,7 +216,7 @@
     </div>
   </div>
 
-  <!-- DeepSeek modal (simplified) -->
+  <!-- DeepSeek modal -->
   <div class="modal" id="deepseek-modal" hidden data-open="false">
     <div class="modal__backdrop" id="deepseek-backdrop"></div>
     <div class="modal__card modal__card--deepseek" role="dialog" aria-label="DeepSeek">
@@ -225,26 +225,26 @@
       <div class="deepseek__word" id="deepseek-word"></div>
 
       <div class="modal__field">
-        <label for="deepseek-prompt">پرامپت</label>
-        <textarea class="deepseek__prompt" id="deepseek-prompt" readonly rows="6"></textarea>
+        <label>مرحله ۱ — باز کردن DeepSeek</label>
+        <textarea class="deepseek__prompt" id="deepseek-prompt" readonly rows="7"></textarea>
+        <div class="deepseek__actions-row">
+          <button class="btn btn--primary" id="deepseek-open" type="button">باز کردن با پرامپت</button>
+        </div>
+        <a class="deepseek__url-anchor" id="deepseek-url-anchor" target="_blank" rel="noopener" dir="ltr"></a>
       </div>
 
-      <div class="modal__actions" style="justify-content: stretch;">
-        <button class="btn btn--primary" id="deepseek-open" type="button" style="width: 100%;">
-          باز کردن DeepSeek با پرامپت
-        </button>
-      </div>
-
-      <div class="deepseek__divider">— سپس پاسخ را اینجا پیست کنید —</div>
+      <div class="deepseek__divider">مرحله ۲ — لینک پاسخ DeepSeek را پیست کنید</div>
 
       <div class="modal__field">
-        <label for="deepseek-translation">ترجمه</label>
-        <textarea id="deepseek-translation" rows="3" maxlength="60" dir="auto" placeholder="پاسخ DeepSeek را اینجا پیست کنید"></textarea>
+        <div class="deepseek__row">
+          <input type="url" id="deepseek-result-url" placeholder="https://.../quran.html?s=...&a=...&w=...&t=..." dir="ltr" />
+          <button class="btn btn--primary" id="deepseek-apply-url" type="button">اعمال</button>
+        </div>
+        <div class="modal__hint">یا فقط روی لینک پاسخ DeepSeek کلیک کنید تا صفحه خودکار بارگذاری شود</div>
       </div>
 
       <div class="modal__actions">
-        <button class="btn" id="deepseek-cancel" type="button">انصراف</button>
-        <button class="btn btn--primary" id="deepseek-apply" type="button">اعمال</button>
+        <button class="btn" id="deepseek-cancel" type="button">بستن</button>
       </div>
     </div>
   </div>
