@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>استغفار</title>
+<style>html,body{margin:0;height:100%;background:#04050a}</style>
+</head>
+<body>
+<script>
+(function () {
+  var path = location.pathname || '/';
+  var trimmed = path.replace(/\/+$/, '');
+  var slash = trimmed.lastIndexOf('/');
+  var base = slash >= 0 ? trimmed.slice(0, slash + 1) : '/';
+  var payload = slash >= 0 ? trimmed.slice(slash + 1) : '';
+
+  // Trailing slash case: /qurani/ → base is "/qurani/", payload is "".
+  if (!payload) { location.replace(base); return; }
+
+  try { payload = decodeURIComponent(payload); } catch (e) {}
+
+  var target = base + '?p=' + encodeURIComponent(payload);
+  if (location.search) target += '&' + location.search.slice(1);
+  if (location.hash) target += location.hash;
+
+  location.replace(target);
+})();
+</script>
+</body>
+</html>
