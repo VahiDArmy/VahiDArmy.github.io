@@ -1,12 +1,14 @@
 /* =========================================================================
    app.js — bootstrap. Wires everything together.
-   Adds copy button logic.
+   Adds shared-link mode: ?ar=...&fa=... renders one section directly,
+   bypassing the daily rotation, with the rest of the app untouched.
    ========================================================================= */
 
 import {
   SUPABASE_URL,
   SUPABASE_KEY,
   TIMING,
+  CACHE_KEYS,
   DEBUG,
 } from './config.js';
 
@@ -16,12 +18,17 @@ import {
   wait,
   debounce,
   prefersReducedMotion,
+  toArabicDigits,
+  clamp,
+  readJSON,
+  writeJSON,
 } from './utils.js';
 
 import { el, on } from './dom.js';
 import { store } from './store.js';
 import { createSupabase } from './supabase.js';
 import { loadContent } from './content.js';
+import { decodeShareFromLocation } from './share.js';
 import { verseForDay, resolveDailyOverride, dayProgress } from './daily.js';
 import { createBackdrop } from './backdrop.js';
 import { createVerseView } from './verse.js';
@@ -80,6 +87,7 @@ let verses = [];
 let baseSerial = daySerial(new Date());
 let offset = 0;
 let busy = false;
+let sharedMode = false;
 
 /* ---- UI sync ------------------------------------------------------------ */
 
@@ -106,8 +114,10 @@ async function showDay(serial, { animate = true, override = null } = {}) {
   let resolved = override;
   if (!resolved) {
     resolved = verseForDay(verses, serial);
-    const remote = await resolveDailyOverride(supabase, verses, serial);
-    if (remote) resolved = remote;
+    if (!sharedMode) {
+      const remote = await resolveDailyOverride(supabase, verses, serial);
+      if (remote) resolved = remote;
+    }
   }
 
   if (!resolved) return;
@@ -128,7 +138,7 @@ async function showDay(serial, { animate = true, override = null } = {}) {
   updateDayChrome(serial);
   updateDockState();
 
-  telemetry.record(resolved.verse, serial);
+  if (!sharedMode) telemetry.record(resolved.verse, serial);
 }
 
 async function goToOffset(nextOffset, { animate = true } = {}) {
@@ -136,7 +146,8 @@ async function goToOffset(nextOffset, { animate = true } = {}) {
   busy = true;
 
   try {
-    offset = nextOffset;
+    const clampedOffset = clamp(nextOffset, -3650, 3650);
+    offset = clampedOffset;
     const serial = baseSerial + offset;
     await showDay(serial, { animate });
   } finally {
@@ -167,6 +178,7 @@ function initCopy() {
       await navigator.clipboard.writeText(textToCopy);
       indicateCopySuccess();
     } catch (err) {
+      // Fallback for non-secure contexts or older browsers
       const ta = document.createElement('textarea');
       ta.value = textToCopy;
       ta.style.position = 'fixed';
@@ -177,7 +189,7 @@ function initCopy() {
         document.execCommand('copy');
         indicateCopySuccess();
       } catch (e) {
-        /* ignore */
+        // Ignore
       }
       document.body.removeChild(ta);
     }
@@ -302,10 +314,17 @@ async function boot() {
 
   appEl.dataset.boot = 'loading';
 
-  try {
-    verses = await loadContent({ supabase });
-  } catch {
-    verses = [];
+  const shared = decodeShareFromLocation();
+
+  if (shared) {
+    sharedMode = true;
+    verses = [shared];
+  } else {
+    try {
+      verses = await loadContent({ supabase });
+    } catch {
+      verses = [];
+    }
   }
 
   if (!verses.length) {
@@ -316,11 +335,12 @@ async function boot() {
 
   store.set({
     totalVerses: verses.length,
-    source: 'ready',
+    source: shared ? 'shared' : 'ready',
   });
 
   const serial = baseSerial + offset;
 
+  // Render immediately, without animation, then fade the shell in.
   const resolved = verseForDay(verses, serial);
   if (resolved) {
     translation.setText(resolved.verse.translation || '');
@@ -341,17 +361,20 @@ async function boot() {
     window.setTimeout(() => {
       if (arabicEl) arabicEl.dataset.state = '';
     }, 1100);
-    telemetry.record(resolved.verse, serial);
+    if (!sharedMode) telemetry.record(resolved.verse, serial);
   }
 
-  resolveDailyOverride(supabase, verses, serial).then((remote) => {
-    if (remote && resolved && remote.verse.id !== resolved.verse.id) {
-      translation.setText(remote.verse.translation || '');
-      translation.close(true);
-      verseView.swap(remote.verse, { animate: true });
-      store.set({ verseIndex: remote.index, verse: remote.verse });
-    }
-  });
+  // Late remote resolution (in case the daily table has an override).
+  if (!sharedMode) {
+    resolveDailyOverride(supabase, verses, serial).then((remote) => {
+      if (remote && resolved && remote.verse.id !== resolved.verse.id) {
+        translation.setText(remote.verse.translation || '');
+        translation.close(true);
+        verseView.swap(remote.verse, { animate: true });
+        store.set({ verseIndex: remote.index, verse: remote.verse });
+      }
+    });
+  }
 }
 
 /* ---- Wiring ------------------------------------------------------------- */
@@ -378,6 +401,7 @@ store.subscribe((state, changed) => {
 
 boot();
 
+// Expose nothing globally except in debug mode.
 if (DEBUG) {
   window.__istghfar = { store, supabase, verses: () => verses };
 }
