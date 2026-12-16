@@ -20,9 +20,9 @@ export class EffectsManager {
     for (let i = 0; i < puffs; i++) {
       const p = document.createElement('div');
       p.className = 'fx-puff';
-      p.style.left = `${x + (Math.random() - 0.5) * 4}%`;
-      p.style.top = `${y + (Math.random() - 0.5) * 3}%`;
-      p.style.setProperty('--dx', `${(Math.random() - 0.5) * 28}px`);
+      p.style.left = `${x + (Math.random() - 0.5) * 3.5}%`;
+      p.style.top = `${y + (Math.random() - 0.5) * 2.5}%`;
+      p.style.setProperty('--dx', `${(Math.random() - 0.5) * 24}px`);
       p.style.setProperty('--dy', `${-18 - Math.random() * 20}px`);
       p.style.animationDelay = `${i * 40}ms`;
       this.fxLayer.appendChild(p);
@@ -35,7 +35,7 @@ export class EffectsManager {
     node.className = 'fx-react';
     node.textContent = symbol;
     node.style.left = `${x}%`;
-    node.style.top = `${y - 6}%`;
+    node.style.top = `${y - 7}%`;
     this.fxLayer.appendChild(node);
     setTimeout(() => node.remove(), 1650);
   }
@@ -78,6 +78,6 @@ export class EffectsManager {
 
     wrap.append(em, lb);
     this.fxLayer.appendChild(wrap);
-    setTimeout(() => wrap.remove(), 2100);
+    setTimeout(() => wrap.remove(), 2300);
   }
 }

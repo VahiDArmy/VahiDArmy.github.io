@@ -20,10 +20,10 @@ const META = {
     code: 'ماده ۰۲',
     badge: 'مجاز',
     danger: false,
-    title: 'ورود به غرفه، درب بسته',
+    title: 'ورود به غرفه، درب باز',
     body:
-      'عامل رفته تو غرفه و درب هم بسته است (یا در حال بسته شدن). همون لحظه گوز می‌زنه. ' +
-      'برای ناظر فرقی با مادهٔ قبل نداره — چون نیت معلومه: داره می‌ره دستشویی.',
+      'عامل رفته تو غرفه و درب هنوز باز است (فرصت بستن کامل نبوده). ' +
+      'همون لحظه گوز می‌زنه. برای ناظر فرقی با مادهٔ قبل نداره — چون نیت معلومه: داره می‌ره دستشویی.',
     warning: null,
     quote: '«نیت مهم‌تر از دربه.»',
     chaos: 5,
@@ -49,7 +49,7 @@ const META = {
       'عامل توی اتاق کارشه، بلند شده بره دستشویی. توی راه گوز می‌زنه. ' +
       'ناظر از حرکتش می‌فهمه کجا می‌ره. پس این هم اوکیه.',
     warning:
-      'اگه همین‌جا بشینه و بی‌دلیل گوز بزنه — بدون اینکه بلنده شده باشه — ' +
+      'اگه همین‌جا بشینه و بی‌دلیل گوز بزنه — بدون اینکه بلند شده باشه — ' +
       'اون دیگه عادی‌سازی و آشوبه. دکمهٔ «بدون نیت» پایین رو بزن تا ببینی.',
     quote: '«نیت باید تو حرکت دیده بشه، نه فقط تو دل.»',
     chaos: 20,
@@ -129,8 +129,11 @@ function wireControls(scene) {
 
   on(btnChaos, 'click', async () => {
     if (scene.busy) return;
-    await scene.triggerChaos();
-    updateChaosOverlay();
+    try {
+      await scene.triggerChaos();
+    } finally {
+      updateChaosOverlay();
+    }
   });
 }
 
@@ -198,7 +201,7 @@ function wireKeyboard(scene, effects) {
       if (scene.busy) return;
       const op = scene.operator;
       scene.operator.fart();
-      effects.fartAt(op.x + (Math.random() - 0.5) * 3, op.y + 1, { intensity: 0.9 });
+      effects.fartAt(op.x + 4.2, op.y + 0.5, { intensity: 0.9 });
       return;
     }
 

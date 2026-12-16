@@ -43,8 +43,11 @@ export class GlitchManager {
     this.flash();
     this.body.classList.add('is-chaos-glitch');
     if (node) node.classList.add('is-shaking');
-    await wait(650);
-    this.body.classList.remove('is-chaos-glitch');
-    if (node) node.classList.remove('is-shaking');
+    try {
+      await wait(650);
+    } finally {
+      this.body.classList.remove('is-chaos-glitch');
+      if (node) node.classList.remove('is-shaking');
+    }
   }
 }

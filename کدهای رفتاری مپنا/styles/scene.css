@@ -1,7 +1,3 @@
-/* ==========================================================================
-   SCENE — دیاگرام دستشویی، غرفه‌ها، درب‌ها، هال، اتاق
-   ========================================================================== */
-
 .scene-card {
   border: 1px solid var(--line-strong);
   border-radius: 14px;
@@ -196,12 +192,21 @@
 .stall-door.is-closed {
   width: 24px;
   background: var(--accent);
+  box-shadow: 0 0 8px rgba(182,255,58,0.6);
 }
 
+/* درب باز: پهن، نارنجی و کاملاً مشخص */
 .stall-door.is-open {
-  width: 82%;
+  width: 84%;
+  height: 5px;
   background: var(--accent-4);
-  box-shadow: 0 0 12px rgba(255,176,32,0.7);
+  box-shadow: 0 0 16px rgba(255,176,32,0.95);
+}
+
+/* در حالت دوم برای وضوح بیشتر درب باز */
+.stall.is-occupied .stall-door.is-open {
+  background: linear-gradient(90deg, var(--accent-4), #fff3c4, var(--accent-4));
+  box-shadow: 0 0 22px rgba(255,176,32,1);
 }
 
 .stall-door.is-closing {
@@ -209,7 +214,7 @@
 }
 
 @keyframes doorClosing {
-  0%   { width: 82%; background: var(--accent-4); }
+  0%   { width: 84%; background: var(--accent-4); }
   70%  { width: 36%; background: var(--accent-4); }
   100% { width: 24px; background: var(--accent); }
 }
@@ -369,9 +374,9 @@
   opacity: 0.35;
 }
 
-.desk-1 { bottom: 16px; right: 14%; }
-.desk-2 { bottom: 16px; right: 40%; }
-.desk-3 { bottom: 16px; right: 66%; }
+.desk-1 { bottom: 14px; right: 14%; }
+.desk-2 { bottom: 14px; right: 40%; }
+.desk-3 { bottom: 14px; right: 66%; }
 
 .scene-fx {
   position: absolute;
@@ -382,11 +387,11 @@
 
 .scene-caption {
   position: absolute;
-  bottom: 10px;
+  bottom: 8px;
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 12px;
-  background: rgba(6,7,10,0.9);
+  background: rgba(6,7,10,0.92);
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   font-size: 11px;
@@ -395,10 +400,10 @@
   opacity: 0;
   transition: opacity 300ms var(--ease-out);
   white-space: nowrap;
-  max-width: 92%;
+  max-width: 90%;
   overflow: hidden;
   text-overflow: ellipsis;
-  z-index: 50;
+  z-index: 60;
 }
 
 .scene-caption.is-visible {
