@@ -1,22 +1,15 @@
-// ============================================================================
-// scenes.js — مدیریت صحنهٔ دستشویی و حالات
-// ============================================================================
-
 import { qs, qsa, wait } from './utils.js';
 import { Character } from './characters.js';
 
-// مختصات هر ناحیه (درصد از viewport صحنه)
-const ZONES = {
-  stall_tl: { x: 25, y: 30 },
-  stall_tr: { x: 62, y: 30 },
-  stall_bl: { x: 25, y: 72 },
-  stall_br: { x: 62, y: 72 },
-  corridor_upper: { x: 83, y: 32 },
-  corridor_mid:   { x: 83, y: 55 },
-  corridor_lower: { x: 83, y: 78 },
-  corridor_entry: { x: 83, y: 95 },
-  office_left:  { x: 95, y: 78 },
-  office_mid:   { x: 88, y: 82 },
+// مختصات دقیق (درصد از ویوپورت صحنه)
+const POS = {
+  stall_bl:      { x: 17, y: 57 },
+  corridor_mid:  { x: 83, y: 36 },
+  corridor_upper:{ x: 83, y: 15 },
+  corridor_lower:{ x: 83, y: 58 },
+  corridor_near: { x: 78, y: 37 },
+  office_left:   { x: 25, y: 87 },
+  office_right:  { x: 60, y: 87 },
 };
 
 export class SceneManager {
@@ -31,32 +24,38 @@ export class SceneManager {
     this.fartCloud = qs('#fart-cloud');
     this.caption = qs('#scene-caption');
     this.statusPill = qs('#scene-status');
-    this.frame = qs('.scene-frame');
+    this.frame = qs('#scene-frame');
+    this.office = qs('.office');
 
     this.stalls = qsa('.stall', this.bathroom);
     this.doors = qsa('.stall-door', this.bathroom);
-    this.officeZone = qs('.office-zone', this.bathroom);
 
     this.operator = new Character({
       id: 'op', role: 'operator', name: 'عامل',
-      x: ZONES.stall_bl.x, y: ZONES.stall_bl.y,
+      x: POS.stall_bl.x, y: POS.stall_bl.y,
     }).mount(this.mount);
 
     this.observer = new Character({
       id: 'ob', role: 'observer', name: 'ناظر',
-      x: ZONES.corridor_mid.x, y: ZONES.corridor_mid.y,
+      x: POS.corridor_mid.x, y: POS.corridor_mid.y,
     }).mount(this.mount);
 
-    this.currentState = 1;
+    this.currentState = 0;
     this.busy = false;
   }
 
-  // ---- helpers ----
+  // تبدیل مختصات صحنه به مختصات ویوپورت (برای ایموجی)
+  sceneToViewport(x, y) {
+    const rect = this.viewport.getBoundingClientRect();
+    return {
+      x: ((rect.left + rect.width * x / 100) / window.innerWidth) * 100,
+      y: ((rect.top + rect.height * y / 100) / window.innerHeight) * 100,
+    };
+  }
+
   resetStalls() {
     this.stalls.forEach((s) => s.classList.remove('is-occupied', 'is-farting'));
-    this.doors.forEach((d) => {
-      d.classList.remove('is-open', 'is-closed', 'is-closing');
-    });
+    this.doors.forEach((d) => d.classList.remove('is-open', 'is-closed', 'is-closing'));
   }
 
   setDoor(stallId, mode) {
@@ -74,7 +73,6 @@ export class SceneManager {
     return stall;
   }
 
-  // ---- caption ----
   async showCaption(text, dur = 2200) {
     this.caption.textContent = text;
     this.caption.classList.add('is-visible');
@@ -82,113 +80,111 @@ export class SceneManager {
     this.caption.classList.remove('is-visible');
   }
 
-  // ---- فایر کردن گاز در محل ----
-  async eruptFart(atX, atY) {
-    // حباب مرکزی
-    this.fartCloud.style.left = `${atX}%`;
-    this.fartCloud.style.top = `${atY}%`;
+  async eruptFart(sceneX, sceneY) {
+    const vp = this.sceneToViewport(sceneX, sceneY);
+    this.fartCloud.style.left = `${sceneX}%`;
+    this.fartCloud.style.top = `${sceneY}%`;
     this.fartCloud.classList.remove('is-erupting');
-    // force reflow
     void this.fartCloud.offsetWidth;
     this.fartCloud.classList.add('is-erupting');
 
-    // ذرات و دود
-    this.emoji.puffs({ count: 10, x: atX, y: atY });
-    this.emoji.particles({ count: 16, x: atX, y: atY, color: '#b6ff3a' });
-
+    this.emoji.puffs({ count: 10, x: vp.x, y: vp.y });
+    this.emoji.particles({ count: 16, x: vp.x, y: vp.y, color: '#b6ff3a' });
     await wait(300);
   }
 
   // ============================================================
-  // حالت ۱: درون غرفه، درب بسته
+  // حالت ۱: داخل غرفه، درب بسته
   // ============================================================
   async applyState1() {
     this.resetStalls();
-    this.officeZone.classList.remove('is-visible');
+    this.office.classList.remove('is-active');
 
-    // اپراتور در غرفه
-    await this.operator.moveTo(ZONES.stall_bl.x, ZONES.stall_bl.y, { walking: true });
+    await this.operator.moveTo(POS.stall_bl.x, POS.stall_bl.y, { walking: true });
     this.operator.setState('sitting');
     this.occupyStall('bl');
     this.setDoor('bl', 'closed');
 
-    // ناظر در کوریدور
-    await this.observer.moveTo(ZONES.corridor_mid.x, ZONES.corridor_mid.y, { walking: true });
+    await this.observer.moveTo(POS.corridor_mid.x, POS.corridor_mid.y, { walking: true });
+    this.observer.setState('idle');
 
-    this.statusPill.textContent = 'STATE 01 — SAFE';
+    this.statusPill.textContent = 'حالت ۰۱ — امن';
     this.statusPill.classList.remove('danger');
   }
 
   // ============================================================
-  // حالت ۲: ورود به غرفه، در حال بستن درب
+  // حالت ۲: ورود به غرفه، درب نیمه‌باز
   // ============================================================
   async applyState2() {
     this.resetStalls();
-    this.officeZone.classList.remove('is-visible');
+    this.office.classList.remove('is-active');
 
-    // اپراتور داخل غرفه، درب نیمه‌باز
-    await this.operator.moveTo(ZONES.stall_bl.x, ZONES.stall_bl.y, { walking: true });
+    await this.operator.moveTo(POS.stall_bl.x, POS.stall_bl.y, { walking: true });
     this.operator.setState('sitting');
     this.occupyStall('bl');
-    this.setDoor('bl', 'open');
+    this.setDoor('bl', 'closing');
 
-    // ناظر در کوریدور
-    await this.observer.moveTo(ZONES.corridor_mid.x, ZONES.corridor_mid.y, { walking: true });
+    await this.observer.moveTo(POS.corridor_mid.x, POS.corridor_mid.y, { walking: true });
+    this.observer.setState('idle');
 
-    this.statusPill.textContent = 'STATE 02 — PRACTICALLY SAME';
+    this.statusPill.textContent = 'حالت ۰۲ — تقریباً همون';
     this.statusPill.classList.remove('danger');
   }
 
   // ============================================================
-  // حالت ۳: در مسیر غرفه، در کوریدور
+  // حالت ۳: توی هال، به سمت غرفه
   // ============================================================
   async applyState3() {
     this.resetStalls();
-    this.officeZone.classList.remove('is-visible');
+    this.office.classList.remove('is-active');
 
-    // اپراتور در کوریدور در حال حرکت به سمت غرفه
-    await this.operator.moveTo(ZONES.corridor_upper.x, ZONES.corridor_upper.y, { walking: true });
-    this.operator.setState('idle');
+    await this.operator.moveTo(POS.corridor_near.x, POS.corridor_near.y, { walking: true });
+    this.operator.setState('walking');
+
     this.setDoor('bl', 'open');
 
-    // ناظر در کوریدور
-    await this.observer.moveTo(ZONES.corridor_lower.x, ZONES.corridor_lower.y, { walking: true });
+    await this.observer.moveTo(POS.corridor_lower.x, POS.corridor_lower.y, { walking: true });
+    this.observer.setState('idle');
 
-    this.statusPill.textContent = 'STATE 03 — DIRECTIONAL INTENT';
+    this.statusPill.textContent = 'حالت ۰۳ — مسیر معلومه';
     this.statusPill.classList.remove('danger');
   }
 
   // ============================================================
-  // حالت ۴: در مسیر سرویس، در محیط اداری
+  // حالت ۴: توی اتاق، به سمت دستشویی
   // ============================================================
   async applyState4() {
     this.resetStalls();
-    this.officeZone.classList.add('is-visible');
+    this.office.classList.add('is-active');
 
-    // اپراتور در محیط اداری، در حال حرکت به سمت سرویس
-    await this.operator.moveTo(ZONES.office_left.x, ZONES.office_left.y, { walking: true });
-    this.operator.setState('idle');
+    await this.operator.moveTo(POS.office_left.x, POS.office_left.y, { walking: true });
+    this.operator.setState('walking');
 
-    // ناظر در محیط اداری
-    await this.observer.moveTo(ZONES.office_mid.x, ZONES.office_mid.y, { walking: true });
+    await this.observer.moveTo(POS.office_right.x, POS.office_right.y, { walking: true });
+    this.observer.setState('idle');
 
     this.setDoor('bl', 'open');
-    this.statusPill.textContent = 'STATE 04 — DIRECTIONAL INTENT (OFFICE)';
+
+    this.statusPill.textContent = 'حالت ۰۴ — نیت معلومه';
     this.statusPill.classList.remove('danger');
   }
 
   // ============================================================
-  // اجرای حالت مشخص با ترنزیشن
+  // جابه‌جایی بین حالت‌ها
   // ============================================================
-  async goToState(n, { triggerTransition = true } = {}) {
+  async goToState(n) {
     if (this.busy) return;
     this.busy = true;
-    const prev = this.currentState;
-    this.currentState = n;
 
-    if (triggerTransition && prev !== n) {
-      await this.glitch.trigger({ intensity: 'med', duration: 500 });
-    }
+    // گلیچ کوتاه روی کل صفحه
+    await this.glitch.trigger({ intensity: 'med', duration: 400 });
+
+    // گلیچ روی فریم صحنه
+    this.glitch.glitchViewport(this.viewport);
+
+    // انفجار ایموجی از مرکز
+    this.emoji.bigBurst('transition', { count: 12 });
+    this.emoji.shockwave(50, 50, '#b6ff3a');
 
     switch (n) {
       case 1: await this.applyState1(); break;
@@ -197,45 +193,51 @@ export class SceneManager {
       case 4: await this.applyState4(); break;
     }
 
+    this.currentState = n;
     this.onStateChange?.(n);
     this.busy = false;
   }
 
   // ============================================================
-  // تریگر دستی گوزیدن (دکمهٔ «اجرای عمل»)
+  // دکمهٔ «اجرای عمل»
   // ============================================================
   async triggerFart() {
     if (this.busy) return;
     this.busy = true;
 
-    // مختصات اپراتور فعلی
     const x = this.operator.x;
     const y = this.operator.y;
+    const vp = this.sceneToViewport(x, y);
 
+    // انیمیشن گوز
     await this.operator.fart();
     await this.eruptFart(x, y);
 
-    // اگر حالت ۴ نیست، ناظر فقط گوش می‌دهد
-    if (this.currentState !== 4) {
-      this.observer.listen();
-    } else {
-      // در حالت ۴، از حرکت ناظر نیت را استنباط می‌کند
-      this.observer.listen();
-    }
+    // ناظر گوش می‌دهد
+    this.observer.listen();
 
     // بسته به حالت، انفجار ایموجی متفاوت
-    if (this.currentState === 1) {
-      this.emoji.burstSet('safe', { count: 4, center: { x, y }, spread: 8 });
-      await this.showCaption('در فضای مختص، صدای بلند هم مسئله نیست.');
-    } else if (this.currentState === 2) {
-      this.emoji.burstSet('entering', { count: 5, center: { x, y }, spread: 10 });
-      await this.showCaption('نیت سرویس‌محور، نقص درب را جبران می‌کند.');
-    } else if (this.currentState === 3) {
-      this.emoji.burstSet('corridor', { count: 5, center: { x, y }, spread: 10 });
-      await this.showCaption('مسیرِ قابل استنباط = مشروعیت.');
-    } else if (this.currentState === 4) {
-      this.emoji.burstSet('office', { count: 5, center: { x, y }, spread: 10 });
-      await this.showCaption('در محیط اداری، نیت از حرکت استنباط می‌شود.');
+    const setMap = { 1: 'state1', 2: 'state2', 3: 'state3', 4: 'state4' };
+    const captionMap = {
+      1: 'داخل غرفه، درب بسته. صداش میاد، ولی هیچی نمی‌شه.',
+      2: 'درب نیمه‌باز، ولی نیتش معلومه. بازم هیچی نمی‌شه.',
+      3: 'توی هال، ولی داره می‌ره غرفه. مسیرش معلومه.',
+      4: 'توی اتاق، ولی داره می‌ره دستشویی. نیتش معلومه.',
+    };
+
+    this.emoji.burstSet(setMap[this.currentState] || 'state1', {
+      count: 6, center: { x: vp.x, y: vp.y }, spread: 12,
+    });
+
+    await this.showCaption(captionMap[this.currentState] || '');
+
+    // در حالت ۴ هشدار آشوب هم نشون بده
+    if (this.currentState === 4) {
+      setTimeout(() => {
+        this.emoji.burstSet('chaos', {
+          count: 4, center: { x: vp.x, y: vp.y }, spread: 20,
+        });
+      }, 600);
     }
 
     this.busy = false;

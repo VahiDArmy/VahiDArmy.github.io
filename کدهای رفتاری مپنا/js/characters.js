@@ -1,7 +1,3 @@
-// ============================================================================
-// characters.js — شخصیت‌های CSS-only
-// ============================================================================
-
 import { el, wait } from './utils.js';
 
 export class Character {
@@ -11,7 +7,6 @@ export class Character {
     this.name = name;
     this.x = x;
     this.y = y;
-    this.state = 'idle';
     this.el = this.build();
   }
 
@@ -22,7 +17,6 @@ export class Character {
     });
 
     const nameTag = el('div', { class: 'char-name' }, this.name || this.role);
-
     const head = el('div', { class: 'char-head' });
     const body = el('div', { class: 'char-body' });
     const legs = el('div', { class: 'char-legs' },
@@ -40,19 +34,10 @@ export class Character {
     return root;
   }
 
-  mount(parent) {
-    parent.appendChild(this.el);
-    return this;
-  }
-
-  unmount() {
-    this.el.remove();
-  }
+  mount(parent) { parent.appendChild(this.el); return this; }
 
   async moveTo(x, y, { walking = true, duration = 700 } = {}) {
-    if (walking) {
-      this.el.classList.add('is-walking');
-    }
+    if (walking) this.el.classList.add('is-walking');
     this.x = x;
     this.y = y;
     this.el.style.left = `${x}%`;
@@ -62,18 +47,11 @@ export class Character {
   }
 
   setState(state) {
-    this.state = state;
     this.el.classList.remove(
-      'is-walking', 'is-sitting', 'is-farting',
-      'is-listening', 'is-shocked',
+      'is-walking', 'is-sitting', 'is-farting', 'is-listening', 'is-shocked',
     );
-    switch (state) {
-      case 'walking':  this.el.classList.add('is-walking'); break;
-      case 'sitting':  this.el.classList.add('is-sitting'); break;
-      case 'farting':  this.el.classList.add('is-farting'); break;
-      case 'listening': this.el.classList.add('is-listening'); break;
-      case 'shocked':  this.el.classList.add('is-shocked'); break;
-    }
+    if (state === 'idle') return;
+    this.el.classList.add(`is-${state}`);
   }
 
   async fart() {

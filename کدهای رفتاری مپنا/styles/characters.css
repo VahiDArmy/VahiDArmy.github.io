@@ -1,5 +1,5 @@
 /* ==========================================================================
-   CHARACTERS — شخصیت‌های CSS-only با انیمیشن‌های بانمک
+   CHARACTERS — شخصیت‌های CSS-only
    ========================================================================== */
 
 .character {
@@ -7,77 +7,61 @@
   width: 36px;
   height: 56px;
   transform: translate(-50%, -50%);
-  transition:
-    left 700ms var(--ease-in-out),
-    top 700ms var(--ease-in-out),
-    transform 400ms var(--ease-spring);
+  transition: left 700ms ease-in-out, top 700ms ease-in-out;
   z-index: 31;
-  will-change: left, top, transform;
+  will-change: left, top;
 }
 
 .character.is-operator { z-index: 32; }
-.character.is-observer { z-index: 31; }
 
 .char-head {
   position: absolute;
-  top: 0;
-  left: 50%;
-  width: 22px;
-  height: 22px;
+  top: 0; left: 50%;
+  width: 22px; height: 22px;
   transform: translateX(-50%);
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #ffe2b8, #e8b088);
-  box-shadow:
-    inset -2px -2px 3px rgba(0, 0, 0, 0.15),
-    0 0 0 2px rgba(0, 0, 0, 0.25);
+  box-shadow: inset -2px -2px 3px rgba(0,0,0,0.15),
+              0 0 0 2px rgba(0,0,0,0.25);
   animation: headBob 2.2s ease-in-out infinite;
 }
 
+/* چشم‌های ساده */
+.char-head::before {
+  content: "";
+  position: absolute;
+  top: 9px; left: 6px;
+  width: 3px; height: 3px;
+  border-radius: 50%;
+  background: #2a1a10;
+  box-shadow: 6px 0 0 #2a1a10;
+}
+
 @keyframes headBob {
-  0%, 100% { transform: translateX(-50%) translateY(0) rotate(0deg); }
+  0%, 100% { transform: translateX(-50%) translateY(0) rotate(0); }
   50%      { transform: translateX(-50%) translateY(-2px) rotate(2deg); }
 }
 
 .char-body {
   position: absolute;
-  top: 20px;
-  left: 50%;
-  width: 26px;
-  height: 28px;
+  top: 20px; left: 50%;
+  width: 26px; height: 28px;
   transform: translateX(-50%);
   background: linear-gradient(180deg, var(--char-color, #38e8ff), var(--char-color-dark, #1a8aa0));
   border-radius: 8px 8px 4px 4px;
-  box-shadow:
-    inset -2px 0 3px rgba(0, 0, 0, 0.2),
-    0 4px 8px rgba(0, 0, 0, 0.35);
+  box-shadow: inset -2px 0 3px rgba(0,0,0,0.2),
+              0 4px 8px rgba(0,0,0,0.35);
 }
-
-.char-body::before,
-.char-body::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  width: 4px;
-  height: 14px;
-  background: var(--char-color-dark, #1a8aa0);
-  border-radius: 2px;
-}
-
-.char-body::before { left: -3px; transform: rotate(6deg); }
-.char-body::after  { right: -3px; transform: rotate(-6deg); }
 
 .char-legs {
   position: absolute;
-  bottom: 0;
-  left: 50%;
+  bottom: 0; left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  gap: 4px;
+  display: flex; gap: 4px;
 }
 
 .char-leg {
-  width: 8px;
-  height: 10px;
+  width: 8px; height: 10px;
   background: #1b1b28;
   border-radius: 2px 2px 3px 3px;
   transform-origin: top center;
@@ -106,31 +90,29 @@
   --char-color-dark: #1a8aa0;
 }
 
-/* نام‌گذاری */
+/* نام */
 .char-name {
   position: absolute;
-  top: -22px;
-  left: 50%;
+  top: -22px; left: 50%;
   transform: translateX(-50%);
   font-family: var(--font-mono);
   font-size: 9px;
-  letter-spacing: 0.1em;
-  color: var(--ink-2);
+  letter-spacing: 0.05em;
   white-space: nowrap;
   padding: 2px 6px;
-  background: rgba(7, 7, 10, 0.75);
+  background: rgba(7,7,10,0.85);
   border-radius: 4px;
   border: 1px solid var(--line);
 }
 
-.character.is-operator .char-name { color: var(--accent); border-color: rgba(182, 255, 58, 0.4); }
-.character.is-observer .char-name { color: var(--accent-3); border-color: rgba(56, 232, 255, 0.4); }
+.character.is-operator .char-name { color: var(--accent); border-color: rgba(182,255,58,0.4); }
+.character.is-observer .char-name { color: var(--accent-3); border-color: rgba(56,232,255,0.4); }
 
 /* حالت راه رفتن */
 .character.is-walking .char-leg.left  { animation: walkL 0.5s ease-in-out infinite; }
 .character.is-walking .char-leg.right { animation: walkR 0.5s ease-in-out infinite; }
-.character.is-walking .char-head { animation: headBob 0.5s ease-in-out infinite; }
-.character.is-walking { animation: bodyBounce 0.5s ease-in-out infinite; }
+.character.is-walking .char-head      { animation: headBob 0.5s ease-in-out infinite; }
+.character.is-walking                 { animation: bodyBounce 0.5s ease-in-out infinite; }
 
 @keyframes walkL {
   0%, 100% { transform: rotate(-25deg) translateY(0); }
@@ -145,36 +127,25 @@
   50%      { transform: translate(-50%, -50%) translateY(-3px); }
 }
 
-/* حالت نشستن (در غرفه) */
-.character.is-sitting {
-  height: 42px;
-}
-
-.character.is-sitting .char-body {
-  height: 20px;
-  border-radius: 8px 8px 6px 6px;
-}
-
+/* نشستن */
+.character.is-sitting { height: 42px; }
+.character.is-sitting .char-body { height: 20px; border-radius: 8px 8px 6px 6px; }
 .character.is-sitting .char-legs {
   transform: translateX(-50%) translateY(2px) scaleY(0.4);
 }
 
-/* حالت گوز زدن */
-.character.is-farting {
-  animation: fartJolt 0.5s var(--ease-spring);
-}
+/* گوز زدن */
+.character.is-farting { animation: fartJolt 0.5s var(--ease-spring); }
 
 @keyframes fartJolt {
-  0% { transform: translate(-50%, -50%) scale(1); }
-  30% { transform: translate(-50%, -50%) scale(1.15, 0.85) rotate(-3deg); }
-  60% { transform: translate(-50%, -50%) scale(0.95, 1.08) rotate(2deg); }
+  0%   { transform: translate(-50%, -50%) scale(1); }
+  30%  { transform: translate(-50%, -50%) scale(1.15, 0.85) rotate(-3deg); }
+  60%  { transform: translate(-50%, -50%) scale(0.95, 1.08) rotate(2deg); }
   100% { transform: translate(-50%, -50%) scale(1) rotate(0); }
 }
 
-/* حالت شنیدن (ناظر) */
-.character.is-listening .char-head {
-  animation: headTilt 1.4s ease-in-out infinite;
-}
+/* شنیدن */
+.character.is-listening .char-head { animation: headTilt 1.4s ease-in-out infinite; }
 
 @keyframes headTilt {
   0%, 100% { transform: translateX(-50%) rotate(0deg); }
@@ -182,40 +153,35 @@
   60%      { transform: translateX(-50%) rotate(8deg); }
 }
 
-/* حالت شوک (ناظر در حالت آشوب) */
-.character.is-shocked {
-  animation: shockShake 0.15s ease-in-out 8;
-}
+/* شوکه */
+.character.is-shocked { animation: shockShake 0.15s ease-in-out 8; }
 
 @keyframes shockShake {
   0%, 100% { transform: translate(-50%, -50%) translateX(0); }
   50%      { transform: translate(-50%, -50%) translateX(4px); }
 }
 
-.character.is-shocked .char-head::before,
 .character.is-shocked .char-head::after {
   content: "!";
   position: absolute;
-  font-size: 20px;
+  top: -16px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 22px;
   font-weight: 900;
   color: var(--danger);
   animation: exclPop 0.4s var(--ease-spring) infinite alternate;
 }
 
-.character.is-shocked .char-head::before { top: -14px; left: -6px; }
-.character.is-shocked .char-head::after  { top: -14px; right: -6px; animation-delay: 0.1s; }
-
 @keyframes exclPop {
-  0% { transform: scale(0.8) rotate(-8deg); }
-  100% { transform: scale(1.2) rotate(8deg); }
+  0%   { transform: translateX(-50%) scale(0.8) rotate(-8deg); }
+  100% { transform: translateX(-50%) scale(1.2) rotate(8deg); }
 }
 
 /* حباب گوز روی شخصیت */
 .char-fart-bubble {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  font-size: 16px;
+  top: -8px; right: -8px;
+  font-size: 18px;
   opacity: 0;
   pointer-events: none;
 }
@@ -225,7 +191,7 @@
 }
 
 @keyframes bubbleRise {
-  0% { opacity: 0; transform: scale(0.3) translateY(0); }
-  20% { opacity: 1; transform: scale(1.1) translateY(-8px); }
+  0%   { opacity: 0; transform: scale(0.3) translateY(0); }
+  20%  { opacity: 1; transform: scale(1.1) translateY(-8px); }
   100% { opacity: 0; transform: scale(1.8) translateY(-32px); }
 }

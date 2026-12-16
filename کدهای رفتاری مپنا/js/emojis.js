@@ -1,25 +1,17 @@
-// ============================================================================
-// emojis.js — Emoji burst system
-// ============================================================================
-
 import { qs, rand, randInt, pick, wait } from './utils.js';
 
-const EMOJI_SETS = {
-  safe:      ['💨', '😌', '✅', '🙂', '👍'],
-  entering:  ['💨', '🙉', '😐', '🚪', '💨'],
-  corridor:  ['💨', '🚶', '😶', '→', '💨'],
-  office:    ['💨', '🚶', '🤔', '📋', '💨'],
-  danger:    ['💀', '👿', '👹', '💨', '⚠️'],
-  chaos:     ['💀', '👿', '👹', '💨', '🙉', '💥', '🔥', '☠️'],
+const SETS = {
   transition: ['💀', '👿', '👹', '💨', '🙉'],
+  state1: ['💨', '✅', '😌', '👍'],
+  state2: ['💨', '🙉', '🚪', '😐'],
+  state3: ['💨', '🚶', '🧭', '😶'],
+  state4: ['💨', '🚶', '👀', '📋'],
+  chaos: ['💀', '👿', '👹', '💨', '🙉', '💥', '🔥', '☠️'],
 };
 
-const KIND_MAP = {
-  '💀': 'skull',
-  '👿': 'demon',
-  '👹': 'ogre',
-  '💨': 'fart',
-  '🙉': 'cover',
+const KIND = {
+  '💀': 'skull', '👿': 'demon', '👹': 'ogre',
+  '💨': 'fart', '🙉': 'cover',
 };
 
 export class EmojiManager {
@@ -27,14 +19,9 @@ export class EmojiManager {
     this.layer = qs('#emoji-layer');
   }
 
-  kindOf(emoji) {
-    return KIND_MAP[emoji] || 'fart';
-  }
+  kindOf(e) { return KIND[e] || 'fart'; }
 
-  /**
-   * پرتاب یک ایموجی بزرگ که بالا می‌رود و محو می‌شود
-   */
-  spawnBurst(emoji, { x, y, size, animation = 'rise', duration = 1600 } = {}) {
+  spawn(emoji, { x, y, size, animation = 'rise', duration = 1600 } = {}) {
     const node = document.createElement('div');
     node.className = `emoji-burst kind-${this.kindOf(emoji)}`;
     node.textContent = emoji;
@@ -50,58 +37,38 @@ export class EmojiManager {
     setTimeout(() => node.remove(), duration + 100);
   }
 
-  /**
-   * پرتاب چند ایموجی به‌صورت هم‌زمان از یک ست
-   */
   burstSet(setName, { count = 6, center = null, spread = 40, duration = 1600 } = {}) {
-    const set = EMOJI_SETS[setName] || EMOJI_SETS.danger;
+    const set = SETS[setName] || SETS.transition;
     for (let i = 0; i < count; i++) {
       const emoji = pick(set);
-      const x = center
-        ? center.x + rand(-spread, spread)
-        : rand(10, 90);
-      const y = center
-        ? center.y + rand(-spread / 2, spread / 2)
-        : rand(45, 85);
+      const x = center ? center.x + rand(-spread, spread) : rand(10, 90);
+      const y = center ? center.y + rand(-spread / 2, spread / 2) : rand(45, 85);
       const delay = i * randInt(40, 100);
       const size = randInt(70, 180);
       setTimeout(() => {
-        this.spawnBurst(emoji, {
+        this.spawn(emoji, {
           x, y, size, duration,
-          animation: Math.random() > 0.7 ? 'explode' : 'rise',
+          animation: Math.random() > 0.6 ? 'explode' : 'rise',
         });
       }, delay);
     }
   }
 
-  /**
-   * انفجار بزرگ از مرکز صفحه (برای ترنزیشن‌ها)
-   */
   bigBurst(setName = 'transition', { count = 14 } = {}) {
-    const set = EMOJI_SETS[setName] || EMOJI_SETS.transition;
-    const cx = 50;
-    const cy = 50;
+    const set = SETS[setName] || SETS.transition;
     for (let i = 0; i < count; i++) {
       const emoji = pick(set);
       const angle = (i / count) * Math.PI * 2;
       const radius = randInt(8, 22);
-      const x = cx + Math.cos(angle) * radius;
-      const y = cy + Math.sin(angle) * radius;
+      const x = 50 + Math.cos(angle) * radius;
+      const y = 50 + Math.sin(angle) * radius;
       const size = randInt(90, 200);
-      const delay = i * 30;
       setTimeout(() => {
-        this.spawnBurst(emoji, {
-          x, y, size,
-          duration: 1800,
-          animation: 'explode',
-        });
-      }, delay);
+        this.spawn(emoji, { x, y, size, duration: 1800, animation: 'explode' });
+      }, i * 30);
     }
   }
 
-  /**
-   * ذرات کوچک درخشنده
-   */
   particles({ count = 24, x, y, color = '#b6ff3a' } = {}) {
     const cx = x ?? rand(20, 80);
     const cy = y ?? rand(30, 70);
@@ -122,9 +89,6 @@ export class EmojiManager {
     }
   }
 
-  /**
-   * موج ضربه
-   */
   shockwave(x, y, color = '#b6ff3a') {
     const w = document.createElement('div');
     w.className = 'shockwave';
@@ -137,9 +101,6 @@ export class EmojiManager {
     setTimeout(() => w.remove(), 1000);
   }
 
-  /**
-   * دود / باد
-   */
   puffs({ count = 8, x, y } = {}) {
     const cx = x ?? 50;
     const cy = y ?? 50;
@@ -156,28 +117,6 @@ export class EmojiManager {
     }
   }
 
-  /**
-   * ستاره‌های کوچک درخشان
-   */
-  sparkles({ count = 10, x, y, emoji = '✨' } = {}) {
-    const cx = x ?? 50;
-    const cy = y ?? 50;
-    for (let i = 0; i < count; i++) {
-      const s = document.createElement('div');
-      s.className = 'sparkle';
-      s.textContent = emoji;
-      s.style.left = `${cx + rand(-10, 10)}%`;
-      s.style.top = `${cy + rand(-10, 10)}%`;
-      s.style.fontSize = `${rand(14, 32)}px`;
-      s.style.animationDelay = `${i * 40}ms`;
-      this.layer.appendChild(s);
-      setTimeout(() => s.remove(), 1400);
-    }
-  }
-
-  /**
-   * کاغذ رنگی
-   */
   confetti({ count = 40, colors = ['#b6ff3a', '#ff2e88', '#38e8ff', '#ffb020'] } = {}) {
     for (let i = 0; i < count; i++) {
       const c = document.createElement('div');
