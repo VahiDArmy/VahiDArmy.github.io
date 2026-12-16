@@ -10,7 +10,7 @@ const POS = {
   hall_lower:    { x: 82, y: 58 },
   office_left:   { x: 24, y: 85 },
   office_right:  { x: 68, y: 85 },
-  office_desk:   { x: 46, y: 84 },
+  office_desk:   { x: 46, y: 85 },
 };
 
 export class SceneManager {
@@ -41,6 +41,7 @@ export class SceneManager {
 
     this.currentState = 0;
     this.busy = false;
+    this.captionTimer = null;
   }
 
   resetScene() {
@@ -65,13 +66,16 @@ export class SceneManager {
   }
 
   async showCaption(text, dur = 2000) {
+    if (this.captionTimer) {
+      clearTimeout(this.captionTimer);
+      this.captionTimer = null;
+    }
     this.caption.textContent = text;
     this.caption.classList.add('is-visible');
     await wait(dur);
     this.caption.classList.remove('is-visible');
   }
 
-  // ماده ۱: داخل غرفه، درب بسته
   async applyState1() {
     this.resetScene();
 
@@ -87,14 +91,12 @@ export class SceneManager {
     this.statusPill.classList.remove('danger');
   }
 
-  // ماده ۲: ورود به غرفه، درب همچنان بسته است
   async applyState2() {
     this.resetScene();
 
     await this.operator.moveTo(POS.stall3_inside.x, POS.stall3_inside.y, { walking: true });
     this.operator.setState('sitting');
     this.occupyStall('bl');
-    // درب باز نیست؛ همچنان بسته است
     this.setDoor('bl', 'closed');
 
     await this.observer.moveTo(POS.hall_mid.x, POS.hall_mid.y, { walking: false });
@@ -104,7 +106,6 @@ export class SceneManager {
     this.statusPill.classList.remove('danger');
   }
 
-  // ماده ۳: توی هال، به سمت غرفه
   async applyState3() {
     this.resetScene();
     this.setDoor('bl', 'open');
@@ -119,7 +120,6 @@ export class SceneManager {
     this.statusPill.classList.remove('danger');
   }
 
-  // ماده ۴: توی اتاق، به سمت دستشویی
   async applyState4() {
     this.resetScene();
     this.office.classList.add('is-active');
@@ -138,116 +138,133 @@ export class SceneManager {
   async goToState(n, { withGlitch = true } = {}) {
     if (this.busy) return;
     this.busy = true;
+    try {
+      if (withGlitch) {
+        this.glitch.glitchViewport(this.viewport);
+        await wait(260);
+      }
 
-    if (withGlitch) {
-      this.glitch.glitchViewport(this.viewport);
-      await wait(260);
+      switch (n) {
+        case 1: await this.applyState1(); break;
+        case 2: await this.applyState2(); break;
+        case 3: await this.applyState3(); break;
+        case 4: await this.applyState4(); break;
+      }
+
+      this.currentState = n;
+      this.onStateChange?.(n);
+    } finally {
+      this.busy = false;
     }
-
-    switch (n) {
-      case 1: await this.applyState1(); break;
-      case 2: await this.applyState2(); break;
-      case 3: await this.applyState3(); break;
-      case 4: await this.applyState4(); break;
-    }
-
-    this.currentState = n;
-    this.onStateChange?.(n);
-    this.busy = false;
   }
 
   async triggerFart() {
     if (this.busy) return;
     this.busy = true;
 
-    const n = this.currentState;
-    const op = this.operator;
-    const ob = this.observer;
+    try {
+      const n = this.currentState;
+      const op = this.operator;
+      const ob = this.observer;
 
-    await op.fart();
+      await op.fart();
 
-    if (n === 1) {
-      this.fx.fartAt(POS.stall3_inside.x, POS.stall3_inside.y - 2, { intensity: 0.85 });
-      const stall = qs('.stall[data-stall="bl"]');
-      if (stall) {
-        stall.classList.add('is-farting');
-        setTimeout(() => stall.classList.remove('is-farting'), 450);
+      if (n === 1) {
+        this.fx.fartAt(POS.stall3_inside.x, POS.stall3_inside.y - 2, { intensity: 0.85 });
+        const stall = qs('.stall[data-stall="bl"]');
+        if (stall) {
+          stall.classList.add('is-farting');
+          setTimeout(() => stall.classList.remove('is-farting'), 450);
+        }
+        ob.listen();
+        this.fx.observerReact(ob.x, ob.y, '🙉');
+        await this.showCaption('ماده ۰۱ — صداش میاد، ولی درب بسته‌ست. هیچی نمی‌شه.');
       }
-      ob.listen();
-      this.fx.observerReact(ob.x, ob.y, '🙉');
-      await this.showCaption('ماده ۰۱ — صداش میاد، ولی درب بسته‌ست. هیچی نمی‌شه.');
-    }
 
-    else if (n === 2) {
-      // درب همچنان بسته است
-      this.setDoor('bl', 'closed');
-      this.fx.fartAt(POS.stall3_inside.x, POS.stall3_inside.y - 2, { intensity: 0.95 });
-      ob.listen();
-      this.fx.observerReact(ob.x, ob.y, '👂');
-      await this.showCaption('ماده ۰۲ — درب بسته‌ست و نیتش معلومه. اوکیه.');
-    }
+      else if (n === 2) {
+        this.setDoor('bl', 'closed');
+        this.fx.fartAt(POS.stall3_inside.x, POS.stall3_inside.y - 2, { intensity: 0.95 });
+        ob.listen();
+        this.fx.observerReact(ob.x, ob.y, '👂');
+        await this.showCaption('ماده ۰۲ — درب بسته‌ست و نیتش معلومه. اوکیه.');
+      }
 
-    else if (n === 3) {
-      this.fx.path(
-        { x: op.x, y: op.y },
-        { x: POS.stall3_door.x, y: POS.stall3_door.y }
-      );
-      this.fx.fartAt(op.x - 1.5, op.y + 1, { intensity: 1 });
-      ob.listen();
-      this.fx.observerReact(ob.x, ob.y, '👀');
-      await this.showCaption('ماده ۰۳ — وسط هال، ولی مسیرش به سمت غرفه‌ست. اوکیه.');
-    }
+      else if (n === 3) {
+        this.fx.path(
+          { x: op.x, y: op.y },
+          { x: POS.stall3_door.x, y: POS.stall3_door.y }
+        );
+        this.fx.fartAt(op.x - 1.5, op.y + 1, { intensity: 1 });
+        ob.listen();
+        this.fx.observerReact(ob.x, ob.y, '👀');
+        await this.showCaption('ماده ۰۳ — وسط هال، ولی مسیرش به سمت غرفه‌ست. اوکیه.');
+      }
 
-    else if (n === 4) {
-      this.fx.path(
-        { x: op.x, y: op.y },
-        { x: 76, y: 60 }
-      );
-      this.fx.fartAt(op.x + 1.5, op.y - 1, { intensity: 1 });
-      ob.listen();
-      this.fx.observerReact(ob.x, ob.y, '👀');
-      await this.showCaption('ماده ۰۴ — بلند شده بره دستشویی. نیتش از حرکتش معلومه.');
+      else if (n === 4) {
+        this.fx.path(
+          { x: op.x, y: op.y },
+          { x: 76, y: 60 }
+        );
+        this.fx.fartAt(op.x + 1.5, op.y - 1, { intensity: 1 });
+        ob.listen();
+        this.fx.observerReact(ob.x, ob.y, '👀');
+        await this.showCaption('ماده ۰۴ — بلند شده بره دستشویی. نیتش از حرکتش معلومه.');
+      }
+    } finally {
+      this.busy = false;
     }
-
-    this.busy = false;
   }
 
   async triggerChaos() {
     if (this.busy) return;
-    this.busy = true;
 
+    // اگر در ماده ۴ نیستیم، اول با goToState برو به ماده ۴ (بدون قفل بودن busy)
     if (this.currentState !== 4) {
       await this.goToState(4);
-      await wait(300);
+      await wait(200);
     }
 
-    const op = this.operator;
-    const ob = this.observer;
+    if (this.busy) return;
+    this.busy = true;
 
-    await op.moveTo(POS.office_desk.x, POS.office_desk.y, { walking: true });
-    op.setState('sitting');
+    try {
+      const op = this.operator;
+      const ob = this.observer;
 
-    await op.fart();
-    this.fx.fartAt(op.x, op.y - 2, { intensity: 1.2 });
+      this.office.classList.add('is-active');
+      this.setDoor('bl', 'open');
 
-    ob.shock();
-    this.fx.observerReact(ob.x, ob.y, '🙉');
+      // عامل می‌ره پشت میز و می‌شینه
+      await op.moveTo(POS.office_desk.x, POS.office_desk.y, { walking: true });
+      op.setState('sitting');
+      await wait(150);
 
-    this.fx.chaosMark(op.x, op.y, '👿', 'بدون نیت');
-    setTimeout(() => {
-      this.fx.chaosMark(op.x, op.y - 1, '👹', 'عادی‌سازی');
-    }, 350);
-    setTimeout(() => {
-      this.fx.chaosMark(op.x, op.y - 2, '💀', 'CHAOS');
-    }, 700);
+      // گوز در حالت نشسته بدون نیت
+      await op.fart();
+      op.setState('sitting'); // بعد از گوز همچنان نشسته بمونه
 
-    await this.glitch.chaosGlitch(this.viewport);
+      this.fx.fartAt(op.x, op.y - 2, { intensity: 1.25 });
 
-    this.statusPill.textContent = 'آشوب — بدون نیت';
-    this.statusPill.classList.add('danger');
+      // ناظر شوکه می‌شه
+      ob.shock();
+      this.fx.observerReact(ob.x, ob.y, '🙉');
 
-    await this.showCaption('☠️ نشسته و بی‌نیت گوز زد — این دیگه عادی‌سازی و آشوبه!', 2600);
+      // سه نشانگر با فاصلهٔ مکانی و زمانی کاملاً جدا (نه روی هم و نه روی آدمک)
+      this.fx.chaosMark(op.x + 15, op.y - 12, '👿', 'بدون نیت');
+      setTimeout(() => {
+        this.fx.chaosMark(op.x - 15, op.y - 16, '👹', 'عادی‌سازی');
+      }, 700);
+      setTimeout(() => {
+        this.fx.chaosMark(op.x, op.y - 30, '💀', 'CHAOS');
+      }, 1400);
 
-    this.busy = false;
+      this.statusPill.textContent = 'آشوب — بدون نیت';
+      this.statusPill.classList.add('danger');
+
+      await this.glitch.chaosGlitch(this.viewport);
+      await this.showCaption('☠️ نشسته و بی‌نیت گوز زد — این دیگه عادی‌سازی و آشوبه!', 2800);
+    } finally {
+      this.busy = false;
+    }
   }
 }

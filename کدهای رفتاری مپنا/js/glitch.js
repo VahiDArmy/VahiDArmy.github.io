@@ -11,10 +11,13 @@ export class GlitchManager {
   async sweep({ duration = 420 } = {}) {
     if (this.busy) return;
     this.busy = true;
-    this.layer.classList.add('is-active');
-    await wait(duration);
-    this.layer.classList.remove('is-active');
-    this.busy = false;
+    try {
+      this.layer.classList.add('is-active');
+      await wait(duration);
+    } finally {
+      this.layer.classList.remove('is-active');
+      this.busy = false;
+    }
   }
 
   flash() {

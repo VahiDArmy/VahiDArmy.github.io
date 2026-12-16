@@ -66,7 +66,7 @@ export class EffectsManager {
     const wrap = document.createElement('div');
     wrap.className = 'fx-chaos-mark';
     wrap.style.left = `${x}%`;
-    wrap.style.top = `${y - 8}%`;
+    wrap.style.top = `${y}%`;
 
     const em = document.createElement('div');
     em.className = 'mark-emoji';
@@ -78,6 +78,6 @@ export class EffectsManager {
 
     wrap.append(em, lb);
     this.fxLayer.appendChild(wrap);
-    setTimeout(() => wrap.remove(), 2000);
+    setTimeout(() => wrap.remove(), 2100);
   }
 }

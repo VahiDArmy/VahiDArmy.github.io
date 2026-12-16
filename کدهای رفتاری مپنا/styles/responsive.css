@@ -134,8 +134,8 @@
 
   .fx-fart { font-size: 15px; }
   .fx-react { font-size: 12px; }
-  .fx-chaos-mark .mark-emoji { font-size: 20px; }
-  .fx-chaos-mark .mark-label { font-size: 7.5px; }
+  .fx-chaos-mark .mark-emoji { font-size: 19px; }
+  .fx-chaos-mark .mark-label { font-size: 7px; padding: 1px 5px; }
 
   .scene-caption {
     font-size: 10px;

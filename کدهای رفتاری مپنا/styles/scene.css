@@ -60,7 +60,6 @@
   color: var(--danger);
 }
 
-/* دکمهٔ اجرا در منتهاالیه نوار */
 .chrome-fart-btn {
   padding: 3px 9px;
   border-radius: 999px;
@@ -84,7 +83,6 @@
 
 .chrome-fart-btn:active { transform: scale(0.95); }
 
-/* Viewport */
 .scene-viewport {
   position: relative;
   width: 100%;
@@ -102,7 +100,6 @@
   inset: 0;
 }
 
-/* ---------- غرفه‌ها ---------- */
 .stall {
   position: absolute;
   border: 2px solid var(--line-strong);
@@ -178,7 +175,6 @@
   border-color: var(--accent);
 }
 
-/* ---------- درب غرفه ---------- */
 .stall-door {
   position: absolute;
   left: 50%;
@@ -218,7 +214,6 @@
   100% { width: 24px; background: var(--accent); }
 }
 
-/* ---------- راهروی میانی ---------- */
 .passage {
   position: absolute;
   left: 1%;
@@ -247,7 +242,6 @@
   white-space: nowrap;
 }
 
-/* ---------- هال / کوریدور ---------- */
 .corridor {
   position: absolute;
   left: 63.5%;
@@ -317,7 +311,6 @@
   50%      { transform: translateY(-50%) translateX(4px); opacity: 0.95; }
 }
 
-/* ---------- محیط اداری ---------- */
 .office {
   position: absolute;
   left: 0;
@@ -380,7 +373,6 @@
 .desk-2 { bottom: 16px; right: 40%; }
 .desk-3 { bottom: 16px; right: 66%; }
 
-/* ---------- لایهٔ افکت‌های مکانی ---------- */
 .scene-fx {
   position: absolute;
   inset: 0;
@@ -388,7 +380,6 @@
   z-index: 35;
 }
 
-/* ---------- کپشن کوتاه ---------- */
 .scene-caption {
   position: absolute;
   bottom: 10px;

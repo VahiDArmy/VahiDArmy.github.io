@@ -1,4 +1,4 @@
-import { qs, qsa, on, toPersianDigits, wait } from './utils.js';
+import { qs, qsa, on, toPersianDigits } from './utils.js';
 import { GlitchManager } from './glitch.js';
 import { EffectsManager } from './effects.js';
 import { SceneManager } from './scenes.js';
@@ -49,7 +49,7 @@ const META = {
       'عامل توی اتاق کارشه، بلند شده بره دستشویی. توی راه گوز می‌زنه. ' +
       'ناظر از حرکتش می‌فهمه کجا می‌ره. پس این هم اوکیه.',
     warning:
-      'اگه همین‌جا بشینه و بی‌دلیل گوز بزنه — بدون اینکه بلند شده باشه — ' +
+      'اگه همین‌جا بشینه و بی‌دلیل گوز بزنه — بدون اینکه بلنده شده باشه — ' +
       'اون دیگه عادی‌سازی و آشوبه. دکمهٔ «بدون نیت» پایین رو بزن تا ببینی.',
     quote: '«نیت باید تو حرکت دیده بشه، نه فقط تو دل.»',
     chaos: 20,
@@ -64,7 +64,10 @@ async function boot() {
   const scene = new SceneManager({
     glitchManager: glitch,
     effectsManager: effects,
-    onStateChange: (n) => updateInfoPanel(n),
+    onStateChange: (n) => {
+      syncTabs(n);
+      updateInfoPanel(n);
+    },
   });
 
   wireTabs(scene);
@@ -82,7 +85,6 @@ function wireTabs(scene) {
       if (scene.busy) return;
       const n = parseInt(tab.dataset.state, 10);
       if (!n || n === scene.currentState) return;
-      syncTabs(n);
       await scene.goToState(n);
     });
   });
@@ -106,14 +108,12 @@ function wireControls(scene) {
   on(btnPrev, 'click', async () => {
     if (scene.busy) return;
     const n = scene.currentState === 1 ? 4 : scene.currentState - 1;
-    syncTabs(n);
     await scene.goToState(n);
   });
 
   on(btnNext, 'click', async () => {
     if (scene.busy) return;
     const n = scene.currentState === 4 ? 1 : scene.currentState + 1;
-    syncTabs(n);
     await scene.goToState(n);
   });
 
@@ -195,6 +195,7 @@ function wireKeyboard(scene, effects) {
     const key = e.key.toLowerCase();
 
     if (key === 'g') {
+      if (scene.busy) return;
       const op = scene.operator;
       scene.operator.fart();
       effects.fartAt(op.x + (Math.random() - 0.5) * 3, op.y + 1, { intensity: 0.9 });
@@ -207,7 +208,6 @@ function wireKeyboard(scene, effects) {
       let n = scene.currentState + dir;
       if (n < 1) n = 4;
       if (n > 4) n = 1;
-      syncTabs(n);
       await scene.goToState(n);
     }
   });
