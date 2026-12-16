@@ -1,0 +1,171 @@
+/* ==========================================================================
+   PRINCIPLES — کارت‌های اصول
+   ========================================================================== */
+
+.principles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.principle-card {
+  position: relative;
+  padding: 28px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, var(--bg-2), var(--bg-1));
+  overflow: hidden;
+  transition:
+    transform var(--dur-med) var(--ease-spring),
+    border-color var(--dur-med) var(--ease-out),
+    box-shadow var(--dur-med) var(--ease-out);
+  cursor: pointer;
+  opacity: 0;
+  animation: fadeInUp 0.7s var(--ease-out) forwards;
+}
+
+.principle-card:nth-child(1) { animation-delay: 0.05s; }
+.principle-card:nth-child(2) { animation-delay: 0.15s; }
+.principle-card:nth-child(3) { animation-delay: 0.25s; }
+.principle-card:nth-child(4) { animation-delay: 0.35s; }
+.principle-card:nth-child(5) { animation-delay: 0.45s; }
+
+.principle-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--pc-accent, var(--accent)), transparent);
+  opacity: 0.8;
+  transition: opacity var(--dur-med);
+}
+
+.principle-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(182, 255, 58, 0.1), transparent 60%);
+  opacity: 0;
+  transition: opacity var(--dur-med);
+  pointer-events: none;
+}
+
+.principle-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--pc-accent, var(--accent));
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.5),
+    0 0 30px var(--pc-glow, rgba(182, 255, 58, 0.2));
+}
+
+.principle-card:hover::after { opacity: 1; }
+
+.principle-card[data-accent="cyan"] {
+  --pc-accent: var(--accent-3);
+  --pc-glow: rgba(56, 232, 255, 0.25);
+}
+.principle-card[data-accent="pink"] {
+  --pc-accent: var(--accent-2);
+  --pc-glow: rgba(255, 46, 136, 0.25);
+}
+.principle-card[data-accent="amber"] {
+  --pc-accent: var(--accent-4);
+  --pc-glow: rgba(255, 176, 32, 0.25);
+}
+.principle-card[data-accent="danger"] {
+  --pc-accent: var(--danger);
+  --pc-glow: rgba(255, 61, 61, 0.3);
+}
+
+.principle-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.principle-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--pc-accent, var(--accent));
+  opacity: 0.9;
+}
+
+.principle-emoji {
+  font-size: 30px;
+  line-height: 1;
+  filter: drop-shadow(0 0 10px var(--pc-accent, var(--accent)));
+}
+
+.principle-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink-0);
+  margin-bottom: 8px;
+  line-height: 1.35;
+}
+
+.principle-title-en {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+  text-transform: uppercase;
+}
+
+.principle-body {
+  font-size: 13.5px;
+  color: var(--ink-1);
+  line-height: 1.8;
+}
+
+.principle-formal {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  line-height: 1.6;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height var(--dur-med) var(--ease-out),
+              opacity var(--dur-med) var(--ease-out),
+              padding var(--dur-med) var(--ease-out);
+}
+
+.principle-card.is-expanded .principle-formal {
+  max-height: 300px;
+  opacity: 1;
+}
+
+.principle-formal strong {
+  color: var(--pc-accent, var(--accent));
+  font-weight: 700;
+}
+
+.principle-tag {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+}
+
+.principle-card[data-accent="danger"] .principle-tag {
+  background: rgba(255, 61, 61, 0.12);
+  border-color: rgba(255, 61, 61, 0.4);
+  color: var(--danger);
+}

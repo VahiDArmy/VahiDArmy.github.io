@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F.A.R.T. — Framework of Aligned Restroom Transitions</title>
+  <meta name="description" content="اصول بنیادین گوزیدن سازمانی — یک چارچوب مدیریتی برای بقای بشر در محیط اداری." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/layout.css" />
+  <link rel="stylesheet" href="styles/hero.css" />
+  <link rel="stylesheet" href="styles/scenes.css" />
+  <link rel="stylesheet" href="styles/characters.css" />
+  <link rel="stylesheet" href="styles/glitch.css" />
+  <link rel="stylesheet" href="styles/effects.css" />
+  <link rel="stylesheet" href="styles/animations.css" />
+  <link rel="stylesheet" href="styles/principles.css" />
+  <link rel="stylesheet" href="styles/transitions.css" />
+  <link rel="stylesheet" href="styles/responsive.css" />
+</head>
+<body>
+
+  <!-- لایه‌های افکت روی کل صفحه -->
+  <div class="fx-layer" id="scanlines" aria-hidden="true"></div>
+  <div class="fx-layer" id="noise" aria-hidden="true"></div>
+  <div class="fx-layer" id="vignette" aria-hidden="true"></div>
+  <div class="fx-layer" id="emoji-layer" aria-hidden="true"></div>
+  <div class="fx-layer" id="glitch-layer" aria-hidden="true"></div>
+  <div class="fx-layer" id="flash-layer" aria-hidden="true"></div>
+
+  <!-- هدر -->
+  <header class="site-header" id="site-header">
+    <div class="brand">
+      <span class="brand-mark glitch-text" data-text="F.A.R.T.">F.A.R.T.</span>
+      <span class="brand-sub">Framework of Aligned Restroom Transitions</span>
+    </div>
+    <nav class="site-nav">
+      <a href="#lab">آزمایشگاه</a>
+      <a href="#principles">اصول</a>
+      <a href="#chaos">منطقهٔ آشوب</a>
+    </nav>
+    <div class="header-badge">
+      <span class="badge-dot"></span>
+      <span>ISO 9001 — Certified</span>
+    </div>
+  </header>
+
+  <!-- هیرو -->
+  <section class="hero" id="hero">
+    <div class="hero-bg-grid" aria-hidden="true"></div>
+    <div class="hero-content">
+      <div class="hero-kicker glitch-text" data-text="RESTRICTED RESEARCH PAPER">RESTRICTED RESEARCH PAPER</div>
+      <h1 class="hero-title">
+        <span class="hero-title-line">اصول بنیادین</span>
+        <span class="hero-title-line glitch-text accent" data-text="گوزیدن سازمانی™">گوزیدن سازمانی™</span>
+      </h1>
+      <p class="hero-lede">
+        یک چارچوب مدیریتی — نیمه‌علمی، نیمه‌منطقی، تماماً ضروری — برای بقای انسان
+        در محیط‌های بستهٔ اداری. اینجا هیچ گوزی بی‌قانون نیست. و هیچ قانونی بی‌گوز.
+      </p>
+      <div class="hero-cta-row">
+        <a class="btn btn-primary" href="#lab">ورود به آزمایشگاه</a>
+        <a class="btn btn-ghost" href="#principles">مطالعهٔ اصول</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat">
+          <div class="stat-num" data-count="4">۰</div>
+          <div class="stat-label">حالت هنجاری</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" data-count="2">۰</div>
+          <div class="stat-label">فرد در هر سناریو</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" data-count="1">۰</div>
+          <div class="stat-label">تئوری واحد</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" data-count="0">۰</div>
+          <div class="stat-label">تحمل برای آشوب</div>
+        </div>
+      </div>
+    </div>
+    <div class="hero-scroll-hint">
+      <span>اسکرول کن</span>
+      <span class="scroll-arrow">▼</span>
+    </div>
+  </section>
+
+  <!-- آزمایشگاه -->
+  <section class="lab" id="lab">
+    <div class="section-head">
+      <div class="section-kicker glitch-text" data-text="EXPERIMENTAL LAB">EXPERIMENTAL LAB</div>
+      <h2 class="section-title">آزمایشگاه حالات هنجاری</h2>
+      <p class="section-desc">
+        چهار حالت. یک دستشویی. دو نفر. هیچ راه فراری نیست. روی هر حالت کلیک کن
+        تا در زمان و مکان جابه‌جا شوی و ببینی هنجار چطور نفس می‌کشد.
+      </p>
+    </div>
+
+    <div class="lab-stage">
+      <!-- دکمه‌های حالت -->
+      <div class="state-tabs" role="tablist" aria-label="حالت‌های هنجاری">
+        <button class="state-tab is-active" data-state="1" role="tab" aria-selected="true">
+          <span class="state-tab-num">۰۱</span>
+          <span class="state-tab-title">درون غرفه</span>
+          <span class="state-tab-sub">درب بسته</span>
+        </button>
+        <button class="state-tab" data-state="2" role="tab" aria-selected="false">
+          <span class="state-tab-num">۰۲</span>
+          <span class="state-tab-title">ورود به غرفه</span>
+          <span class="state-tab-sub">درب نیمه‌باز</span>
+        </button>
+        <button class="state-tab" data-state="3" role="tab" aria-selected="false">
+          <span class="state-tab-num">۰۳</span>
+          <span class="state-tab-title">در مسیر غرفه</span>
+          <span class="state-tab-sub">کوریدور</span>
+        </button>
+        <button class="state-tab" data-state="4" role="tab" aria-selected="false">
+          <span class="state-tab-num">۰۴</span>
+          <span class="state-tab-title">در مسیر سرویس</span>
+          <span class="state-tab-sub">محیط اداری</span>
+        </button>
+      </div>
+
+      <!-- صحنه -->
+      <div class="scene-wrap">
+        <div class="scene-frame">
+          <div class="scene-chrome">
+            <div class="chrome-dots">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="chrome-title">restroom_topology.exe</div>
+            <div class="chrome-actions">
+              <span class="chrome-pill" id="scene-status">STATE 01 — SAFE</span>
+            </div>
+          </div>
+
+          <div class="scene-viewport" id="scene-viewport">
+            <!-- لایهٔ دیاگرام دستشویی به‌صورت CSS -->
+            <div class="bathroom" id="bathroom">
+              <!-- ۴ غرفه -->
+              <div class="stall stall-tl" data-stall="tl">
+                <div class="stall-wall stall-wall-top"></div>
+                <div class="stall-wall stall-wall-left"></div>
+                <div class="stall-wall stall-wall-right"></div>
+                <div class="stall-wall stall-wall-bottom"></div>
+                <div class="stall-door" data-door="tl"></div>
+                <div class="stall-label">غرفهٔ ۱</div>
+                <div class="stall-poo" data-poo="tl">🚽</div>
+              </div>
+              <div class="stall stall-tr" data-stall="tr">
+                <div class="stall-wall stall-wall-top"></div>
+                <div class="stall-wall stall-wall-left"></div>
+                <div class="stall-wall stall-wall-right"></div>
+                <div class="stall-wall stall-wall-bottom"></div>
+                <div class="stall-door" data-door="tr"></div>
+                <div class="stall-label">غرفهٔ ۲</div>
+                <div class="stall-poo" data-poo="tr">🚽</div>
+              </div>
+              <div class="stall stall-bl" data-stall="bl">
+                <div class="stall-wall stall-wall-top"></div>
+                <div class="stall-wall stall-wall-left"></div>
+                <div class="stall-wall stall-wall-right"></div>
+                <div class="stall-wall stall-wall-bottom"></div>
+                <div class="stall-door" data-door="bl"></div>
+                <div class="stall-label">غرفهٔ ۳</div>
+                <div class="stall-poo" data-poo="bl">🚽</div>
+              </div>
+              <div class="stall stall-br" data-stall="br">
+                <div class="stall-wall stall-wall-top"></div>
+                <div class="stall-wall stall-wall-left"></div>
+                <div class="stall-wall stall-wall-right"></div>
+                <div class="stall-wall stall-wall-bottom"></div>
+                <div class="stall-door" data-door="br"></div>
+                <div class="stall-label">غرفهٔ ۴</div>
+                <div class="stall-poo" data-poo="br">🚽</div>
+              </div>
+
+              <!-- کوریدور سرویس -->
+              <div class="corridor" data-zone="corridor">
+                <div class="corridor-floor"></div>
+                <div class="corridor-label">کوریدور سرویس</div>
+                <div class="corridor-entry" data-zone="corridor-entry"></div>
+              </div>
+
+              <!-- محیط اداری -->
+              <div class="office-zone" data-zone="office">
+                <div class="office-desk desk-1"></div>
+                <div class="office-desk desk-2"></div>
+                <div class="office-chair"></div>
+                <div class="office-label">محیط اداری</div>
+              </div>
+
+              <!-- حباب گاز -->
+              <div class="fart-cloud" id="fart-cloud">💨</div>
+
+              <!-- شخصیت‌ها اینجا تزریق می‌شوند -->
+              <div class="character-mount" id="character-mount"></div>
+
+              <!-- برچسب‌های صحنه -->
+              <div class="scene-caption" id="scene-caption"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- پنل توضیح -->
+        <aside class="scene-info">
+          <div class="info-kicker glitch-text" data-text="CASE FILE">CASE FILE</div>
+          <h3 class="info-title" id="info-title">حالت ۱ — درون غرفه، درب بسته</h3>
+          <p class="info-body" id="info-body">
+            عمل‌کننده داخل غرفه است و درب کامل بسته است. ناظر در کوریدور صدا را
+            می‌شنود و متوجه می‌شود. هیچ چیز غیرعادی نیست: چون عمل در فضای مختص
+            و مشروع رخ می‌دهد، بار اجتماعی صدا خنثی می‌شود.
+          </p>
+
+          <div class="info-meters">
+            <div class="meter">
+              <div class="meter-label">مشروعیت مکانی</div>
+              <div class="meter-bar"><div class="meter-fill" data-meter="place" style="--v:100%"></div></div>
+            </div>
+            <div class="meter">
+              <div class="meter-label">قابلیت استنباط نیت</div>
+              <div class="meter-bar"><div class="meter-fill" data-meter="intent" style="--v:100%"></div></div>
+            </div>
+            <div class="meter">
+              <div class="meter-label">عادی‌سازی هنجاری</div>
+              <div class="meter-bar"><div class="meter-fill" data-meter="normalize" style="--v:0%"></div></div>
+            </div>
+            <div class="meter">
+              <div class="meter-label">سطح آشوب</div>
+              <div class="meter-bar"><div class="meter-fill danger" data-meter="chaos" style="--v:0%"></div></div>
+            </div>
+          </div>
+
+          <div class="info-quote" id="info-quote">
+            «اگر درب بسته است، جهان بیرون دیگر مسئلهٔ تو نیست.»
+          </div>
+
+          <div class="info-emoji-row" id="info-emoji-row"></div>
+        </aside>
+      </div>
+
+      <!-- کنترل‌های پایین -->
+      <div class="scene-controls">
+        <button class="btn btn-ghost" id="btn-prev">◀ حالت قبل</button>
+        <button class="btn btn-primary" id="btn-trigger-fart">
+          💨 اجرای عمل
+        </button>
+        <button class="btn btn-ghost" id="btn-next">حالت بعد ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- اصول -->
+  <section class="principles" id="principles">
+    <div class="section-head">
+      <div class="section-kicker glitch-text" data-text="THE PRINCIPLES">THE PRINCIPLES</div>
+      <h2 class="section-title">اصول بنیادین</h2>
+      <p class="section-desc">
+        پنج اصل. نه یک کلمه بیشتر. نه یک کلمه کمتر. هر کلمه در دادگاه منابع انسانی
+        قابل دفاع است. (منابع انسانی در دسترس نیست برای تأیید.)
+      </p>
+    </div>
+    <div class="principles-grid" id="principles-grid"></div>
+  </section>
+
+  <!-- منطقه آشوب -->
+  <section class="chaos" id="chaos">
+    <div class="section-head">
+      <div class="section-kicker glitch-text" data-text="CHAOS ZONE">CHAOS ZONE</div>
+      <h2 class="section-title">منطقهٔ آشوب</h2>
+      <p class="section-desc">
+        اینجا جایی است که نیت وجود ندارد و مسیر قابل استنباط نیست. یک نفر
+        می‌نشیند و بی‌قصد و بی‌مسیر عمل می‌کند. این دیگر «عادی‌سازی» است.
+        و عادی‌سازی، آغاز آشوب است.
+      </p>
+    </div>
+    <div class="chaos-stage">
+      <button class="chaos-trigger" id="chaos-trigger">
+        <span class="chaos-trigger-icon">☠️</span>
+        <span class="chaos-trigger-label">رهاسازی آشوب</span>
+        <span class="chaos-trigger-sub">فقط برای شجاعان</span>
+      </button>
+      <div class="chaos-warning">
+        <span>هشدار: این عمل در چارچوب هیچ اصلی نمی‌گنجد.</span>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <div class="footer-col">
+      <div class="footer-brand glitch-text" data-text="F.A.R.T.">F.A.R.T.</div>
+      <p class="footer-tag">Framework of Aligned Restroom Transitions — v0.4.2</p>
+    </div>
+    <div class="footer-col">
+      <div class="footer-heading">منابع</div>
+      <ul>
+        <li>ISO 9001 (ادعا شده)</li>
+        <li>کتاب «اصول» (منتشر نشده)</li>
+        <li>تجربهٔ شخصی (بسیار)</li>
+      </ul>
+    </div>
+    <div class="footer-col">
+      <div class="footer-heading">سلب مسئولیت</div>
+      <p class="footer-fine">
+        این یک بازی است. هیچ گوزی در تولید این وب‌سایت آسیب ندیده است.
+        (گوزهای تولیدکننده در فضای مختص انجام شده‌اند.)
+      </p>
+    </div>
+    <div class="footer-bottom">
+      <span>© ۲۰۲۵ F.A.R.T. Research Group</span>
+      <span class="footer-status">
+        <span class="status-dot"></span> همهٔ سیستم‌ها باد کرده‌اند
+      </span>
+    </div>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

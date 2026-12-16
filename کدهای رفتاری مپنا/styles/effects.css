@@ -1,0 +1,250 @@
+/* ==========================================================================
+   EFFECTS — انفجار ایموجی‌ها، ذرات، ستاره‌ها
+   ========================================================================== */
+
+#emoji-layer {
+  z-index: 9996;
+  overflow: hidden;
+}
+
+.emoji-burst {
+  position: absolute;
+  pointer-events: none;
+  font-size: clamp(60px, 12vw, 180px);
+  font-weight: 900;
+  line-height: 1;
+  filter: drop-shadow(0 0 24px currentColor);
+  will-change: transform, opacity;
+  animation-fill-mode: forwards;
+  user-select: none;
+}
+
+.emoji-burst.kind-fart    { color: var(--accent); }
+.emoji-burst.kind-skull   { color: var(--ink-0); }
+.emoji-burst.kind-demon   { color: var(--accent-2); }
+.emoji-burst.kind-ogre    { color: var(--accent-4); }
+.emoji-burst.kind-cover   { color: var(--accent-3); }
+
+@keyframes emojiBurstRise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.2) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -12vh) scale(1.3) rotate(8deg);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-50%, -22vh) scale(1.6) rotate(-6deg);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translate(-50%, -32vh) scale(1.9) rotate(10deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -55vh) scale(2.6) rotate(-4deg);
+  }
+}
+
+@keyframes emojiBurstExplode {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.8) rotate(20deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(2.4) rotate(-15deg);
+  }
+  80% {
+    opacity: 0.7;
+    transform: translate(-50%, -50%) scale(2.8) rotate(25deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.4) rotate(0deg);
+  }
+}
+
+/* ذرات کوچک */
+.particle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px currentColor;
+  pointer-events: none;
+  animation: particleFly 1.2s var(--ease-out) forwards;
+}
+
+@keyframes particleFly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+      calc(-50% + var(--dx, 0px)),
+      calc(-50% + var(--dy, 0px))
+    ) scale(0.2);
+  }
+}
+
+/* کاغذ رنگی / confetti */
+.confetti {
+  position: absolute;
+  width: 10px;
+  height: 14px;
+  pointer-events: none;
+  animation: confettiFall 2.4s linear forwards;
+}
+
+@keyframes confettiFall {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  10% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(
+      calc(-50% + var(--dx, 0px)),
+      calc(-50% + var(--dy, 80vh))
+    ) rotate(var(--rot, 720deg));
+  }
+}
+
+/* موج ضربه */
+.shockwave {
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  pointer-events: none;
+  animation: shockwaveExpand 0.9s var(--ease-out) forwards;
+}
+
+@keyframes shockwaveExpand {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.1);
+    border-width: 4px;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3);
+    border-width: 0.5px;
+  }
+}
+
+/* باد / دود */
+.fart-puff {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(182, 255, 58, 0.6), transparent 70%);
+  pointer-events: none;
+  animation: puffExpand 1.6s var(--ease-out) forwards;
+}
+
+@keyframes puffExpand {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, -100px))) scale(2.5);
+  }
+}
+
+/* ستاره چشمک‌زن */
+.sparkle {
+  position: absolute;
+  font-size: 24px;
+  pointer-events: none;
+  animation: sparkleTwinkle 1s ease-in-out forwards;
+}
+
+@keyframes sparkleTwinkle {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0) rotate(0deg); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) rotate(180deg); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0) rotate(360deg); }
+}
+
+/* موج درخشش روی کارت‌ها */
+.glow-sweep {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(182, 255, 58, 0.3), transparent);
+  animation: glowSweep 0.9s var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+@keyframes glowSweep {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+/* Screen shake */
+body.is-shaking {
+  animation: screenShake 0.4s var(--ease-out);
+}
+
+@keyframes screenShake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-6px, 4px) rotate(-0.4deg); }
+  30% { transform: translate(6px, -4px) rotate(0.4deg); }
+  45% { transform: translate(-4px, -3px); }
+  60% { transform: translate(5px, 3px); }
+  75% { transform: translate(-3px, 2px); }
+  90% { transform: translate(3px, -2px); }
+}
+
+/* Glitch flash برای scene frame */
+.scene-frame.is-glitching {
+  animation: frameGlitch 0.5s steps(3) 1;
+}
+
+@keyframes frameGlitch {
+  0% { transform: translate(0, 0) skew(0); filter: none; }
+  20% { transform: translate(-4px, 2px) skewX(-0.6deg); filter: hue-rotate(40deg) saturate(1.5); }
+  40% { transform: translate(3px, -2px) skewX(0.5deg); filter: hue-rotate(-30deg) contrast(1.3); }
+  60% { transform: translate(-2px, 1px) skewX(-0.3deg); filter: none; }
+  80% { transform: translate(2px, -1px) skewX(0.2deg); filter: brightness(1.15); }
+  100% { transform: translate(0, 0) skew(0); filter: none; }
+}
+
+/* متن چشمک‌زن هشدار */
+.warning-blink {
+  animation: warningBlink 0.9s steps(2) infinite;
+}
+
+@keyframes warningBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* لرزش ریز دائمی برای محیط */
+.ambient-jitter {
+  animation: ambientJitter 8s ease-in-out infinite;
+}
+
+@keyframes ambientJitter {
+  0%, 100% { transform: translate(0, 0); }
+  10% { transform: translate(0.5px, -0.3px); }
+  30% { transform: translate(-0.4px, 0.5px); }
+  50% { transform: translate(0.3px, 0.2px); }
+  70% { transform: translate(-0.5px, -0.2px); }
+  90% { transform: translate(0.4px, -0.4px); }
+}

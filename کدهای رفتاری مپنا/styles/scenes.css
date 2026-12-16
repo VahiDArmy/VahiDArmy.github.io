@@ -1,0 +1,621 @@
+/* ==========================================================================
+   SCENES — دستشویی ۴ غرفه + کوریدور + محیط اداری
+   ========================================================================== */
+
+.lab-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Tabs */
+.state-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  max-width: 960px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.state-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: rgba(18, 18, 26, 0.6);
+  text-align: right;
+  transition: all var(--dur-med) var(--ease-out);
+  overflow: hidden;
+}
+
+.state-tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(182, 255, 58, 0.12), transparent 60%);
+  opacity: 0;
+  transition: opacity var(--dur-med) var(--ease-out);
+}
+
+.state-tab:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+}
+
+.state-tab.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 8px 30px rgba(182, 255, 58, 0.2);
+}
+
+.state-tab.is-active::before { opacity: 1; }
+
+.state-tab-num {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 0.15em;
+  position: relative;
+  z-index: 1;
+}
+
+.state-tab-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-0);
+  position: relative;
+  z-index: 1;
+}
+
+.state-tab-sub {
+  font-size: 11px;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  position: relative;
+  z-index: 1;
+}
+
+/* Scene wrap */
+.scene-wrap {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+/* Scene frame */
+.scene-frame {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-1);
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+}
+
+.scene-chrome {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: linear-gradient(180deg, var(--bg-3), var(--bg-2));
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.chrome-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.chrome-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.chrome-dots span:nth-child(1) { background: #ff5f56; }
+.chrome-dots span:nth-child(2) { background: #ffbd2e; }
+.chrome-dots span:nth-child(3) { background: #27c93f; }
+
+.chrome-title {
+  flex: 1;
+  text-align: center;
+  letter-spacing: 0.1em;
+  color: var(--ink-2);
+}
+
+.chrome-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.chrome-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(182, 255, 58, 0.12);
+  border: 1px solid rgba(182, 255, 58, 0.35);
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  transition: all var(--dur-med) var(--ease-out);
+}
+
+.chrome-pill.danger {
+  background: rgba(255, 61, 61, 0.15);
+  border-color: rgba(255, 61, 61, 0.5);
+  color: var(--danger);
+}
+
+/* Scene viewport */
+.scene-viewport {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(56, 232, 255, 0.08), transparent 60%),
+    radial-gradient(ellipse at 70% 90%, rgba(255, 46, 136, 0.08), transparent 60%),
+    var(--bg-0);
+  overflow: hidden;
+}
+
+/* Bathroom grid */
+.bathroom {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 0;
+  padding: 24px;
+  perspective: 900px;
+  transform-style: preserve-3d;
+  animation: floatCamera 12s ease-in-out infinite;
+}
+
+@keyframes floatCamera {
+  0%, 100% { transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg); }
+  25%      { transform: translate3d(2px, -2px, 0) rotateX(1deg) rotateY(-0.6deg); }
+  50%      { transform: translate3d(-2px, 2px, 0) rotateX(-1deg) rotateY(0.6deg); }
+  75%      { transform: translate3d(2px, 2px, 0) rotateX(1deg) rotateY(0.6deg); }
+}
+
+/* Stalls */
+.stall {
+  position: relative;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 4px;
+  margin: 6px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.02), rgba(255,255,255,0.005));
+  transition: box-shadow var(--dur-med) var(--ease-out),
+              border-color var(--dur-med) var(--ease-out),
+              background var(--dur-med) var(--ease-out);
+}
+
+.stall::before {
+  /* سوراخ‌های تهویه */
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 28px;
+  height: 5px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink-3) 0px,
+    var(--ink-3) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+  opacity: 0.6;
+}
+
+.stall.is-occupied {
+  border-color: var(--accent);
+  box-shadow: 0 0 24px rgba(182, 255, 58, 0.35), inset 0 0 30px rgba(182, 255, 58, 0.08);
+}
+
+.stall.is-farting {
+  animation: stallFartShake 0.4s ease-in-out;
+}
+
+@keyframes stallFartShake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-2px, 1px) rotate(-0.3deg); }
+  40% { transform: translate(2px, -1px) rotate(0.3deg); }
+  60% { transform: translate(-1px, 2px) rotate(-0.2deg); }
+  80% { transform: translate(1px, -2px) rotate(0.2deg); }
+}
+
+.stall-wall {
+  position: absolute;
+  background: var(--line-strong);
+}
+
+.stall-wall-top { top: 0; left: 0; right: 0; height: 1.5px; }
+.stall-wall-left { top: 0; left: 0; bottom: 0; width: 1.5px; }
+.stall-wall-right { top: 0; right: 0; bottom: 0; width: 1.5px; }
+.stall-wall-bottom { bottom: 0; left: 0; right: 0; height: 1.5px; }
+
+/* Door */
+.stall-door {
+  position: absolute;
+  bottom: -1.5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 46px;
+  height: 5px;
+  background: var(--accent-3);
+  border-radius: 3px;
+  box-shadow: 0 0 12px rgba(56, 232, 255, 0.6);
+  transition: all var(--dur-med) var(--ease-out);
+}
+
+.stall-door.is-open {
+  width: 90%;
+  background: var(--accent-4);
+  box-shadow: 0 0 16px rgba(255, 176, 32, 0.7);
+}
+
+.stall-door.is-closed {
+  width: 46px;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(182, 255, 58, 0.7);
+}
+
+.stall-door.is-closing {
+  animation: doorClose 0.5s var(--ease-out);
+  background: linear-gradient(90deg, var(--accent), var(--accent-4), var(--accent));
+}
+
+@keyframes doorClose {
+  0% { width: 90%; }
+  60% { width: 40%; }
+  100% { width: 46px; }
+}
+
+.stall-label {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--ink-3);
+  letter-spacing: 0.1em;
+}
+
+.stall-poo {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 20px;
+  opacity: 0.35;
+  filter: grayscale(0.7);
+  transition: all var(--dur-med) var(--ease-out);
+}
+
+.stall.is-occupied .stall-poo {
+  opacity: 1;
+  filter: none;
+  transform: translateX(-50%) scale(1.15);
+}
+
+/* Corridor */
+.corridor {
+  position: absolute;
+  top: 24px;
+  right: 0;
+  width: 34%;
+  bottom: 24px;
+  border-left: 1.5px dashed var(--line-strong);
+  background: linear-gradient(180deg, rgba(56, 232, 255, 0.04), transparent);
+}
+
+.corridor-floor {
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 18px,
+    rgba(56, 232, 255, 0.08) 18px,
+    rgba(56, 232, 255, 0.08) 19px
+  );
+  opacity: 0.5;
+}
+
+.corridor-label {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  color: var(--accent-3);
+  opacity: 0.7;
+}
+
+.corridor-entry {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, var(--accent-3), transparent);
+  opacity: 0.6;
+}
+
+/* Office zone (پشت کوریدور، برای حالت ۴) */
+.office-zone {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 34%;
+  height: 30%;
+  border-top: 1.5px dashed var(--line);
+  border-left: 1.5px dashed var(--line);
+  background: linear-gradient(135deg, rgba(255, 176, 32, 0.05), transparent);
+  opacity: 0;
+  transition: opacity var(--dur-med) var(--ease-out);
+  pointer-events: none;
+}
+
+.office-zone.is-visible {
+  opacity: 1;
+}
+
+.office-desk {
+  position: absolute;
+  width: 26px;
+  height: 18px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 2px;
+  background: rgba(255, 176, 32, 0.06);
+}
+
+.office-desk::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 4px;
+  right: 4px;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, var(--ink-3) 0 2px, transparent 2px 4px);
+  opacity: 0.4;
+}
+
+.desk-1 { top: 10px; right: 14px; }
+.desk-2 { top: 10px; right: 56px; }
+
+.office-chair {
+  position: absolute;
+  bottom: 12px;
+  right: 30px;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 50%;
+  background: rgba(255, 176, 32, 0.1);
+}
+
+.office-label {
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  color: var(--accent-4);
+  opacity: 0.8;
+}
+
+/* Fart cloud */
+.fart-cloud {
+  position: absolute;
+  font-size: 28px;
+  opacity: 0;
+  pointer-events: none;
+  filter: blur(0.5px);
+  z-index: 40;
+  transition: none;
+}
+
+.fart-cloud.is-erupting {
+  animation: fartCloudRise 1.4s var(--ease-out) forwards;
+}
+
+@keyframes fartCloudRise {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.1);
+  }
+  40% {
+    opacity: 0.9;
+    transform: translateY(-26px) scale(1.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) scale(2.2);
+  }
+}
+
+/* Character mount */
+.character-mount {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* Scene caption */
+.scene-caption {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  background: rgba(7, 7, 10, 0.85);
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-1);
+  letter-spacing: 0.08em;
+  opacity: 0;
+  transition: opacity var(--dur-med) var(--ease-out);
+  white-space: nowrap;
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 50;
+}
+
+.scene-caption.is-visible { opacity: 1; }
+
+/* Scene info panel */
+.scene-info {
+  padding: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+  position: relative;
+  overflow: hidden;
+}
+
+.scene-info::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3));
+  animation: sweepGradient 4s linear infinite;
+  background-size: 200% 100%;
+}
+
+@keyframes sweepGradient {
+  0% { background-position: 0% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.info-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--accent-2);
+  margin-bottom: 12px;
+}
+
+.info-title {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 14px;
+  color: var(--ink-0);
+}
+
+.info-body {
+  font-size: 14px;
+  color: var(--ink-1);
+  line-height: 1.85;
+  margin-bottom: 24px;
+}
+
+.info-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.meter-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--ink-2);
+  margin-bottom: 4px;
+}
+
+.meter-bar {
+  height: 6px;
+  background: var(--bg-3);
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.meter-fill {
+  height: 100%;
+  width: var(--v, 0%);
+  background: linear-gradient(90deg, var(--accent-3), var(--accent));
+  border-radius: 999px;
+  transition: width var(--dur-slow) var(--ease-out);
+  position: relative;
+}
+
+.meter-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+  animation: shimmer 2s linear infinite;
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.meter-fill.danger {
+  background: linear-gradient(90deg, var(--accent-4), var(--danger));
+}
+
+.info-quote {
+  font-size: 14px;
+  font-style: italic;
+  color: var(--ink-1);
+  padding: 14px 16px;
+  border-right: 2px solid var(--accent);
+  background: rgba(182, 255, 58, 0.04);
+  border-radius: 4px;
+  margin-bottom: 18px;
+  transition: all var(--dur-med) var(--ease-out);
+}
+
+.info-emoji-row {
+  display: flex;
+  gap: 8px;
+  font-size: 22px;
+  min-height: 28px;
+  align-items: center;
+}
+
+.info-emoji-row span {
+  animation: emojiPop 0.5s var(--ease-spring);
+}
+
+@keyframes emojiPop {
+  0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+  60% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+/* Controls */
+.scene-controls {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
