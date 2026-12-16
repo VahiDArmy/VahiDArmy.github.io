@@ -18,178 +18,185 @@
   <div class="fx-layer" id="scanlines" aria-hidden="true"></div>
   <div class="fx-layer" id="noise" aria-hidden="true"></div>
   <div class="fx-layer" id="vignette" aria-hidden="true"></div>
-  <div class="fx-layer" id="emoji-layer" aria-hidden="true"></div>
+  <div class="fx-layer" id="effects-layer" aria-hidden="true"></div>
   <div class="fx-layer" id="glitch-layer" aria-hidden="true"></div>
   <div class="fx-layer" id="flash-layer" aria-hidden="true"></div>
 
+  <!-- هدر فشرده -->
   <header class="site-header">
     <div class="brand">
-      <span class="brand-name glitch-text" data-text="اصول گوزیدن سازمانی">اصول گوزیدن سازمانی</span>
-      <span class="brand-tag">کد رفتاری ۰۱ — Code of Conduct 01</span>
+      <span class="brand-code">کد رفتاری ۰۱</span>
+      <span class="brand-title glitch-text" data-text="اصول گوزیدن سازمانی">اصول گوزیدن سازمانی</span>
     </div>
     <div class="header-badge">
       <span class="badge-dot"></span>
-      <span>Rev. 01 — Official</span>
+      <span>Rev. 01 — رسمی</span>
     </div>
   </header>
 
-  <section class="hero">
-    <div class="hero-bg-grid" aria-hidden="true"></div>
-    <div class="hero-content">
-      <div class="hero-kicker glitch-text" data-text="CODE OF CONDUCT 01">کد رفتاری ۰۱</div>
-      <h1 class="hero-title">
-        <span>اصول</span>
-        <span class="accent glitch-text" data-text="گوزیدن سازمانی">گوزیدن سازمانی</span>
-      </h1>
-      <p class="hero-lede">
-        سند رسمی رفتار سازمانی در قبال باد شکمی.
-        یه دستشویی چهار غرفه‌ای با یه هال. دو نفر. چهار سناریو.
-        قانون فقط یه چیزه: اگه داری می‌ری دستشویی، اوکیه. اگه بی‌دلیل بشینی و گوز بزنی، آشوبه.
-      </p>
-      <a class="btn btn-primary" href="#lab">مشاهدهٔ کدها</a>
-    </div>
-  </section>
+  <!-- بخش اصلی: همان اولین چیزی که کاربر می‌بیند -->
+  <main class="workspace" id="workspace">
 
-  <section class="lab" id="lab">
-    <div class="section-head">
-      <div class="section-kicker glitch-text" data-text="ARTICLES 01–04">مواد ۰۱ تا ۰۴</div>
-      <h2 class="section-title">چهار حالت</h2>
-      <p class="section-desc">
-        روی هر حالت کلیک کن یا با دکمه‌ها جابه‌جا شو. هر بار یه انفجار ایموجی و یه گلیچ کوچیک می‌بینی.
+    <!-- عنوان و معرفی کوتاه در یک خط -->
+    <div class="workspace-head">
+      <div class="head-line">
+        <span class="doc-tag glitch-text" data-text="CODE OF CONDUCT 01">CODE OF CONDUCT 01</span>
+        <h1 class="doc-title">اصول گوزیدن سازمانی</h1>
+      </div>
+      <p class="doc-sub">
+        دستشویی ۴ غرفه‌ای + هال. دو نفر. چهار مادهٔ رسمی.
+        نیت سرویس‌محور = مجاز. بی‌نیت نشستن = آشوب.
       </p>
     </div>
 
-    <!-- تب‌های حالت -->
-    <div class="state-tabs" role="tablist">
-      <button class="state-tab is-active" data-state="1" role="tab">
+    <!-- نوار انتخاب ماده (فشرده) -->
+    <nav class="state-tabs" role="tablist" aria-label="مواد کد رفتاری">
+      <button class="state-tab is-active" data-state="1" role="tab" aria-selected="true">
         <span class="tab-num">ماده ۰۱</span>
         <span class="tab-title">داخل غرفه</span>
         <span class="tab-sub">درب بسته</span>
       </button>
-      <button class="state-tab" data-state="2" role="tab">
+      <button class="state-tab" data-state="2" role="tab" aria-selected="false">
         <span class="tab-num">ماده ۰۲</span>
         <span class="tab-title">ورود به غرفه</span>
         <span class="tab-sub">درب نیمه‌باز</span>
       </button>
-      <button class="state-tab" data-state="3" role="tab">
+      <button class="state-tab" data-state="3" role="tab" aria-selected="false">
         <span class="tab-num">ماده ۰۳</span>
         <span class="tab-title">توی هال</span>
         <span class="tab-sub">به سمت غرفه</span>
       </button>
-      <button class="state-tab" data-state="4" role="tab">
+      <button class="state-tab" data-state="4" role="tab" aria-selected="false">
         <span class="tab-num">ماده ۰۴</span>
         <span class="tab-title">توی اتاق</span>
         <span class="tab-sub">به سمت دستشویی</span>
       </button>
-    </div>
+    </nav>
 
-    <!-- صحنه -->
-    <div class="scene-frame" id="scene-frame">
-      <div class="scene-chrome">
-        <div class="chrome-dots"><span></span><span></span><span></span></div>
-        <div class="chrome-title">restroom.exe</div>
-        <div class="chrome-pill" id="scene-status">ماده ۰۱ — امن</div>
-      </div>
+    <!-- بدنهٔ اصلی: صحنه + پنل توضیح -->
+    <div class="stage-grid">
 
-      <div class="scene-viewport" id="scene-viewport">
-        <div class="bathroom" id="bathroom">
+      <!-- صحنه -->
+      <section class="scene-card" aria-label="دیاگرام دستشویی">
+        <div class="scene-chrome">
+          <div class="chrome-dots"><span></span><span></span><span></span></div>
+          <div class="chrome-title">restroom_topology.map</div>
+          <div class="chrome-pill" id="scene-status">ماده ۰۱ — مجاز</div>
+        </div>
 
-          <!-- غرفهٔ ۱ -->
-          <div class="stall stall-top stall-tl" data-stall="tl">
-            <div class="stall-label">غرفهٔ ۱</div>
-            <div class="stall-poo">🚽</div>
-            <div class="stall-door" data-door="tl"></div>
-          </div>
+        <div class="scene-viewport" id="scene-viewport">
+          <div class="bathroom" id="bathroom">
 
-          <!-- غرفهٔ ۲ -->
-          <div class="stall stall-top stall-tr" data-stall="tr">
-            <div class="stall-label">غرفهٔ ۲</div>
-            <div class="stall-poo">🚽</div>
-            <div class="stall-door" data-door="tr"></div>
-          </div>
-
-          <!-- راهروی میانی -->
-          <div class="passage">
-            <span class="passage-label">راهروی میانی</span>
-          </div>
-
-          <!-- غرفهٔ ۳ -->
-          <div class="stall stall-bottom stall-bl" data-stall="bl">
-            <div class="stall-label">غرفهٔ ۳</div>
-            <div class="stall-poo">🚽</div>
-            <div class="stall-door" data-door="bl"></div>
-          </div>
-
-          <!-- غرفهٔ ۴ -->
-          <div class="stall stall-bottom stall-br" data-stall="br">
-            <div class="stall-label">غرفهٔ ۴</div>
-            <div class="stall-poo">🚽</div>
-            <div class="stall-door" data-door="br"></div>
-          </div>
-
-          <!-- هال / کوریدور -->
-          <div class="corridor" data-zone="corridor">
-            <div class="corridor-label">
-              <span class="corridor-label-main">هال</span>
-              <span class="corridor-label-sub">کوریدور</span>
+            <!-- غرفه ۱ -->
+            <div class="stall stall-top stall-tl" data-stall="tl">
+              <div class="stall-label">غرفه ۱</div>
+              <div class="stall-toilet" aria-hidden="true"></div>
+              <div class="stall-door" data-door="tl"></div>
             </div>
-            <div class="corridor-arrow">◀</div>
-          </div>
 
-          <!-- محیط اداری -->
-          <div class="office" data-zone="office">
-            <div class="office-label">محیط اداری</div>
-            <div class="office-desk desk-1"></div>
-            <div class="office-desk desk-2"></div>
-            <div class="office-desk desk-3"></div>
-          </div>
+            <!-- غرفه ۲ -->
+            <div class="stall stall-top stall-tr" data-stall="tr">
+              <div class="stall-label">غرفه ۲</div>
+              <div class="stall-toilet" aria-hidden="true"></div>
+              <div class="stall-door" data-door="tr"></div>
+            </div>
 
-          <div class="fart-cloud" id="fart-cloud">💨</div>
-          <div class="character-mount" id="character-mount"></div>
-          <div class="scene-caption" id="scene-caption"></div>
+            <!-- راهروی میانی بین دو ردیف -->
+            <div class="passage">
+              <span class="passage-label">راهروی میانی</span>
+            </div>
+
+            <!-- غرفه ۳ (غرفهٔ عامل) -->
+            <div class="stall stall-bottom stall-bl" data-stall="bl">
+              <div class="stall-label">غرفه ۳</div>
+              <div class="stall-toilet" aria-hidden="true"></div>
+              <div class="stall-door" data-door="bl"></div>
+            </div>
+
+            <!-- غرفه ۴ -->
+            <div class="stall stall-bottom stall-br" data-stall="br">
+              <div class="stall-label">غرفه ۴</div>
+              <div class="stall-toilet" aria-hidden="true"></div>
+              <div class="stall-door" data-door="br"></div>
+            </div>
+
+            <!-- هال / کوریدور -->
+            <div class="corridor" data-zone="corridor">
+              <div class="corridor-label">
+                <span class="corridor-main">هال</span>
+                <span class="corridor-sub">کوریدور</span>
+              </div>
+              <div class="corridor-entry-mark"></div>
+              <div class="corridor-arrow" aria-hidden="true">◀</div>
+            </div>
+
+            <!-- محیط اداری -->
+            <div class="office" data-zone="office">
+              <div class="office-label">محیط اداری</div>
+              <div class="office-desk desk-1"></div>
+              <div class="office-desk desk-2"></div>
+              <div class="office-desk desk-3"></div>
+            </div>
+
+            <!-- لایهٔ افکت‌های مکانی (حباب گوز، واکنش ناظر و ...) -->
+            <div class="scene-fx" id="scene-fx" aria-hidden="true"></div>
+
+            <!-- شخصیت‌ها -->
+            <div class="character-mount" id="character-mount"></div>
+
+            <!-- کپشن کوتاه صحنه -->
+            <div class="scene-caption" id="scene-caption"></div>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <!-- پنل توضیح در همین صفحه، کنار صحنه -->
+      <aside class="info-panel" id="info-panel">
+        <div class="info-head">
+          <span class="info-code" id="info-code">ماده ۰۱</span>
+          <span class="info-badge" id="info-badge">مجاز</span>
+        </div>
+
+        <h2 class="info-title" id="info-title"></h2>
+        <p class="info-body" id="info-body"></p>
+
+        <!-- بلوک هشدار (فقط ماده ۴ / آشوب) -->
+        <div class="info-warning hidden" id="info-warning"></div>
+
+        <blockquote class="info-quote" id="info-quote"></blockquote>
+
+        <!-- متر آشوب -->
+        <div class="chaos-meter">
+          <div class="chaos-meter-head">
+            <span>سطح آشوب</span>
+            <span id="chaos-value">۰٪</span>
+          </div>
+          <div class="chaos-meter-bar">
+            <div class="chaos-meter-fill" id="chaos-fill"></div>
+          </div>
+        </div>
+
+        <!-- کنترل‌ها -->
+        <div class="scene-controls">
+          <button class="btn btn-ghost" id="btn-prev" title="ماده قبل">◀</button>
+          <button class="btn btn-fart" id="btn-fart">💨 اجرای عمل</button>
+          <button class="btn btn-ghost" id="btn-next" title="ماده بعد">▶</button>
+        </div>
+
+        <!-- دکمهٔ نمایش سناریوی خلاف / آشوب -->
+        <button class="btn btn-chaos" id="btn-chaos">
+          ☠️ بدون نیت در اتاق (آشوب)
+        </button>
+      </aside>
     </div>
 
-    <!-- کنترل‌ها -->
-    <div class="scene-controls">
-      <button class="btn btn-ghost" id="btn-prev">◀ مادهٔ قبل</button>
-      <button class="btn btn-fart" id="btn-fart">💨 اجرای عمل</button>
-      <button class="btn btn-ghost" id="btn-next">مادهٔ بعد ▶</button>
-    </div>
-
-    <!-- پنل توضیح -->
-    <aside class="scene-info" id="scene-info">
-      <div class="info-kicker glitch-text" data-text="CODE OF CONDUCT 01">کد رفتاری ۰۱</div>
-      <h3 class="info-title" id="info-title"></h3>
-      <p class="info-body" id="info-body"></p>
-      <div class="info-warning hidden" id="info-warning"></div>
-      <div class="info-quote" id="info-quote"></div>
-
-      <div class="chaos-meter">
-        <div class="chaos-meter-label">
-          <span>سطح آشوب</span>
-          <span id="chaos-value">۰٪</span>
-        </div>
-        <div class="chaos-meter-bar">
-          <div class="chaos-meter-fill" id="chaos-fill"></div>
-        </div>
-      </div>
-    </aside>
-  </section>
-
-  <footer class="site-footer">
-    <div class="footer-brand glitch-text" data-text="کد رفتاری ۰۱">کد رفتاری ۰۱</div>
-    <p class="footer-note">
-      اصول گوزیدن سازمانی — سند رسمی رفتار سازمانی.
-      این فقط یه بازیه. هیچ گوزی در تولید این سایت آسیب ندیده.
-      (گوزهای تولیدکننده در فضای مختص انجام شده‌اند.)
-    </p>
-    <div class="footer-bottom">
+    <!-- راهنمای کوچک پایین -->
+    <footer class="workspace-foot">
+      <span>کلید <kbd>G</kbd> = گوز در محل تصادفی</span>
+      <span>کلیدهای <kbd>←</kbd> <kbd>→</kbd> = جابه‌جایی ماده</span>
       <span>© ۱۴۰۴ — کد رفتاری ۰۱</span>
-      <span class="footer-status"><span class="status-dot"></span> همه‌چیز باد کرده</span>
-    </div>
-  </footer>
+    </footer>
+  </main>
 
   <script type="module" src="js/main.js"></script>
 </body>

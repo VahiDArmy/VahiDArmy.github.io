@@ -1,46 +1,192 @@
-@media (max-width: 768px) {
-  section { padding: 70px 14px 50px; }
-  .site-header { padding: 0 14px; gap: 12px; }
-  .header-badge { display: none; }
-  .brand-name { font-size: 18px; }
-  .brand-tag { font-size: 8px; }
+/* ==========================================================================
+   RESPONSIVE — چیدمان فشرده، صحنه در دید اول
+   ========================================================================== */
 
-  .state-tabs { grid-template-columns: repeat(2, 1fr); }
-  .tab-title { font-size: 12px; }
-  .tab-sub { font-size: 10px; }
+@media (max-width: 960px) {
+  .stage-grid {
+    grid-template-columns: 1fr;
+  }
 
-  .scene-chrome { font-size: 10px; padding: 8px 12px; }
-  .chrome-title { display: none; }
-  .chrome-pill { font-size: 9px; padding: 3px 8px; }
-
-  .stall-label { font-size: 8px; top: 4px; right: 6px; }
-  .stall-poo { font-size: 14px; bottom: 6px; }
-  .character { width: 28px; height: 44px; }
-  .char-head { width: 18px; height: 18px; }
-  .char-body { width: 20px; height: 22px; top: 16px; }
-  .char-leg  { width: 6px; height: 8px; }
-
-  .corridor-label-main { font-size: 13px; }
-  .corridor-label-sub { font-size: 8px; }
-  .corridor-arrow { font-size: 16px; }
-
-  .office-desk { width: 28px; height: 16px; }
-  .office-label { font-size: 8px; }
-
-  .scene-controls { flex-direction: column; align-items: stretch; }
-  .scene-controls .btn { justify-content: center; }
-
-  .info-title { font-size: 18px; }
-  .info-body { font-size: 13px; }
-
-  .footer-bottom { flex-direction: column; gap: 8px; text-align: center; }
+  .info-panel {
+    padding: 14px;
+  }
 }
 
-@media (max-width: 480px) {
-  .hero-stats { grid-template-columns: 1fr; }
-  .section-title { font-size: 28px; }
-  .emoji-burst { font-size: clamp(50px, 20vw, 120px); }
-  .state-tabs { grid-template-columns: 1fr; }
+@media (max-width: 640px) {
+  :root {
+    --header-h: 52px;
+  }
+
+  .site-header {
+    padding: 0 12px;
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .brand-code {
+    font-size: 8.5px;
+    padding: 2px 5px;
+  }
+
+  .brand-title {
+    font-size: 12.5px;
+  }
+
+  .header-badge {
+    display: none;
+  }
+
+  .workspace {
+    padding: calc(var(--header-h) + 10px) 10px 18px;
+    gap: 10px;
+  }
+
+  .doc-title {
+    font-size: 17px;
+  }
+
+  .doc-sub {
+    font-size: 11.5px;
+  }
+
+  /* تب‌ها: ۲ ستونه فشرده تا صحنه فوراً دیده شود */
+  .state-tabs {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .state-tab {
+    padding: 7px 8px;
+  }
+
+  .tab-num {
+    font-size: 8px;
+  }
+
+  .tab-title {
+    font-size: 11.5px;
+  }
+
+  .tab-sub {
+    font-size: 9px;
+  }
+
+  .scene-chrome {
+    padding: 6px 10px;
+    font-size: 9px;
+  }
+
+  .chrome-title {
+    display: none;
+  }
+
+  .chrome-pill {
+    font-size: 8.5px;
+    padding: 2px 7px;
+  }
+
+  .scene-viewport {
+    aspect-ratio: 16 / 12;
+  }
+
+  /* کوچک‌تر کردن اجزای صحنه برای موبایل */
+  .corridor-main { font-size: 12.5px; }
+  .corridor-sub  { font-size: 7.5px; }
+  .corridor-arrow { font-size: 11px; left: 7px; }
+
+  .passage-label { font-size: 7px; }
+  .stall-label   { font-size: 7.5px; top: 3px; right: 5px; }
+
+  .stall-toilet {
+    width: 11px;
+    height: 13px;
+    bottom: 6px;
+  }
+  .stall-toilet::before {
+    top: -4px;
+    height: 4px;
+  }
+
+  .stall-door { height: 3px; }
+  .stall-top .stall-door    { bottom: -2px; }
+  .stall-bottom .stall-door { top: -2px; }
+
+  .office-label { font-size: 7.5px; top: 4px; right: 7px; }
+  .office-desk  { width: 22px; height: 12px; }
+  .office-desk::after { bottom: -4px; height: 4px; left: 4px; right: 4px; }
+
+  .character {
+    width: 22px;
+    height: 36px;
+  }
+
+  .char-head {
+    width: 14px;
+    height: 14px;
+  }
+  .char-head::before {
+    top: 5px;
+    left: 3px;
+    width: 2px;
+    height: 2px;
+    box-shadow: 4px 0 0 #2a1a10;
+  }
+
+  .char-body {
+    top: 12px;
+    width: 16px;
+    height: 17px;
+    border-radius: 5px 5px 3px 3px;
+  }
+
+  .char-legs { gap: 2px; }
+  .char-leg  { width: 5px; height: 6px; }
+
+  .char-name {
+    top: -14px;
+    font-size: 7px;
+    padding: 1px 4px;
+  }
+
+  .fx-fart { font-size: 15px; }
+  .fx-react { font-size: 12px; }
+  .fx-chaos-mark .mark-emoji { font-size: 20px; }
+  .fx-chaos-mark .mark-label { font-size: 7.5px; }
+
+  .scene-caption {
+    font-size: 10px;
+    padding: 5px 10px;
+    bottom: 6px;
+  }
+
+  .info-panel {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .info-title { font-size: 14px; }
+  .info-body  { font-size: 12px; line-height: 1.75; }
+  .info-quote { font-size: 11.5px; }
+
+  .btn-fart {
+    padding: 9px 12px;
+    font-size: 12.5px;
+  }
+
+  .workspace-foot {
+    font-size: 9px;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .doc-sub {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,105 +1,50 @@
 /* ==========================================================================
-   SCENE — دستشویی ۴ غرفه + هال + اتاق
+   SCENE — دیاگرام دستشویی، غرفه‌ها، درب‌ها، هال، اتاق
    ========================================================================== */
 
-/* تب‌ها */
-.state-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  max-width: 900px;
-  margin: 0 auto 24px;
-}
-
-.state-tab {
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 14px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(18,18,26,0.6);
-  text-align: right;
-  transition: all 420ms var(--ease-out);
-  position: relative;
-  overflow: hidden;
-}
-
-.state-tab::before {
-  content: "";
-  position: absolute; inset: 0;
-  background: linear-gradient(135deg, rgba(182,255,58,0.12), transparent 60%);
-  opacity: 0;
-  transition: opacity 420ms;
-}
-
-.state-tab:hover { border-color: var(--line-strong); transform: translateY(-2px); }
-
-.state-tab.is-active {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), 0 8px 30px rgba(182,255,58,0.2);
-}
-
-.state-tab.is-active::before { opacity: 1; }
-
-.tab-num {
-  font-family: var(--font-mono);
-  font-size: 10px; color: var(--accent);
-  letter-spacing: 0.15em;
-  position: relative; z-index: 1;
-}
-
-.tab-title {
-  font-size: 14px; font-weight: 700;
-  color: var(--ink-0);
-  position: relative; z-index: 1;
-}
-
-.tab-sub {
-  font-size: 11px; color: var(--ink-2);
-  font-family: var(--font-mono);
-  position: relative; z-index: 1;
-}
-
-/* فریم صحنه */
-.scene-frame {
-  position: relative;
-  border-radius: 18px;
-  overflow: hidden;
+.scene-card {
   border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  overflow: hidden;
   background: var(--bg-1);
-  box-shadow: 0 30px 80px rgba(0,0,0,0.6);
-  max-width: 1100px;
-  margin: 0 auto 20px;
+  box-shadow: 0 18px 48px rgba(0,0,0,0.55);
 }
 
 .scene-chrome {
-  display: flex; align-items: center; gap: 14px;
-  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
   background: linear-gradient(180deg, var(--bg-3), var(--bg-2));
   border-bottom: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
   color: var(--ink-2);
 }
 
-.chrome-dots { display: flex; gap: 6px; }
-.chrome-dots span { width: 10px; height: 10px; border-radius: 50%; background: var(--ink-3); }
+.chrome-dots { display: flex; gap: 5px; }
+.chrome-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
 .chrome-dots span:nth-child(1) { background: #ff5f56; }
 .chrome-dots span:nth-child(2) { background: #ffbd2e; }
 .chrome-dots span:nth-child(3) { background: #27c93f; }
 
-.chrome-title { flex: 1; text-align: center; letter-spacing: 0.1em; }
+.chrome-title {
+  flex: 1;
+  text-align: center;
+  letter-spacing: 0.08em;
+}
 
 .chrome-pill {
-  padding: 4px 12px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: rgba(182,255,58,0.12);
   border: 1px solid rgba(182,255,58,0.35);
   color: var(--accent);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  transition: all 420ms var(--ease-out);
+  font-size: 9.5px;
   font-family: var(--font-sans);
   font-weight: 700;
+  white-space: nowrap;
+  transition: all 300ms var(--ease-out);
 }
 
 .chrome-pill.danger {
@@ -108,15 +53,17 @@
   color: var(--danger);
 }
 
-/* ویوپورت */
+/* Viewport */
 .scene-viewport {
   position: relative;
-  aspect-ratio: 16 / 10;
+  width: 100%;
+  aspect-ratio: 16 / 11;
   background:
-    radial-gradient(ellipse at 30% 20%, rgba(56,232,255,0.06), transparent 60%),
-    radial-gradient(ellipse at 70% 90%, rgba(255,46,136,0.06), transparent 60%),
+    radial-gradient(ellipse at 25% 20%, rgba(56,232,255,0.05), transparent 55%),
+    radial-gradient(ellipse at 75% 85%, rgba(255,176,32,0.04), transparent 55%),
     var(--bg-0);
   overflow: hidden;
+  user-select: none;
 }
 
 .bathroom {
@@ -128,23 +75,25 @@
 .stall {
   position: absolute;
   border: 2px solid var(--line-strong);
-  border-radius: 4px;
-  background: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.008));
-  transition: border-color 420ms var(--ease-out),
-              box-shadow 420ms var(--ease-out),
-              background 420ms var(--ease-out);
+  border-radius: 5px;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.006));
+  transition: border-color 350ms var(--ease-out),
+              box-shadow 350ms var(--ease-out),
+              background 350ms var(--ease-out);
 }
 
-/* مختصات غرفه‌ها */
-.stall-tl { left: 2%;  top: 2%;  width: 30%; height: 30%; }
-.stall-tr { left: 34%; top: 2%;  width: 30%; height: 30%; }
-.stall-bl { left: 2%;  top: 44%; width: 30%; height: 28%; }
-.stall-br { left: 34%; top: 44%; width: 30%; height: 28%; }
+/* چیدمان: دو ردیف با یک راهروی میانی افقی */
+.stall-tl { left: 2%;  top: 2%;  width: 29%; height: 28%; }
+.stall-tr { left: 33%; top: 2%;  width: 29%; height: 28%; }
+.stall-bl { left: 2%;  top: 44%; width: 29%; height: 26%; }
+.stall-br { left: 33%; top: 44%; width: 29%; height: 26%; }
 
 .stall.is-occupied {
   border-color: var(--accent);
-  box-shadow: 0 0 24px rgba(182,255,58,0.35),
-              inset 0 0 30px rgba(182,255,58,0.08);
+  box-shadow:
+    0 0 18px rgba(182,255,58,0.28),
+    inset 0 0 22px rgba(182,255,58,0.07);
 }
 
 .stall.is-farting {
@@ -153,35 +102,51 @@
 
 @keyframes stallShake {
   0%, 100% { transform: translate(0, 0); }
-  20% { transform: translate(-2px, 1px); }
-  40% { transform: translate(2px, -1px); }
-  60% { transform: translate(-1px, 2px); }
-  80% { transform: translate(1px, -2px); }
+  25% { transform: translate(-2px, 1px); }
+  50% { transform: translate(2px, -1px); }
+  75% { transform: translate(-1px, 2px); }
 }
 
 .stall-label {
   position: absolute;
-  top: 8px; right: 10px;
+  top: 5px;
+  right: 7px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9px;
   color: var(--ink-2);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
-.stall-poo {
+/* توالت CSS-only داخل غرفه (بدون ایموجی اضافه) */
+.stall-toilet {
   position: absolute;
-  bottom: 10px; left: 50%;
+  bottom: 10px;
+  left: 50%;
   transform: translateX(-50%);
-  font-size: 20px;
-  opacity: 0.4;
-  filter: grayscale(0.7);
-  transition: all 420ms var(--ease-out);
+  width: 16px;
+  height: 18px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 3px 3px 6px 6px;
+  background: rgba(255,255,255,0.03);
+  opacity: 0.55;
+  transition: opacity 300ms;
 }
 
-.stall.is-occupied .stall-poo {
+.stall-toilet::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 2px;
+  right: 2px;
+  height: 5px;
+  border: 1.5px solid var(--ink-3);
+  border-radius: 3px 3px 1px 1px;
+  background: rgba(255,255,255,0.04);
+}
+
+.stall.is-occupied .stall-toilet {
   opacity: 1;
-  filter: none;
-  transform: translateX(-50%) scale(1.15);
+  border-color: var(--accent);
 }
 
 /* ---------- درب غرفه ---------- */
@@ -189,154 +154,185 @@
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  width: 28px;
-  height: 6px;
-  border-radius: 3px;
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
   background: var(--accent);
-  box-shadow: 0 0 12px rgba(182,255,58,0.7);
-  transition: width 420ms var(--ease-out),
-              background 420ms var(--ease-out),
-              box-shadow 420ms var(--ease-out);
+  box-shadow: 0 0 8px rgba(182,255,58,0.6);
+  transition:
+    width 320ms var(--ease-out),
+    background 320ms var(--ease-out),
+    box-shadow 320ms var(--ease-out);
 }
 
-/* درب غرفه‌های بالا-چین: پایین غرفه */
-.stall-top .stall-door { bottom: -3px; top: auto; }
+/* درب غرفه‌های ردیف بالا: پایین غرفه (رو به راهروی میانی) */
+.stall-top .stall-door { bottom: -3px; }
 
-/* درب غرفه‌های پایین-چین: بالای غرفه */
-.stall-bottom .stall-door { top: -3px; bottom: auto; }
+/* درب غرفه‌های ردیف پایین: بالای غرفه (رو به راهروی میانی) */
+.stall-bottom .stall-door { top: -3px; }
 
+/* درب بسته = کوچک و سبز */
 .stall-door.is-closed {
-  width: 28px;
+  width: 24px;
   background: var(--accent);
-  box-shadow: 0 0 12px rgba(182,255,58,0.7);
 }
 
+/* درب باز = پهن و نارنجی */
 .stall-door.is-open {
-  width: 80%;
+  width: 82%;
   background: var(--accent-4);
-  box-shadow: 0 0 16px rgba(255,176,32,0.8);
+  box-shadow: 0 0 12px rgba(255,176,32,0.7);
 }
 
+/* درب در حال بسته شدن */
 .stall-door.is-closing {
-  animation: doorClose 500ms var(--ease-out);
+  animation: doorClosing 520ms var(--ease-out);
 }
 
-@keyframes doorClose {
-  0%   { width: 80%; background: var(--accent-4); }
-  70%  { width: 30%; background: var(--accent); }
-  100% { width: 28px; background: var(--accent); }
+@keyframes doorClosing {
+  0%   { width: 82%; background: var(--accent-4); }
+  70%  { width: 36%; background: var(--accent-4); }
+  100% { width: 24px; background: var(--accent); }
 }
 
-/* ---------- راهروی میانی (بین دو ردیف غرفه) ---------- */
+/* ---------- راهروی میانی ---------- */
 .passage {
   position: absolute;
-  left: 0; top: 33%;
-  width: 66%; height: 10%;
-  background: linear-gradient(180deg,
-    transparent 0%,
-    rgba(56,232,255,0.05) 50%,
-    transparent 100%);
-  border-top: 1px dashed rgba(56,232,255,0.3);
-  border-bottom: 1px dashed rgba(56,232,255,0.3);
+  left: 1%;
+  top: 31.5%;
+  width: 62%;
+  height: 11%;
+  border-top: 1px dashed rgba(56,232,255,0.28);
+  border-bottom: 1px dashed rgba(56,232,255,0.28);
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(56,232,255,0.035),
+    transparent
+  );
 }
 
 .passage-label {
   position: absolute;
-  left: 50%; top: 50%;
+  left: 50%;
+  top: 50%;
   transform: translate(-50%, -50%);
   font-family: var(--font-mono);
-  font-size: 9px;
-  color: rgba(56,232,255,0.5);
-  letter-spacing: 0.15em;
+  font-size: 8.5px;
+  color: rgba(56,232,255,0.55);
+  letter-spacing: 0.12em;
   white-space: nowrap;
 }
 
 /* ---------- هال / کوریدور ---------- */
 .corridor {
   position: absolute;
-  left: 66%; top: 0;
-  width: 34%; height: 73%;
+  left: 63.5%;
+  top: 0;
+  width: 36.5%;
+  height: 71%;
+  border-left: 2px dashed rgba(56,232,255,0.45);
   background:
-    repeating-linear-gradient(45deg,
-      rgba(56,232,255,0.09) 0px,
-      rgba(56,232,255,0.09) 10px,
-      transparent 10px,
-      transparent 20px),
-    linear-gradient(180deg, rgba(56,232,255,0.05), transparent 60%);
-  border-left: 2px dashed rgba(56,232,255,0.5);
-  box-shadow: inset 0 0 40px rgba(56,232,255,0.06);
+    repeating-linear-gradient(
+      45deg,
+      rgba(56,232,255,0.075) 0px,
+      rgba(56,232,255,0.075) 9px,
+      transparent 9px,
+      transparent 18px
+    ),
+    linear-gradient(180deg, rgba(56,232,255,0.04), transparent 70%);
 }
 
 .corridor-label {
   position: absolute;
-  top: 14px; right: 14px;
-  display: flex; flex-direction: column;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
-  z-index: 2;
+  gap: 1px;
 }
 
-.corridor-label-main {
-  font-size: 18px;
+.corridor-main {
+  font-size: 16px;
   font-weight: 900;
   color: var(--accent-3);
-  text-shadow: 0 0 14px rgba(56,232,255,0.6);
-  letter-spacing: 0.05em;
+  text-shadow: 0 0 12px rgba(56,232,255,0.55);
 }
 
-.corridor-label-sub {
+.corridor-sub {
   font-family: var(--font-mono);
-  font-size: 9px;
-  color: rgba(56,232,255,0.6);
-  letter-spacing: 0.15em;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  color: rgba(56,232,255,0.65);
+}
+
+.corridor-entry-mark {
+  position: absolute;
+  left: 0;
+  top: 45%;
+  width: 14px;
+  height: 2px;
+  background: var(--accent-3);
+  box-shadow: 0 0 8px var(--accent-3);
+  opacity: 0.6;
 }
 
 .corridor-arrow {
   position: absolute;
-  top: 50%; right: 16px;
+  left: 12px;
+  top: 50%;
   transform: translateY(-50%);
-  font-size: 24px;
+  font-size: 15px;
   color: var(--accent-3);
-  opacity: 0.7;
-  animation: corridorArrow 2s ease-in-out infinite;
+  opacity: 0.55;
+  animation: arrowNudge 2.2s ease-in-out infinite;
 }
 
-@keyframes corridorArrow {
-  0%, 100% { transform: translateY(-50%) translateX(0); opacity: 0.5; }
-  50%      { transform: translateY(-50%) translateX(-6px); opacity: 1; }
+@keyframes arrowNudge {
+  0%, 100% { transform: translateY(-50%) translateX(0); opacity: 0.45; }
+  50%      { transform: translateY(-50%) translateX(4px); opacity: 0.95; }
 }
 
 /* ---------- محیط اداری ---------- */
 .office {
   position: absolute;
-  left: 0; top: 74%;
-  width: 100%; height: 26%;
+  left: 0;
+  top: 71%;
+  width: 100%;
+  height: 29%;
+  border-top: 2px solid rgba(255,176,32,0.35);
   background:
-    linear-gradient(180deg, rgba(255,176,32,0.05), transparent),
-    repeating-linear-gradient(90deg,
-      rgba(255,176,32,0.04) 0px,
-      rgba(255,176,32,0.04) 2px,
+    linear-gradient(180deg, rgba(255,176,32,0.06), transparent 80%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255,176,32,0.03) 0px,
+      rgba(255,176,32,0.03) 2px,
       transparent 2px,
-      transparent 40px);
-  border-top: 2px solid rgba(255,176,32,0.3);
-  opacity: 0.4;
-  transition: opacity 500ms var(--ease-out);
+      transparent 44px
+    );
+  opacity: 0.55;
+  transition: opacity 400ms var(--ease-out);
 }
 
-.office.is-active { opacity: 1; }
+.office.is-active {
+  opacity: 1;
+}
 
 .office-label {
   position: absolute;
-  top: 8px; right: 14px;
+  top: 6px;
+  right: 12px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9px;
   color: var(--accent-4);
-  letter-spacing: 0.15em;
+  letter-spacing: 0.12em;
 }
 
 .office-desk {
   position: absolute;
-  width: 40px; height: 22px;
+  width: 34px;
+  height: 18px;
   border: 1.5px solid var(--ink-3);
   border-radius: 2px;
   background: rgba(255,176,32,0.06);
@@ -345,192 +341,52 @@
 .office-desk::after {
   content: "";
   position: absolute;
-  bottom: -7px; left: 6px; right: 6px;
-  height: 7px;
-  background: repeating-linear-gradient(90deg, var(--ink-3) 0 2px, transparent 2px 4px);
-  opacity: 0.4;
+  bottom: -5px;
+  left: 6px;
+  right: 6px;
+  height: 5px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--ink-3) 0 2px,
+    transparent 2px 4px
+  );
+  opacity: 0.35;
 }
 
-.desk-1 { bottom: 24px; right: 18%; }
-.desk-2 { bottom: 24px; right: 42%; }
-.desk-3 { bottom: 24px; right: 66%; }
+.desk-1 { bottom: 16px; right: 14%; }
+.desk-2 { bottom: 16px; right: 40%; }
+.desk-3 { bottom: 16px; right: 66%; }
 
-/* ---------- حباب گوز ---------- */
-.fart-cloud {
+/* ---------- لایهٔ افکت‌های مکانی ---------- */
+.scene-fx {
   position: absolute;
-  font-size: 36px;
-  opacity: 0;
+  inset: 0;
   pointer-events: none;
-  z-index: 40;
-  transform: translate(-50%, -50%);
+  z-index: 35;
 }
 
-.fart-cloud.is-erupting {
-  animation: fartCloudRise 1.4s var(--ease-out) forwards;
-}
-
-@keyframes fartCloudRise {
-  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
-  15%  { opacity: 1; transform: translate(-50%, -60%) scale(1.2); }
-  40%  { opacity: 0.9; transform: translate(-50%, -80%) scale(1.5); }
-  100% { opacity: 0; transform: translate(-50%, -140%) scale(2.2); }
-}
-
-/* ---------- کپشن ---------- */
+/* ---------- کپشن کوتاه ---------- */
 .scene-caption {
   position: absolute;
-  bottom: 14px; left: 50%;
+  bottom: 10px;
+  left: 50%;
   transform: translateX(-50%);
-  padding: 8px 16px;
-  background: rgba(7,7,10,0.88);
+  padding: 6px 12px;
+  background: rgba(6,7,10,0.9);
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 500;
   color: var(--ink-0);
-  letter-spacing: 0.02em;
   opacity: 0;
-  transition: opacity 420ms var(--ease-out);
+  transition: opacity 300ms var(--ease-out);
   white-space: nowrap;
   max-width: 92%;
   overflow: hidden;
   text-overflow: ellipsis;
   z-index: 50;
-  font-weight: 500;
 }
 
-.scene-caption.is-visible { opacity: 1; }
-
-/* ---------- کنترل‌ها ---------- */
-.scene-controls {
-  display: flex; gap: 12px;
-  justify-content: center; flex-wrap: wrap;
-  margin-bottom: 28px;
-}
-
-/* ---------- پنل توضیح ---------- */
-.scene-info {
-  position: relative;
-  padding: 28px;
-  border: 1px solid var(--line-strong);
-  border-radius: 18px;
-  background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
-  max-width: 900px;
-  margin: 0 auto;
-  overflow: hidden;
-}
-
-.scene-info::before {
-  content: "";
-  position: absolute;
-  top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3));
-  background-size: 200% 100%;
-  animation: sweepGradient 4s linear infinite;
-}
-
-@keyframes sweepGradient {
-  0% { background-position: 0% 0; }
-  100% { background-position: 200% 0; }
-}
-
-.info-kicker {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.3em;
-  color: var(--accent-2);
-  margin-bottom: 10px;
-}
-
-.info-title {
-  font-size: 22px;
-  font-weight: 800;
-  color: var(--ink-0);
-  margin-bottom: 12px;
-}
-
-.info-body {
-  font-size: 14.5px;
-  color: var(--ink-1);
-  line-height: 1.9;
-  margin-bottom: 16px;
-}
-
-.info-warning {
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: rgba(255,61,61,0.1);
-  border-right: 3px solid var(--danger);
-  color: var(--ink-0);
-  font-size: 14px;
-  line-height: 1.8;
-  margin-bottom: 16px;
-  font-weight: 500;
-  animation: warningPulse 2s ease-in-out infinite;
-}
-
-@keyframes warningPulse {
-  0%, 100% { background: rgba(255,61,61,0.1); }
-  50%      { background: rgba(255,61,61,0.16); }
-}
-
-.info-warning::before {
-  content: "⚠️ ";
-  margin-inline-end: 4px;
-}
-
-.info-quote {
-  font-size: 14px;
-  font-style: italic;
-  color: var(--ink-1);
-  padding: 12px 16px;
-  border-right: 2px solid var(--accent);
-  background: rgba(182,255,58,0.04);
-  border-radius: 4px;
-  margin-bottom: 18px;
-}
-
-/* ---------- متر آشوب ---------- */
-.chaos-meter {
-  margin-top: 16px;
-}
-
-.chaos-meter-label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: var(--ink-2);
-  margin-bottom: 6px;
-}
-
-.chaos-meter-bar {
-  height: 8px;
-  background: var(--bg-3);
-  border-radius: 999px;
-  overflow: hidden;
-  position: relative;
-}
-
-.chaos-meter-fill {
-  height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, var(--accent), var(--accent-4), var(--danger));
-  border-radius: 999px;
-  transition: width 900ms var(--ease-out);
-  position: relative;
-}
-
-.chaos-meter-fill::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
-  animation: shimmer 2s linear infinite;
-}
-
-@keyframes shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+.scene-caption.is-visible {
+  opacity: 1;
 }

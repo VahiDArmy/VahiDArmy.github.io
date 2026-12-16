@@ -1,4 +1,4 @@
-import { qs, wait, rand, pick } from './utils.js';
+import { qs, wait, randInt } from './utils.js';
 
 export class GlitchManager {
   constructor() {
@@ -8,69 +8,40 @@ export class GlitchManager {
     this.busy = false;
   }
 
-  async trigger({ intensity = 'med', duration = 500 } = {}) {
+  async sweep({ duration = 420 } = {}) {
     if (this.busy) return;
     this.busy = true;
-
-    this.body.classList.add('is-glitching');
     this.layer.classList.add('is-active');
-
-    const blocks = intensity === 'hard' ? 8 : intensity === 'med' ? 4 : 2;
-    for (let i = 0; i < blocks; i++) this.spawnBlock();
-
-    if (intensity === 'hard') {
-      this.flashScreen();
-      this.shakeScreen();
-    }
-
     await wait(duration);
-    this.body.classList.remove('is-glitching');
     this.layer.classList.remove('is-active');
     this.busy = false;
   }
 
-  spawnBlock() {
-    const b = document.createElement('div');
-    b.className = 'glitch-block';
-    b.style.cssText = `
-      top: ${rand(0, 100)}%;
-      left: ${rand(0, 100)}%;
-      width: ${rand(60, 220)}px;
-      height: ${rand(4, 16)}px;
-      background: ${pick(['#b6ff3a', '#ff2e88', '#38e8ff', '#ffb020'])};
-    `;
-    this.layer.appendChild(b);
-    setTimeout(() => b.remove(), 400);
-  }
-
-  flashScreen() {
+  flash() {
     this.flash.classList.add('is-active');
-    setTimeout(() => this.flash.classList.remove('is-active'), 320);
-  }
-
-  shakeScreen() {
-    this.body.classList.add('is-shaking');
-    setTimeout(() => this.body.classList.remove('is-shaking'), 500);
-  }
-
-  async glitchFrame(node) {
-    if (!node) return;
-    node.classList.add('is-glitching');
-    await wait(500);
-    node.classList.remove('is-glitching');
+    setTimeout(() => this.flash.classList.remove('is-active'), 300);
   }
 
   async glitchViewport(node) {
     if (!node) return;
-    node.classList.add('is-transitioning');
-    await wait(600);
-    node.classList.remove('is-transitioning');
+    node.classList.add('is-glitching');
+    await wait(420);
+    node.classList.remove('is-glitching');
   }
 
   async glitchText(node) {
     if (!node) return;
     node.classList.add('glitch-hard');
-    await wait(500);
+    await wait(450);
     node.classList.remove('glitch-hard');
+  }
+
+  async chaosGlitch(node) {
+    this.flash();
+    this.body.classList.add('is-chaos-glitch');
+    if (node) node.classList.add('is-shaking');
+    await wait(650);
+    this.body.classList.remove('is-chaos-glitch');
+    if (node) node.classList.remove('is-shaking');
   }
 }

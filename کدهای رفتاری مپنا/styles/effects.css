@@ -1,271 +1,285 @@
 /* ==========================================================================
-   EFFECTS — ایموجی، گلیچ، ذرات
+   EFFECTS — افکت‌های مکانی: دود گوز، واکنش ناظر، آشوب، گلیچ
    ========================================================================== */
 
-#emoji-layer { z-index: 9996; overflow: hidden; }
-
-.emoji-burst {
+/* ---------- دود گوز (در جای خودش، نه وسط صفحه) ---------- */
+.fx-fart {
   position: absolute;
-  pointer-events: none;
-  font-size: clamp(60px, 12vw, 180px);
-  font-weight: 900;
+  transform: translate(-50%, -50%);
+  font-size: 18px;
   line-height: 1;
-  filter: drop-shadow(0 0 24px currentColor);
-  will-change: transform, opacity;
-  animation-fill-mode: forwards;
-  user-select: none;
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 0 8px rgba(182,255,58,0.75));
+  animation: fxFartRise 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.emoji-burst.kind-fart   { color: var(--accent); }
-.emoji-burst.kind-skull  { color: var(--ink-0); }
-.emoji-burst.kind-demon  { color: var(--accent-2); }
-.emoji-burst.kind-ogre   { color: var(--accent-4); }
-.emoji-burst.kind-cover  { color: var(--accent-3); }
-
-@keyframes emojiBurstRise {
-  0%   { opacity: 0; transform: translate(-50%, 0) scale(0.2) rotate(0); }
-  15%  { opacity: 1; transform: translate(-50%, -12vh) scale(1.3) rotate(8deg); }
-  40%  { opacity: 1; transform: translate(-50%, -22vh) scale(1.6) rotate(-6deg); }
-  70%  { opacity: 0.9; transform: translate(-50%, -32vh) scale(1.9) rotate(10deg); }
-  100% { opacity: 0; transform: translate(-50%, -55vh) scale(2.6) rotate(-4deg); }
+@keyframes fxFartRise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -70%) scale(1.05);
+  }
+  65% {
+    opacity: 0.85;
+    transform: translate(-50%, -140%) scale(1.35);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -220%) scale(1.8);
+  }
 }
 
-@keyframes emojiBurstExplode {
-  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(0); }
-  20%  { opacity: 1; transform: translate(-50%, -50%) scale(1.8) rotate(20deg); }
-  50%  { opacity: 1; transform: translate(-50%, -50%) scale(2.4) rotate(-15deg); }
-  80%  { opacity: 0.7; transform: translate(-50%, -50%) scale(2.8) rotate(25deg); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(3.4) rotate(0); }
-}
-
-/* ذرات */
-.particle {
+/* پاف‌های کوچک دود در محل خروج */
+.fx-puff {
   position: absolute;
-  width: 8px; height: 8px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 12px currentColor;
+  background: radial-gradient(circle, rgba(182,255,58,0.55), transparent 70%);
+  transform: translate(-50%, -50%);
   pointer-events: none;
-  animation: particleFly 1.2s var(--ease-out) forwards;
+  animation: fxPuffOut 1.1s var(--ease-out) forwards;
 }
 
-@keyframes particleFly {
-  0%   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px))) scale(0.2); }
+@keyframes fxPuffOut {
+  0% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+      calc(-50% + var(--dx, 0px)),
+      calc(-50% + var(--dy, -26px))
+    ) scale(1.8);
+  }
 }
 
-/* موج ضربه */
-.shockwave {
+/* ---------- واکنش ناظر (بالای سر خود ناظر) ---------- */
+.fx-react {
   position: absolute;
-  border-radius: 50%;
-  border: 3px solid var(--accent);
+  transform: translate(-50%, -100%);
+  font-size: 15px;
+  line-height: 1;
   pointer-events: none;
-  animation: shockwaveExpand 0.9s var(--ease-out) forwards;
+  opacity: 0;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgba(6,7,10,0.78);
+  border: 1px solid rgba(56,232,255,0.35);
+  animation: fxReactPop 1.5s var(--ease-out) forwards;
 }
 
-@keyframes shockwaveExpand {
-  0%   { opacity: 1; transform: translate(-50%, -50%) scale(0.1); border-width: 4px; }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(3); border-width: 0.5px; }
+@keyframes fxReactPop {
+  0%   { opacity: 0; transform: translate(-50%, -80%) scale(0.5); }
+  20%  { opacity: 1; transform: translate(-50%, -110%) scale(1.1); }
+  75%  { opacity: 1; transform: translate(-50%, -130%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -160%) scale(0.9); }
 }
 
-/* دود */
-.fart-puff {
+/* ---------- نشانگر مسیر (فلش کوتاه از عامل به سمت مقصد) ---------- */
+.fx-path {
   position: absolute;
-  width: 40px; height: 40px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(182,255,58,0.6), transparent 70%);
+  height: 2px;
+  background: linear-gradient(90deg, rgba(182,255,58,0.1), var(--accent));
+  transform-origin: right center;
+  border-radius: 2px;
+  opacity: 0;
   pointer-events: none;
-  animation: puffExpand 1.6s var(--ease-out) forwards;
+  animation: fxPathDraw 0.9s var(--ease-out) forwards;
 }
 
-@keyframes puffExpand {
-  0%   { opacity: 0.9; transform: translate(-50%, -50%) scale(0.2); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,-100px))) scale(2.5); }
-}
-
-/* کانفتی */
-.confetti {
+.fx-path::after {
+  content: "";
   position: absolute;
-  width: 10px; height: 14px;
+  left: -1px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid var(--accent);
+  border-left: 2px solid var(--accent);
+  transform: translateY(-50%) rotate(-45deg);
+}
+
+@keyframes fxPathDraw {
+  0%   { opacity: 0; transform: scaleX(0); }
+  30%  { opacity: 1; }
+  80%  { opacity: 1; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
+/* ---------- گوز «ممنوع/آشوب» (روی صحنه، کنار شخصیت خاطی) ---------- */
+.fx-chaos-mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   pointer-events: none;
-  animation: confettiFall 2.4s linear forwards;
+  animation: fxChaosPulse 1.8s ease-out forwards;
 }
 
-@keyframes confettiFall {
-  0%   { opacity: 0; transform: translate(-50%, -50%) rotate(0); }
-  10%  { opacity: 1; }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,80vh))) rotate(var(--rot,720deg)); }
+.fx-chaos-mark .mark-emoji {
+  font-size: 26px;
+  line-height: 1;
+  filter: drop-shadow(0 0 12px rgba(255,61,61,0.8));
 }
 
-/* ============ GLITCH ============ */
+.fx-chaos-mark .mark-label {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255,61,61,0.2);
+  border: 1px solid rgba(255,61,61,0.6);
+  color: #ff9b9b;
+  white-space: nowrap;
+}
 
-.glitch-text { position: relative; display: inline-block; }
+@keyframes fxChaosPulse {
+  0%   { opacity: 0; transform: translate(-50%, -30%) scale(0.5); }
+  20%  { opacity: 1; transform: translate(-50%, -60%) scale(1.12); }
+  70%  { opacity: 1; transform: translate(-50%, -70%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -95%) scale(0.92); }
+}
+
+/* ---------- گلیچ متن ---------- */
+.glitch-text {
+  position: relative;
+  display: inline-block;
+}
 
 .glitch-text::before,
 .glitch-text::after {
   content: attr(data-text);
-  position: absolute; inset: 0;
+  position: absolute;
+  inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 100ms;
 }
 
 .glitch-text:hover::before,
-.glitch-text:hover::after { opacity: 0.85; }
+.glitch-text:hover::after {
+  opacity: 0.8;
+}
 
 .glitch-text:hover::before {
   color: var(--accent-2);
-  transform: translate(-2px, 0);
-  clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%);
+  transform: translate(-1.5px, 0);
+  clip-path: polygon(0 0, 100% 0, 100% 40%, 0 40%);
   animation: glitchSlice1 0.4s steps(4) infinite;
 }
 
 .glitch-text:hover::after {
   color: var(--accent-3);
-  transform: translate(2px, 0);
-  clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%);
+  transform: translate(1.5px, 0);
+  clip-path: polygon(0 60%, 100% 60%, 100% 100%, 0 100%);
   animation: glitchSlice2 0.4s steps(4) infinite;
 }
 
 @keyframes glitchSlice1 {
-  0%   { transform: translate(-2px, 0); clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%); }
-  25%  { transform: translate(2px, -2px); clip-path: polygon(0 10%, 100% 10%, 100% 40%, 0 40%); }
-  50%  { transform: translate(-3px, 1px); clip-path: polygon(0 20%, 100% 20%, 100% 45%, 0 45%); }
-  75%  { transform: translate(3px, 0); clip-path: polygon(0 5%, 100% 5%, 100% 35%, 0 35%); }
-  100% { transform: translate(-2px, 0); clip-path: polygon(0 0, 100% 0, 100% 35%, 0 35%); }
+  0%   { transform: translate(-1.5px, 0); clip-path: polygon(0 0, 100% 0, 100% 40%, 0 40%); }
+  50%  { transform: translate(2px, -1px); clip-path: polygon(0 15%, 100% 15%, 100% 45%, 0 45%); }
+  100% { transform: translate(-1.5px, 0); clip-path: polygon(0 0, 100% 0, 100% 40%, 0 40%); }
 }
 
 @keyframes glitchSlice2 {
-  0%   { transform: translate(2px, 0); clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%); }
-  25%  { transform: translate(-2px, 2px); clip-path: polygon(0 60%, 100% 60%, 100% 90%, 0 90%); }
-  50%  { transform: translate(3px, -1px); clip-path: polygon(0 70%, 100% 70%, 100% 100%, 0 100%); }
-  75%  { transform: translate(-3px, 0); clip-path: polygon(0 65%, 100% 65%, 100% 95%, 0 95%); }
-  100% { transform: translate(2px, 0); clip-path: polygon(0 65%, 100% 65%, 100% 100%, 0 100%); }
+  0%   { transform: translate(1.5px, 0); clip-path: polygon(0 60%, 100% 60%, 100% 100%, 0 100%); }
+  50%  { transform: translate(-2px, 1px); clip-path: polygon(0 55%, 100% 55%, 100% 90%, 0 90%); }
+  100% { transform: translate(1.5px, 0); clip-path: polygon(0 60%, 100% 60%, 100% 100%, 0 100%); }
 }
 
-/* گلیچ کل صفحه */
-body.is-glitching {
-  animation: bodyGlitch 0.6s steps(2) 1;
+.glitch-hard {
+  animation: glitchHard 0.45s steps(3) 1;
 }
-
-@keyframes bodyGlitch {
-  0%   { filter: none; transform: translate(0, 0); }
-  10%  { filter: hue-rotate(30deg) saturate(1.8); transform: translate(-3px, 1px) skewX(-0.5deg); }
-  20%  { filter: invert(0.08) hue-rotate(-40deg); transform: translate(2px, -2px) skewX(0.4deg); }
-  30%  { filter: hue-rotate(90deg); transform: translate(-1px, 2px); }
-  40%  { filter: none; transform: translate(3px, 0) skewX(-0.3deg); }
-  50%  { filter: contrast(1.6) saturate(2); transform: translate(-2px, -1px); }
-  60%  { filter: none; transform: translate(1px, 1px); }
-  70%  { filter: hue-rotate(-60deg); transform: translate(-3px, 0) skewX(0.4deg); }
-  80%  { filter: none; transform: translate(2px, -1px); }
-  90%  { filter: contrast(1.3); transform: translate(0, 2px); }
-  100% { filter: none; transform: translate(0, 0); }
-}
-
-#glitch-layer.is-active::before,
-#glitch-layer.is-active::after {
-  content: "";
-  position: absolute; inset: 0;
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-
-#glitch-layer.is-active::before {
-  background: linear-gradient(90deg, transparent 0%,
-    rgba(255,46,136,0.5) 30%,
-    transparent 45%,
-    rgba(56,232,255,0.5) 60%,
-    transparent 100%);
-  animation: glitchBar1 0.4s steps(6);
-}
-
-#glitch-layer.is-active::after {
-  background: repeating-linear-gradient(to bottom,
-    transparent 0px, transparent 4px,
-    rgba(182,255,58,0.4) 4px, rgba(182,255,58,0.4) 6px);
-  animation: glitchBar2 0.4s steps(6);
-}
-
-@keyframes glitchBar1 {
-  0%   { transform: translateX(-100%) skewX(-10deg); opacity: 0; }
-  20%  { transform: translateX(0) skewX(-10deg); opacity: 1; }
-  100% { transform: translateX(100%) skewX(-10deg); opacity: 0; }
-}
-
-@keyframes glitchBar2 {
-  0%   { clip-path: inset(0 0 100% 0); }
-  50%  { clip-path: inset(40% 0 40% 0); }
-  100% { clip-path: inset(100% 0 0 0); }
-}
-
-.glitch-block {
-  position: absolute;
-  background: var(--accent);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-  animation: glitchBlockMove 0.3s steps(4);
-}
-
-@keyframes glitchBlockMove {
-  0%   { transform: translate(0, 0) scaleX(1); opacity: 0.8; }
-  50%  { transform: translate(20px, -10px) scaleX(1.4); opacity: 1; }
-  100% { transform: translate(-10px, 10px) scaleX(0.6); opacity: 0; }
-}
-
-#flash-layer { background: #fff; opacity: 0; pointer-events: none; z-index: 9997; }
-#flash-layer.is-active { animation: whiteFlash 0.3s ease-out; }
-
-@keyframes whiteFlash {
-  0%   { opacity: 0.85; }
-  100% { opacity: 0; }
-}
-
-.glitch-hard { animation: glitchHard 0.5s steps(3) 1; }
 
 @keyframes glitchHard {
   0%   { transform: translate(0, 0); color: inherit; text-shadow: none; }
-  20%  { transform: translate(-4px, 2px); color: var(--accent-2); text-shadow: 4px 0 var(--accent-3), -4px 0 var(--accent); }
-  40%  { transform: translate(3px, -2px); color: var(--accent-3); text-shadow: -3px 0 var(--accent-2), 3px 0 var(--accent); }
-  60%  { transform: translate(-2px, -1px); color: var(--accent); text-shadow: 2px 0 var(--accent-2), -2px 0 var(--accent-3); }
-  80%  { transform: translate(2px, 1px); color: var(--ink-0); text-shadow: none; }
+  25%  { transform: translate(-2px, 1px); color: var(--accent-2); text-shadow: 2px 0 var(--accent-3), -2px 0 var(--accent); }
+  50%  { transform: translate(2px, -1px); color: var(--accent-3); text-shadow: -2px 0 var(--accent-2), 2px 0 var(--accent); }
+  75%  { transform: translate(-1px, -1px); color: var(--accent); }
   100% { transform: translate(0, 0); color: inherit; text-shadow: none; }
 }
 
-/* Screen shake */
-body.is-shaking { animation: screenShake 0.4s var(--ease-out); }
-
-@keyframes screenShake {
-  0%, 100% { transform: translate(0, 0); }
-  15% { transform: translate(-6px, 4px) rotate(-0.4deg); }
-  30% { transform: translate(6px, -4px) rotate(0.4deg); }
-  45% { transform: translate(-4px, -3px); }
-  60% { transform: translate(5px, 3px); }
-  75% { transform: translate(-3px, 2px); }
-  90% { transform: translate(3px, -2px); }
+/* گلیچ صحنه (کوتاه، فقط روی خود فریم) */
+.scene-viewport.is-glitching {
+  animation: viewportGlitch 0.42s steps(3) 1;
 }
 
-.scene-frame.is-glitching { animation: frameGlitch 0.5s steps(3) 1; }
-
-@keyframes frameGlitch {
-  0%   { transform: translate(0, 0) skew(0); filter: none; }
-  20%  { transform: translate(-4px, 2px) skewX(-0.6deg); filter: hue-rotate(40deg) saturate(1.5); }
-  40%  { transform: translate(3px, -2px) skewX(0.5deg); filter: hue-rotate(-30deg) contrast(1.3); }
-  60%  { transform: translate(-2px, 1px) skewX(-0.3deg); filter: none; }
-  80%  { transform: translate(2px, -1px) skewX(0.2deg); filter: brightness(1.15); }
-  100% { transform: translate(0, 0) skew(0); filter: none; }
+@keyframes viewportGlitch {
+  0%   { transform: translate(0, 0); filter: none; }
+  25%  { transform: translate(-3px, 2px); filter: hue-rotate(45deg) saturate(1.4); }
+  50%  { transform: translate(3px, -2px); filter: hue-rotate(-35deg) contrast(1.25); }
+  75%  { transform: translate(-2px, 1px); filter: none; }
+  100% { transform: translate(0, 0); filter: none; }
 }
 
-.scene-viewport.is-transitioning { animation: viewportShake 0.6s var(--ease-out); }
+/* گلیچ کل صفحه فقط برای آشوب شدید */
+body.is-chaos-glitch {
+  animation: bodyChaosGlitch 0.65s steps(2) 1;
+}
 
-@keyframes viewportShake {
+@keyframes bodyChaosGlitch {
+  0%   { filter: none; transform: translate(0, 0); }
+  15%  { filter: hue-rotate(30deg) saturate(1.6); transform: translate(-3px, 1px); }
+  35%  { filter: contrast(1.4) hue-rotate(-25deg); transform: translate(3px, -2px); }
+  55%  { filter: none; transform: translate(-2px, 2px); }
+  75%  { filter: brightness(1.15); transform: translate(2px, -1px); }
+  100% { filter: none; transform: translate(0, 0); }
+}
+
+/* اسکن‌لاین گلیچ روی صفحه (فقط لحظهٔ آشوب/ترنزیشن) */
+#glitch-layer.is-active::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255,46,136,0.28) 35%,
+    transparent 50%,
+    rgba(56,232,255,0.28) 65%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  animation: glitchBarSweep 0.45s steps(5) forwards;
+}
+
+@keyframes glitchBarSweep {
+  0%   { transform: translateX(-100%) skewX(-8deg); opacity: 0; }
+  25%  { transform: translateX(0) skewX(-8deg); opacity: 1; }
+  100% { transform: translateX(100%) skewX(-8deg); opacity: 0; }
+}
+
+/* فلاش سفید کوتاه */
+#flash-layer {
+  background: #fff;
+  opacity: 0;
+}
+
+#flash-layer.is-active {
+  animation: whiteFlash 0.28s ease-out;
+}
+
+@keyframes whiteFlash {
+  0%   { opacity: 0.7; }
+  100% { opacity: 0; }
+}
+
+/* لرزش ملایم صحنه هنگام آشوب */
+.scene-viewport.is-shaking {
+  animation: sceneShake 0.42s var(--ease-out);
+}
+
+@keyframes sceneShake {
   0%, 100% { transform: translate(0, 0); }
-  10% { transform: translate(-8px, 4px) rotate(-0.6deg); }
-  20% { transform: translate(8px, -4px) rotate(0.6deg); }
-  30% { transform: translate(-6px, -6px); filter: hue-rotate(60deg); }
-  40% { transform: translate(6px, 6px); filter: hue-rotate(-40deg); }
-  50% { transform: translate(-4px, 2px); filter: none; }
-  60% { transform: translate(4px, -2px); }
-  70% { transform: translate(-2px, 0); }
-  80% { transform: translate(2px, 0); }
-  100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
 }

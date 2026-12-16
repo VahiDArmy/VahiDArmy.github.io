@@ -23,20 +23,21 @@ export class Character {
       el('div', { class: 'char-leg left' }),
       el('div', { class: 'char-leg right' }),
     );
-    const bubble = el('div', { class: 'char-fart-bubble' }, '💨');
 
-    root.append(nameTag, head, body, legs, bubble);
+    root.append(nameTag, head, body, legs);
     root.style.left = `${this.x}%`;
     root.style.top = `${this.y}%`;
 
     this.root = root;
-    this.bubbleNode = bubble;
     return root;
   }
 
-  mount(parent) { parent.appendChild(this.el); return this; }
+  mount(parent) {
+    parent.appendChild(this.el);
+    return this;
+  }
 
-  async moveTo(x, y, { walking = true, duration = 700 } = {}) {
+  async moveTo(x, y, { walking = true, duration = 650 } = {}) {
     if (walking) this.el.classList.add('is-walking');
     this.x = x;
     this.y = y;
@@ -56,21 +57,19 @@ export class Character {
 
   async fart() {
     this.setState('farting');
-    this.bubbleNode.classList.add('is-erupting');
-    await wait(1200);
-    this.bubbleNode.classList.remove('is-erupting');
+    await wait(500);
     this.setState('idle');
   }
 
   async listen() {
     this.setState('listening');
-    await wait(1500);
+    await wait(1300);
     this.setState('idle');
   }
 
   async shock() {
     this.setState('shocked');
-    await wait(1400);
+    await wait(1200);
     this.setState('idle');
   }
 }

@@ -10,8 +10,11 @@ export const el = (tag, attrs = {}, ...children) => {
     else if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
     else if (k.startsWith('on') && typeof v === 'function') {
       node.addEventListener(k.slice(2).toLowerCase(), v);
-    } else if (k === 'html') node.innerHTML = v;
-    else node.setAttribute(k, v);
+    } else if (k === 'html') {
+      node.innerHTML = v;
+    } else {
+      node.setAttribute(k, v);
+    }
   }
   for (const child of children) {
     if (child == null) continue;
