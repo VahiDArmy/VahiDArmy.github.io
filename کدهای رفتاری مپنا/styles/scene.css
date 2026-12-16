@@ -20,9 +20,11 @@
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--ink-2);
+  min-height: 36px;
+  box-sizing: border-box;
 }
 
-.chrome-dots { display: flex; gap: 5px; }
+.chrome-dots { display: flex; gap: 5px; flex-shrink: 0; }
 .chrome-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
 .chrome-dots span:nth-child(1) { background: #ff5f56; }
 .chrome-dots span:nth-child(2) { background: #ffbd2e; }
@@ -32,6 +34,10 @@
   flex: 1;
   text-align: center;
   letter-spacing: 0.08em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chrome-pill {
@@ -45,6 +51,7 @@
   font-weight: 700;
   white-space: nowrap;
   transition: all 300ms var(--ease-out);
+  flex-shrink: 0;
 }
 
 .chrome-pill.danger {
@@ -52,6 +59,30 @@
   border-color: rgba(255,61,61,0.5);
   color: var(--danger);
 }
+
+/* دکمهٔ اجرا در منتهاالیه نوار */
+.chrome-fart-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-4));
+  color: var(--bg-0);
+  font-family: var(--font-sans);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 0 10px rgba(182,255,58,0.3);
+  transition: transform 160ms var(--ease-spring),
+              box-shadow 300ms var(--ease-out);
+}
+
+.chrome-fart-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(182,255,58,0.5);
+}
+
+.chrome-fart-btn:active { transform: scale(0.95); }
 
 /* Viewport */
 .scene-viewport {
@@ -83,7 +114,6 @@
               background 350ms var(--ease-out);
 }
 
-/* چیدمان: دو ردیف با یک راهروی میانی افقی */
 .stall-tl { left: 2%;  top: 2%;  width: 29%; height: 28%; }
 .stall-tr { left: 33%; top: 2%;  width: 29%; height: 28%; }
 .stall-bl { left: 2%;  top: 44%; width: 29%; height: 26%; }
@@ -117,7 +147,6 @@
   letter-spacing: 0.04em;
 }
 
-/* توالت CSS-only داخل غرفه (بدون ایموجی اضافه) */
 .stall-toilet {
   position: absolute;
   bottom: 10px;
@@ -165,26 +194,20 @@
     box-shadow 320ms var(--ease-out);
 }
 
-/* درب غرفه‌های ردیف بالا: پایین غرفه (رو به راهروی میانی) */
 .stall-top .stall-door { bottom: -3px; }
-
-/* درب غرفه‌های ردیف پایین: بالای غرفه (رو به راهروی میانی) */
 .stall-bottom .stall-door { top: -3px; }
 
-/* درب بسته = کوچک و سبز */
 .stall-door.is-closed {
   width: 24px;
   background: var(--accent);
 }
 
-/* درب باز = پهن و نارنجی */
 .stall-door.is-open {
   width: 82%;
   background: var(--accent-4);
   box-shadow: 0 0 12px rgba(255,176,32,0.7);
 }
 
-/* درب در حال بسته شدن */
 .stall-door.is-closing {
   animation: doorClosing 520ms var(--ease-out);
 }

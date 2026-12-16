@@ -1,20 +1,12 @@
 import { qs } from './utils.js';
 
-/**
- * افکت‌های مکانی: هر ایموجی/افکت دقیقاً در جای خودش روی صحنه ظاهر می‌شود.
- * مختصات همه در درصد نسبت به کادر صحنه (0..100) است.
- */
 export class EffectsManager {
   constructor(sceneViewport) {
     this.viewport = sceneViewport;
     this.fxLayer = qs('#scene-fx');
   }
 
-  /**
-   * دود گوز در محل خروج (x, y در درصد نسبت به صحنه)
-   */
   fartAt(x, y, { intensity = 1 } = {}) {
-    // ایموجی اصلی 💨 در محل خروج
     const cloud = document.createElement('div');
     cloud.className = 'fx-fart';
     cloud.textContent = '💨';
@@ -24,7 +16,6 @@ export class EffectsManager {
     this.fxLayer.appendChild(cloud);
     setTimeout(() => cloud.remove(), 1400);
 
-    // چند پاف کوچک اطراف همان نقطه
     const puffs = 4 + Math.round(intensity * 2);
     for (let i = 0; i < puffs; i++) {
       const p = document.createElement('div');
@@ -39,9 +30,6 @@ export class EffectsManager {
     }
   }
 
-  /**
-   * واکنش ناظر بالای سر خودش: symbol مثل '🙉' یا '👂' یا '👀'
-   */
   observerReact(x, y, symbol = '🙉') {
     const node = document.createElement('div');
     node.className = 'fx-react';
@@ -52,16 +40,11 @@ export class EffectsManager {
     setTimeout(() => node.remove(), 1650);
   }
 
-  /**
-   * فلش مسیر از یک نقطه به نقطهٔ دیگر (برای نشان دادن نیت/مسیر حرکت)
-   */
   path(from, to) {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
-    const length = Math.hypot(dx, dy);
     const angle = Math.atan2(dy, dx) * (180 / Math.PI);
 
-    // تبدیل درصد به پیکسل داخل کادر صحنه برای طول دقیق
     const rect = this.viewport.getBoundingClientRect();
     const lenPx = Math.hypot(
       (dx / 100) * rect.width,
@@ -79,9 +62,6 @@ export class EffectsManager {
     setTimeout(() => node.remove(), 1000);
   }
 
-  /**
-   * نشانگر آشوب در محل خاطی (روی صحنه، کنار شخصیت یا میز)
-   */
   chaosMark(x, y, emoji = '👿', label = 'بدون نیت') {
     const wrap = document.createElement('div');
     wrap.className = 'fx-chaos-mark';

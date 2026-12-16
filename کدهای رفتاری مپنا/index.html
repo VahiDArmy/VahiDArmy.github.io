@@ -34,10 +34,9 @@
     </div>
   </header>
 
-  <!-- بخش اصلی: همان اولین چیزی که کاربر می‌بیند -->
+  <!-- بخش اصلی -->
   <main class="workspace" id="workspace">
 
-    <!-- عنوان و معرفی کوتاه در یک خط -->
     <div class="workspace-head">
       <div class="head-line">
         <span class="doc-tag glitch-text" data-text="CODE OF CONDUCT 01">CODE OF CONDUCT 01</span>
@@ -49,7 +48,7 @@
       </p>
     </div>
 
-    <!-- نوار انتخاب ماده (فشرده) -->
+    <!-- نوار انتخاب ماده -->
     <nav class="state-tabs" role="tablist" aria-label="مواد کد رفتاری">
       <button class="state-tab is-active" data-state="1" role="tab" aria-selected="true">
         <span class="tab-num">ماده ۰۱</span>
@@ -59,7 +58,7 @@
       <button class="state-tab" data-state="2" role="tab" aria-selected="false">
         <span class="tab-num">ماده ۰۲</span>
         <span class="tab-title">ورود به غرفه</span>
-        <span class="tab-sub">درب نیمه‌باز</span>
+        <span class="tab-sub">درب بسته / در حال بستن</span>
       </button>
       <button class="state-tab" data-state="3" role="tab" aria-selected="false">
         <span class="tab-num">ماده ۰۳</span>
@@ -73,7 +72,7 @@
       </button>
     </nav>
 
-    <!-- بدنهٔ اصلی: صحنه + پنل توضیح -->
+    <!-- بدنهٔ اصلی -->
     <div class="stage-grid">
 
       <!-- صحنه -->
@@ -82,6 +81,7 @@
           <div class="chrome-dots"><span></span><span></span><span></span></div>
           <div class="chrome-title">restroom_topology.map</div>
           <div class="chrome-pill" id="scene-status">ماده ۰۱ — مجاز</div>
+          <button class="chrome-fart-btn" id="btn-fart-chrome" title="اجرای عمل">💨 اجرا</button>
         </div>
 
         <div class="scene-viewport" id="scene-viewport">
@@ -101,12 +101,12 @@
               <div class="stall-door" data-door="tr"></div>
             </div>
 
-            <!-- راهروی میانی بین دو ردیف -->
+            <!-- راهروی میانی -->
             <div class="passage">
               <span class="passage-label">راهروی میانی</span>
             </div>
 
-            <!-- غرفه ۳ (غرفهٔ عامل) -->
+            <!-- غرفه ۳ -->
             <div class="stall stall-bottom stall-bl" data-stall="bl">
               <div class="stall-label">غرفه ۳</div>
               <div class="stall-toilet" aria-hidden="true"></div>
@@ -138,19 +138,19 @@
               <div class="office-desk desk-3"></div>
             </div>
 
-            <!-- لایهٔ افکت‌های مکانی (حباب گوز، واکنش ناظر و ...) -->
+            <!-- لایهٔ افکت‌های مکانی -->
             <div class="scene-fx" id="scene-fx" aria-hidden="true"></div>
 
             <!-- شخصیت‌ها -->
             <div class="character-mount" id="character-mount"></div>
 
-            <!-- کپشن کوتاه صحنه -->
+            <!-- کپشن -->
             <div class="scene-caption" id="scene-caption"></div>
           </div>
         </div>
       </section>
 
-      <!-- پنل توضیح در همین صفحه، کنار صحنه -->
+      <!-- پنل توضیح -->
       <aside class="info-panel" id="info-panel">
         <div class="info-head">
           <span class="info-code" id="info-code">ماده ۰۱</span>
@@ -160,12 +160,10 @@
         <h2 class="info-title" id="info-title"></h2>
         <p class="info-body" id="info-body"></p>
 
-        <!-- بلوک هشدار (فقط ماده ۴ / آشوب) -->
         <div class="info-warning hidden" id="info-warning"></div>
 
         <blockquote class="info-quote" id="info-quote"></blockquote>
 
-        <!-- متر آشوب -->
         <div class="chaos-meter">
           <div class="chaos-meter-head">
             <span>سطح آشوب</span>
@@ -176,21 +174,18 @@
           </div>
         </div>
 
-        <!-- کنترل‌ها -->
         <div class="scene-controls">
           <button class="btn btn-ghost" id="btn-prev" title="ماده قبل">◀</button>
           <button class="btn btn-fart" id="btn-fart">💨 اجرای عمل</button>
           <button class="btn btn-ghost" id="btn-next" title="ماده بعد">▶</button>
         </div>
 
-        <!-- دکمهٔ نمایش سناریوی خلاف / آشوب -->
         <button class="btn btn-chaos" id="btn-chaos">
           ☠️ بدون نیت در اتاق (آشوب)
         </button>
       </aside>
     </div>
 
-    <!-- راهنمای کوچک پایین -->
     <footer class="workspace-foot">
       <span>کلید <kbd>G</kbd> = گوز در محل تصادفی</span>
       <span>کلیدهای <kbd>←</kbd> <kbd>→</kbd> = جابه‌جایی ماده</span>

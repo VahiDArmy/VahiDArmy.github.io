@@ -29,7 +29,6 @@
   animation: headBob 2.4s ease-in-out infinite;
 }
 
-/* چشم‌های ساده */
 .char-head::before {
   content: "";
   position: absolute;
@@ -90,7 +89,6 @@
   50%      { transform: rotate(-3deg); }
 }
 
-/* رنگ‌ها */
 .character.is-operator {
   --char-color: #b6ff3a;
   --char-color-dark: #6b9a1e;
@@ -101,7 +99,6 @@
   --char-color-dark: #1a8aa0;
 }
 
-/* برچسب نام */
 .char-name {
   position: absolute;
   top: -17px;
@@ -127,7 +124,6 @@
   border-color: rgba(56,232,255,0.4);
 }
 
-/* راه رفتن */
 .character.is-walking .char-leg.left  { animation: walkL 0.5s ease-in-out infinite; }
 .character.is-walking .char-leg.right { animation: walkR 0.5s ease-in-out infinite; }
 .character.is-walking .char-head      { animation: headBob 0.5s ease-in-out infinite; }
@@ -146,7 +142,6 @@
   50%      { transform: translate(-50%, -50%) translateY(-2.5px); }
 }
 
-/* نشستن / داخل غرفه */
 .character.is-sitting { height: 36px; }
 .character.is-sitting .char-body {
   height: 16px;
@@ -156,7 +151,6 @@
   transform: translateX(-50%) translateY(1px) scaleY(0.4);
 }
 
-/* گوز زدن */
 .character.is-farting {
   animation: fartJolt 0.45s var(--ease-spring);
 }
@@ -168,7 +162,6 @@
   100% { transform: translate(-50%, -50%) scale(1) rotate(0); }
 }
 
-/* گوش دادن / شنیدن */
 .character.is-listening .char-head {
   animation: headTilt 1.3s ease-in-out infinite;
 }
@@ -179,7 +172,6 @@
   60%      { transform: translateX(-50%) rotate(7deg); }
 }
 
-/* شوکه شدن (آشوب) */
 .character.is-shocked {
   animation: shockShake 0.14s ease-in-out 8;
 }

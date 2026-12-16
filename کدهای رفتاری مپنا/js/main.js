@@ -3,9 +3,6 @@ import { GlitchManager } from './glitch.js';
 import { EffectsManager } from './effects.js';
 import { SceneManager } from './scenes.js';
 
-// ============================================================
-// متن‌های چهار ماده (کوتاه، ساده، در همین صفحه)
-// ============================================================
 const META = {
   1: {
     code: 'ماده ۰۱',
@@ -23,9 +20,9 @@ const META = {
     code: 'ماده ۰۲',
     badge: 'مجاز',
     danger: false,
-    title: 'ورود به غرفه، درب نیمه‌باز',
+    title: 'ورود به غرفه، درب بسته',
     body:
-      'عامل رفته تو غرفه ولی فرصت نکرده درب رو کامل ببنده. همون لحظه گوز می‌زنه. ' +
+      'عامل رفته تو غرفه و درب هم بسته است (یا در حال بسته شدن). همون لحظه گوز می‌زنه. ' +
       'برای ناظر فرقی با مادهٔ قبل نداره — چون نیت معلومه: داره می‌ره دستشویی.',
     warning: null,
     quote: '«نیت مهم‌تر از دربه.»',
@@ -59,9 +56,6 @@ const META = {
   },
 };
 
-// ============================================================
-// Boot
-// ============================================================
 async function boot() {
   const glitch = new GlitchManager();
   const viewport = qs('#scene-viewport');
@@ -77,14 +71,10 @@ async function boot() {
   wireControls(scene);
   wireKeyboard(scene, effects);
 
-  // شروع روی ماده ۱ بدون گلیچ اولیه
   updateInfoPanel(1);
   await scene.goToState(1, { withGlitch: false });
 }
 
-// ============================================================
-// تب‌های ماده‌ها
-// ============================================================
 function wireTabs(scene) {
   const tabs = qsa('.state-tab');
   tabs.forEach((tab) => {
@@ -106,13 +96,11 @@ function syncTabs(n) {
   });
 }
 
-// ============================================================
-// کنترل‌ها
-// ============================================================
 function wireControls(scene) {
   const btnPrev = qs('#btn-prev');
   const btnNext = qs('#btn-next');
   const btnFart = qs('#btn-fart');
+  const btnFartChrome = qs('#btn-fart-chrome');
   const btnChaos = qs('#btn-chaos');
 
   on(btnPrev, 'click', async () => {
@@ -134,17 +122,18 @@ function wireControls(scene) {
     await scene.triggerFart();
   });
 
+  on(btnFartChrome, 'click', async () => {
+    if (scene.busy) return;
+    await scene.triggerFart();
+  });
+
   on(btnChaos, 'click', async () => {
     if (scene.busy) return;
     await scene.triggerChaos();
-    // بعد از آشوب، پنل هشدار را نمایش بده
     updateChaosOverlay();
   });
 }
 
-// ============================================================
-// پنل توضیح
-// ============================================================
 function updateInfoPanel(n) {
   const meta = META[n];
   if (!meta) return;
@@ -176,7 +165,6 @@ function updateInfoPanel(n) {
   chaosValEl.textContent = `${toPersianDigits(meta.chaos)}٪`;
   chaosFillEl.style.width = `${meta.chaos}%`;
 
-  // گلیچ کوتاه روی عنوان
   titleEl.classList.remove('glitch-hard');
   void titleEl.offsetWidth;
   titleEl.classList.add('glitch-hard');
@@ -199,9 +187,6 @@ function updateChaosOverlay() {
   warningEl.classList.remove('hidden');
 }
 
-// ============================================================
-// کیبورد: G برای گوز، ← → برای ماده‌ها
-// ============================================================
 function wireKeyboard(scene, effects) {
   on(document, 'keydown', async (e) => {
     const t = e.target;
@@ -210,7 +195,6 @@ function wireKeyboard(scene, effects) {
     const key = e.key.toLowerCase();
 
     if (key === 'g') {
-      // گوز در محل عامل فعلی
       const op = scene.operator;
       scene.operator.fart();
       effects.fartAt(op.x + (Math.random() - 0.5) * 3, op.y + 1, { intensity: 0.9 });

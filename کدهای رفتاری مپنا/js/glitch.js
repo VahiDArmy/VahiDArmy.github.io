@@ -1,4 +1,4 @@
-import { qs, wait, randInt } from './utils.js';
+import { qs, wait } from './utils.js';
 
 export class GlitchManager {
   constructor() {
