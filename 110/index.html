@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>دعای استغفار — فرازهای ۲۹‌گانه</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Reem+Kufi:wght@400;600&family=Vazirmatn:wght@200;300;400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="./src/styles/site.css" />
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <canvas id="stars"></canvas>
+  <div class="aurora a1"></div>
+  <div class="aurora a2"></div>
+  <div class="aurora a3"></div>
+  <div class="aurora a4"></div>
+  <div class="grain"></div>
+  <div class="vignette"></div>
+</div>
+
+<div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+<div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+<nav class="rail" id="rail" aria-label="فهرست فرازها"></nav>
+
+<div id="app"></div>
+
+<button type="button" class="timer" id="timer" aria-pressed="false" title="برای شروع یا توقف بزنید">
+  <span class="dot" aria-hidden="true"></span>
+  <span class="txt" id="timerTxt">00:00</span>
+</button>
+
+<button class="to-top" id="toTop" aria-label="بازگشت به بالا">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 19V5M5 12l7-7 7 7"/>
+  </svg>
+</button>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
