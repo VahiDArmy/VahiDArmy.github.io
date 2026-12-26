@@ -13,16 +13,35 @@ export function setToken(t) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+async function fetchFirstOk(urls, signal) {
+  let lastErr;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { signal });
+      if (res.ok) return await res.json();
+      lastErr = new Error('HTTP ' + res.status + ' ' + url);
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error('fetch failed');
+}
+
 export async function fetchSurahs(signal) {
-  const res = await fetch('./content/surahs_index.json', { signal, cache: 'force-cache' });
-  if (!res.ok) throw new Error('fetch surahs');
-  return res.json();
+  return fetchFirstOk([
+    './content/surahs_index.json',
+    './content/surahs_index%20(1).json',
+    './surahs_index.json',
+    './surahs_index%20(1).json'
+  ], signal);
 }
 
 export async function fetchSurah(n, signal) {
-  const res = await fetch(`./content/${n}.json`, { signal, cache: 'force-cache' });
-  if (!res.ok) throw new Error('fetch surah');
-  return res.json();
+  return fetchFirstOk([
+    `./content/${n}.json`,
+    `./${n}.json`
+  ], signal);
 }
 
 export async function readLastRead() {
