@@ -133,6 +133,11 @@ export const quranReaderView = {
                 <button type="button" class="q-fs-btn" data-fs="1" title="بزرگ‌تر">+</button>
               </span>
               <button type="button" class="q-gen-btn" data-gen hidden></button>
+              <span data-or-inline style="display:none;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;margin-top:6px;">
+                <input class="tok-input" type="password" data-or-input placeholder="OpenRouter API Key" style="min-width:200px;padding:6px 12px;font-size:.72rem;" />
+                <button type="button" class="tok-btn" data-or-save>ذخیره</button>
+                <button type="button" class="tok-btn tok-cancel" data-or-cancel>انصراف</button>
+              </span>
             </div>
           </div>
           <div class="q-loading">در حال بارگذاری…</div>
@@ -151,6 +156,10 @@ export const quranReaderView = {
     const posEl = wrap.querySelector('.q-pos');
     const fsGroup = wrap.querySelector('.q-fs');
     const genBtn = wrap.querySelector('[data-gen]');
+    const orInline = wrap.querySelector('[data-or-inline]');
+    const orInput = wrap.querySelector('[data-or-input]');
+    const orSave = wrap.querySelector('[data-or-save]');
+    const orCancel = wrap.querySelector('[data-or-cancel]');
 
     let data;
     try {
@@ -230,7 +239,7 @@ export const quranReaderView = {
       return any;
     };
 
-    const wbwActive = applyAllWbw(wbw);
+    let wbwActive = applyAllWbw(wbw);
 
     const verses = wrap.querySelectorAll('.verse');
     const cleanupReveal = initReveal(verses);
@@ -263,15 +272,13 @@ export const quranReaderView = {
     updateGenBtn();
 
     let generating = false;
-    genBtn.addEventListener('click', async () => {
+
+    const startGenerate = async () => {
       if (generating || wbwActive) return;
-      let key = getOpenRouterKey();
+      const key = getOpenRouterKey();
       if (!key) {
-        const entered = window.prompt('OpenRouter API Key را وارد کنید:');
-        if (!entered || !entered.trim()) return;
-        setOpenRouterKey(entered);
-        key = entered.trim();
-        updateGenBtn();
+        openOrInline(true);
+        return;
       }
 
       generating = true;
@@ -286,7 +293,7 @@ export const quranReaderView = {
           }
         });
         saveLocalWbw(num, generated);
-        applyAllWbw(generated);
+        wbwActive = applyAllWbw(generated);
         wbw = generated;
 
         let ghOk = false;
@@ -304,6 +311,50 @@ export const quranReaderView = {
         showToast('خطا در تولید؛ عربی دست‌نخورده باقی ماند');
       } finally {
         generating = false;
+      }
+    };
+
+    let pendingGenerate = false;
+    const openOrInline = (pending = false) => {
+      pendingGenerate = pending;
+      orInline.style.display = 'inline-flex';
+      orInput.value = '';
+      orInput.focus();
+    };
+
+    genBtn.addEventListener('click', () => {
+      if (generating || wbwActive) return;
+      if (!getOpenRouterKey()) {
+        openOrInline(true);
+        return;
+      }
+      startGenerate();
+    });
+
+    const saveInlineKey = () => {
+      const val = (orInput.value || '').trim();
+      if (!val) { orInput.focus(); return; }
+      setOpenRouterKey(val);
+      orInline.style.display = 'none';
+      orInput.value = '';
+      updateGenBtn();
+      if (pendingGenerate) {
+        pendingGenerate = false;
+        startGenerate();
+      }
+    };
+
+    orSave.addEventListener('click', saveInlineKey);
+    orCancel.addEventListener('click', () => {
+      pendingGenerate = false;
+      orInline.style.display = 'none';
+      orInput.value = '';
+      updateGenBtn();
+    });
+    orInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveInlineKey();
       }
     });
 
