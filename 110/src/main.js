@@ -5,6 +5,8 @@ import { initProgress } from './components/progress.js';
 import { initTimer } from './components/timer.js';
 import { initToTop } from './components/toTop.js';
 import { istighfarView } from './views/istighfar.js';
+import { quranListView } from './views/quranList.js';
+import { quranReaderView } from './views/quranReader.js';
 
 initStarfield();
 initCursorGlow();
@@ -13,5 +15,7 @@ initTimer();
 initToTop();
 
 addRoute('/', istighfarView);
+addRoute('/quran', quranListView);
+addRoute('/quran/:surah', quranReaderView);
 
 start();

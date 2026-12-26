@@ -13,7 +13,9 @@ export function initProgress() {
     bar.style.width = pct.toFixed(2) + '%';
 
     toTop.classList.toggle('on', window.scrollY > window.innerHeight * 0.85);
-    rail.classList.toggle('on', window.scrollY > window.innerHeight * 0.55);
+
+    const hasRail = rail.children.length > 0;
+    rail.classList.toggle('on', hasRail && window.scrollY > window.innerHeight * 0.55);
 
     const verses = document.querySelectorAll('.verse');
     const railButtons = rail.querySelectorAll('button');
@@ -39,7 +41,10 @@ export function initProgress() {
     requestAnimationFrame(() => { doUpdate(); ticking = false; });
   }
 
-  const refresh = () => requestAnimationFrame(doUpdate);
+  const refresh = () => requestAnimationFrame(() => {
+    lastActive = -1;
+    doUpdate();
+  });
 
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll);

@@ -25,9 +25,24 @@ function match(hash) {
 }
 
 let unmount = null;
+let currentAbort = null;
 
-function render() {
+function syncNav(hash) {
+  document.querySelectorAll('#topnav [data-nav]').forEach(a => {
+    const key = a.dataset.nav;
+    const on = (key === 'home' && (hash === '#/' || hash === '' || hash === '#')) ||
+               (key === 'quran' && hash.startsWith('#/quran'));
+    a.classList.toggle('on', on);
+  });
+}
+
+async function render() {
+  if (currentAbort) currentAbort.abort();
+  currentAbort = new AbortController();
+  const signal = currentAbort.signal;
+
   const hash = location.hash || '#/';
+  syncNav(hash);
 
   if (unmount) {
     try { unmount(); } catch (err) { console.error(err); }
@@ -45,7 +60,22 @@ function render() {
     return;
   }
 
-  const result = m.view.mount(host, m.params);
+  let result;
+  try {
+    result = await m.view.mount(host, { ...m.params, signal });
+  } catch (e) {
+    if (signal.aborted) return;
+    console.error(e);
+    host.innerHTML = '<div style="padding:4rem 1.5rem;text-align:center;color:#f4ecdd">خطا</div>';
+    window.dispatchEvent(new CustomEvent('route:change'));
+    return;
+  }
+
+  if (signal.aborted) {
+    if (typeof result === 'function') result();
+    return;
+  }
+
   if (typeof result === 'function') unmount = result;
 
   window.dispatchEvent(new CustomEvent('route:change'));
