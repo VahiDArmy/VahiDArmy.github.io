@@ -36,6 +36,14 @@ function isGlossText(g) {
   return s && s !== '—' && s !== '-' && s !== 'ـ';
 }
 
+function applyPlainArabic(art, a) {
+  const arEl = art.querySelector('.arabic');
+  if (!arEl) return;
+  arEl.textContent = a.ar;
+  const oldWbw = art.querySelector('.q-wbw-line');
+  if (oldWbw) oldWbw.remove();
+}
+
 function applyWbwToAyah(art, a, glosses) {
   const arEl = art.querySelector('.arabic');
   if (!arEl) return;
@@ -50,9 +58,7 @@ function applyWbwToAyah(art, a, glosses) {
   const valid = Array.isArray(glosses) && glosses.length === tokens.length;
 
   if (!valid) {
-    arEl.textContent = a.ar;
-    const oldWbw = art.querySelector('.q-wbw-line');
-    if (oldWbw) oldWbw.remove();
+    applyPlainArabic(art, a);
     return;
   }
 
@@ -183,6 +189,7 @@ export const quranReaderView = {
       ar.className = 'arabic';
       ar.setAttribute('dir', 'rtl');
       ar.setAttribute('lang', 'ar');
+      ar.textContent = a.ar;
 
       const divider = document.createElement('div');
       divider.className = 'divider';
@@ -200,7 +207,13 @@ export const quranReaderView = {
     list.appendChild(frag);
 
     const applyAllWbw = (wbwData) => {
-      if (!wbwData || !wbwData.ayahs) return false;
+      if (!wbwData || !wbwData.ayahs) {
+        ayahs.forEach(a => {
+          const art = list.querySelector('#a' + a.v);
+          if (art) applyPlainArabic(art, a);
+        });
+        return false;
+      }
       let any = false;
       ayahs.forEach(a => {
         const art = list.querySelector('#a' + a.v);
@@ -211,7 +224,7 @@ export const quranReaderView = {
           applyWbwToAyah(art, a, g);
           any = true;
         } else {
-          applyWbwToAyah(art, a, null);
+          applyPlainArabic(art, a);
         }
       });
       return any;
