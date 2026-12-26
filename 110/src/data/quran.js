@@ -1,12 +1,18 @@
 const OWNER = 'vahidarmy';
 const REPO = 'vahidarmy.github.io';
 const BRANCH = 'master';
-const REPO_PATH = '110/last-read.json';
+
+const LAST_READ_PATH = '110/last-read.json';
+const WBW_DIR_PATH = '110/wbw';
 
 const LS_TOKEN = 'gh_pat_110';
 const LS_LAST = 'last_read_110_v1';
 const LS_SHA = 'gh_sha_110';
 const LS_SCALE = 'q_font_scale_v1';
+const LS_OR_KEY = 'or_key_110';
+const LS_OR_MODEL = 'or_model_110';
+
+const DEFAULT_OR_MODEL = 'google/gemini-2.0-flash-001';
 
 export const SURAHS = [
   {number:1,name_fa:"فاتحه",name_ar:"سُوْرَةُ الْفَاتِحَةِ",name_en:"The Opening",revelation:"مکی",ayah_count:7},
@@ -144,6 +150,32 @@ export function setToken(t) {
   } catch {}
 }
 
+export function getOpenRouterKey() {
+  try { return localStorage.getItem(LS_OR_KEY) || ''; } catch { return ''; }
+}
+
+export function setOpenRouterKey(k) {
+  try {
+    if (k && k.trim()) localStorage.setItem(LS_OR_KEY, k.trim());
+    else localStorage.removeItem(LS_OR_KEY);
+  } catch {}
+}
+
+export function getOpenRouterModel() {
+  try {
+    const m = localStorage.getItem(LS_OR_MODEL);
+    if (m && m.trim()) return m.trim();
+  } catch {}
+  return DEFAULT_OR_MODEL;
+}
+
+export function setOpenRouterModel(m) {
+  try {
+    if (m && m.trim()) localStorage.setItem(LS_OR_MODEL, m.trim());
+    else localStorage.removeItem(LS_OR_MODEL);
+  } catch {}
+}
+
 export function getFontScale() {
   try {
     const v = parseFloat(localStorage.getItem(LS_SCALE));
@@ -187,6 +219,266 @@ export async function fetchSurah(n, signal) {
   } catch {}
 
   return data;
+}
+
+export function tokenizeArabic(ar) {
+  return String(ar || '').trim().split(/\s+/).filter(Boolean);
+}
+
+export function isValidWbwForSurah(surahData, wbw) {
+  if (!surahData || !Array.isArray(surahData.ayahs) || !wbw || typeof wbw !== 'object' || !wbw.ayahs) return false;
+  for (const a of surahData.ayahs) {
+    const tokens = tokenizeArabic(a.ar);
+    const g = wbw.ayahs[String(a.v)];
+    if (!Array.isArray(g) || g.length !== tokens.length) return false;
+  }
+  return true;
+}
+
+const wbwCache = new Map();
+
+export function getLocalWbw(n) {
+  const key = Number(n);
+  if (wbwCache.has(key)) return wbwCache.get(key);
+  try {
+    const raw = localStorage.getItem(`quran_wbw_${key}_v1`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.ayahs) {
+      wbwCache.set(key, parsed);
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+export function saveLocalWbw(n, data) {
+  const key = Number(n);
+  wbwCache.set(key, data);
+  try {
+    localStorage.setItem(`quran_wbw_${key}_v1`, JSON.stringify(data));
+  } catch {}
+}
+
+export async function fetchWbw(n, surahData, signal) {
+  const key = Number(n);
+
+  const local = getLocalWbw(key);
+  if (local && (!surahData || isValidWbwForSurah(surahData, local))) return local;
+
+  try {
+    const res = await fetch(`./wbw/${key}.json?t=${Date.now()}`, { signal, cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (!surahData || isValidWbwForSurah(surahData, data)) {
+        saveLocalWbw(key, data);
+        return data;
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+  }
+
+  return null;
+}
+
+function extractJsonObject(text) {
+  let s = String(text || '').trim();
+  s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+  const first = s.indexOf('{');
+  const last = s.lastIndexOf('}');
+  if (first === -1 || last === -1 || last <= first) return null;
+  s = s.slice(first, last + 1);
+  try { return JSON.parse(s); } catch { return null; }
+}
+
+async function callOpenRouterForBatch(batch, tokenListMap, model, apiKey, signal) {
+  const systemPrompt = [
+    'You are a precise Arabic-to-Persian word-by-word gloss engine for Quranic text.',
+    'You receive a JSON object mapping ayah number to an array of Arabic tokens.',
+    'Return ONLY valid JSON object with the exact same ayah keys.',
+    'For each key, return an array of Persian word glosses (1-3 words each) with the EXACT same length and order as the input tokens.',
+    'Never merge, split, drop, or reorder tokens.',
+    'For standalone punctuation/waqf symbols (e.g. ۚ ۖ ۗ ۞ ۛ), return an empty string "".',
+    'Do not include explanations or markdown.'
+  ].join(' ');
+
+  const userContent = JSON.stringify(batch);
+
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': location.origin,
+      'X-Title': '110 Quran WBW'
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.1,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userContent }
+      ]
+    }),
+    signal
+  });
+
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    throw new Error('OpenRouter ' + res.status + ' ' + txt.slice(0, 120));
+  }
+
+  const json = await res.json();
+  const content = json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
+  const parsed = extractJsonObject(content);
+  if (!parsed) throw new Error('Invalid JSON from AI');
+
+  for (const ayahKey of Object.keys(batch)) {
+    const tokens = tokenListMap[ayahKey];
+    const arr = parsed[ayahKey];
+    if (!Array.isArray(arr) || arr.length !== tokens.length) {
+      throw new Error(`Length mismatch on ayah ${ayahKey}`);
+    }
+  }
+  return parsed;
+}
+
+export async function generateWbwForSurah(surahData, { onProgress, signal } = {}) {
+  const apiKey = getOpenRouterKey();
+  if (!apiKey) throw new Error('NO_KEY');
+
+  const model = getOpenRouterModel();
+  const ayahs = surahData.ayahs || [];
+  const total = ayahs.length;
+
+  const tokenMap = {};
+  ayahs.forEach(a => {
+    tokenMap[String(a.v)] = tokenizeArabic(a.ar);
+  });
+
+  const chunks = [];
+  let current = {};
+  let currentAyahs = 0;
+  let currentTokens = 0;
+
+  ayahs.forEach(a => {
+    const k = String(a.v);
+    const tCount = tokenMap[k].length;
+    if (currentAyahs > 0 && (currentAyahs >= 12 || currentTokens + tCount > 260)) {
+      chunks.push(current);
+      current = {};
+      currentAyahs = 0;
+      currentTokens = 0;
+    }
+    current[k] = tokenMap[k];
+    currentAyahs++;
+    currentTokens += tCount;
+  });
+  if (Object.keys(current).length) chunks.push(current);
+
+  const resultAyahs = {};
+  let done = 0;
+
+  for (const chunk of chunks) {
+    if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+    let parsed = null;
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+      try {
+        parsed = await callOpenRouterForBatch(chunk, tokenMap, model, apiKey, signal);
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
+        lastErr = e;
+      }
+    }
+    if (!parsed) throw lastErr || new Error('AI failed');
+
+    Object.keys(chunk).forEach(k => {
+      resultAyahs[k] = parsed[k].map(x => String(x == null ? '' : x).trim());
+      done++;
+    });
+
+    if (typeof onProgress === 'function') {
+      onProgress(Math.min(done, total), total);
+    }
+  }
+
+  const out = { number: Number(surahData.number), ayahs: resultAyahs };
+  if (!isValidWbwForSurah(surahData, out)) throw new Error('Invalid WBW');
+  return out;
+}
+
+async function putRepoFile(repoPath, dataObj, message, shaCacheKey) {
+  const token = getToken();
+  if (!token) return false;
+
+  const apiUrl = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${repoPath}`;
+  const headers = {
+    'Authorization': `Bearer ${token}`,
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json'
+  };
+
+  const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(dataObj, null, 2) + '\n')));
+
+  const attempt = async (sha) => {
+    const body = { message, content: contentB64, branch: BRANCH };
+    if (sha) body.sha = sha;
+    try {
+      const res = await fetch(apiUrl, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(body)
+      });
+      if (res.ok) {
+        try {
+          const j = await res.json();
+          if (j && j.content && j.content.sha) {
+            try { localStorage.setItem(shaCacheKey, j.content.sha); } catch {}
+          }
+        } catch {}
+        return true;
+      }
+    } catch {}
+    return false;
+  };
+
+  let sha = '';
+  try { sha = localStorage.getItem(shaCacheKey) || ''; } catch {}
+
+  if (sha) {
+    if (await attempt(sha)) return true;
+    try { localStorage.removeItem(shaCacheKey); } catch {}
+    sha = '';
+  }
+
+  try {
+    const g = await fetch(`${apiUrl}?ref=${BRANCH}&t=${Date.now()}`, { headers, cache: 'no-store' });
+    if (g.ok) {
+      const j = await g.json();
+      sha = j.sha || '';
+      if (sha) {
+        try { localStorage.setItem(shaCacheKey, sha); } catch {}
+      }
+    } else if (g.status === 404) {
+      sha = '';
+      try { localStorage.removeItem(shaCacheKey); } catch {}
+    } else {
+      return false;
+    }
+  } catch {
+    return false;
+  }
+
+  return await attempt(sha);
+}
+
+export async function saveWbwToGitHub(n, wbwData) {
+  const repoPath = `${WBW_DIR_PATH}/${Number(n)}.json`;
+  const shaKey = `gh_wbw_sha_110_${Number(n)}`;
+  return putRepoFile(repoPath, wbwData, `wbw: surah ${n}`, shaKey);
 }
 
 export function getLocalLastRead() {
@@ -241,8 +533,8 @@ export async function syncLastReadOnLoad() {
     return remote;
   }
 
-  if (getToken() && local.surah && local.ayah && (lt > rt)) {
-    scheduleLastReadWrite(local.surah, local.ayah);
+  if (getToken() && local.surah && local.ayah && lt > rt) {
+    saveLastRead(local.surah, local.ayah, false);
   }
   return local;
 }
@@ -265,10 +557,6 @@ export function saveLastRead(surah, ayah, immediate = false) {
   }
 }
 
-function scheduleLastReadWrite(surah, ayah) {
-  saveLastRead(surah, ayah, false);
-}
-
 export async function flushLastReadWrite(keepalive = false) {
   if (!pendingWrite || writing) return;
   const token = getToken();
@@ -281,7 +569,7 @@ export async function flushLastReadWrite(keepalive = false) {
   writing = true;
   pendingWrite = null;
 
-  const ok = await putToGitHub(target.surah, target.ayah, token, keepalive);
+  const ok = await putLastRead(target.surah, target.ayah, token, keepalive);
   writing = false;
 
   if (ok) {
@@ -298,8 +586,8 @@ export async function flushLastReadWrite(keepalive = false) {
   }
 }
 
-async function putToGitHub(surah, ayah, token, keepalive) {
-  const apiUrl = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${REPO_PATH}`;
+async function putLastRead(surah, ayah, token, keepalive) {
+  const apiUrl = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${LAST_READ_PATH}`;
   const headers = {
     'Authorization': `Bearer ${token}`,
     'Accept': 'application/vnd.github+json',

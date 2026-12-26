@@ -3,7 +3,11 @@ import {
   getLocalLastRead,
   syncLastReadOnLoad,
   getToken,
-  setToken
+  setToken,
+  getOpenRouterKey,
+  setOpenRouterKey,
+  getOpenRouterModel,
+  setOpenRouterModel
 } from '../data/quran.js';
 import { toArabicDigits } from '../utils/digits.js';
 
@@ -39,7 +43,8 @@ export const quranListView = {
           <div class="q-continue-slot"></div>
           <div class="q-list"></div>
           <div class="q-foot">
-            <div class="q-token"></div>
+            <div class="q-token" data-slot="gh"></div>
+            <div class="q-token" data-slot="or"></div>
           </div>
         </div>
       </main>`;
@@ -48,7 +53,8 @@ export const quranListView = {
     const listEl = wrap.querySelector('.q-list');
     const searchEl = wrap.querySelector('.q-search');
     const contSlot = wrap.querySelector('.q-continue-slot');
-    const tokenEl = wrap.querySelector('.q-token');
+    const ghEl = wrap.querySelector('[data-slot="gh"]');
+    const orEl = wrap.querySelector('[data-slot="or"]');
 
     const drawList = (query) => {
       const q = norm(query);
@@ -101,45 +107,90 @@ export const quranListView = {
         </div>`;
     };
 
-    let editing = false;
-    const drawToken = () => {
+    let editingGh = false;
+    let editingOr = false;
+
+    const drawGh = () => {
       const on = !!getToken();
-      if (!editing) {
-        tokenEl.innerHTML = on
-          ? `<span class="tok-ok">ذخیره آخرین مطالعه فعال است</span>
-             <button class="tok-btn" type="button" data-act="edit">تغییر توکن</button>
-             <button class="tok-btn tok-cancel" type="button" data-act="clear">حذف</button>`
-          : `<span>برای ذخیره خودکار، توکن گیت‌هاب را وارد کنید</span>
-             <button class="tok-btn" type="button" data-act="edit">تنظیم توکن</button>`;
+      if (!editingGh) {
+        ghEl.innerHTML = on
+          ? `<span class="tok-ok">توکن گیت‌هاب فعال است</span>
+             <button class="tok-btn" type="button" data-gh="edit">تغییر</button>
+             <button class="tok-btn tok-cancel" type="button" data-gh="clear">حذف</button>`
+          : `<span>توکن گیت‌هاب برای ذخیره آخرین مطالعه و معانی کلمات</span>
+             <button class="tok-btn" type="button" data-gh="edit">تنظیم</button>`;
       } else {
-        tokenEl.innerHTML = `
+        ghEl.innerHTML = `
           <input class="tok-input" type="password" placeholder="GitHub PAT" />
-          <button class="tok-btn" type="button" data-act="save">ذخیره</button>
-          <button class="tok-btn tok-cancel" type="button" data-act="cancel">انصراف</button>`;
+          <button class="tok-btn" type="button" data-gh="save">ذخیره</button>
+          <button class="tok-btn tok-cancel" type="button" data-gh="cancel">انصراف</button>`;
       }
     };
 
-    tokenEl.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-act]');
+    const drawOr = () => {
+      const on = !!getOpenRouterKey();
+      if (!editingOr) {
+        orEl.innerHTML = on
+          ? `<span class="tok-ok">کلید OpenRouter فعال است (${getOpenRouterModel()})</span>
+             <button class="tok-btn" type="button" data-or="edit">تغییر</button>
+             <button class="tok-btn tok-cancel" type="button" data-or="clear">حذف</button>`
+          : `<span>کلید OpenRouter برای تولید معانی کلمات</span>
+             <button class="tok-btn" type="button" data-or="edit">تنظیم</button>`;
+      } else {
+        orEl.innerHTML = `
+          <input class="tok-input" type="password" placeholder="OpenRouter API Key" />
+          <input class="tok-input" type="text" placeholder="مدل" value="${getOpenRouterModel()}" />
+          <button class="tok-btn" type="button" data-or="save">ذخیره</button>
+          <button class="tok-btn tok-cancel" type="button" data-or="cancel">انصراف</button>`;
+      }
+    };
+
+    ghEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-gh]');
       if (!b) return;
-      const act = b.dataset.act;
+      const act = b.dataset.gh;
       if (act === 'edit') {
-        editing = true;
-        drawToken();
-        const inp = tokenEl.querySelector('.tok-input');
+        editingGh = true;
+        drawGh();
+        const inp = ghEl.querySelector('input');
         if (inp) inp.focus();
       } else if (act === 'cancel') {
-        editing = false;
-        drawToken();
+        editingGh = false;
+        drawGh();
       } else if (act === 'save') {
-        const inp = tokenEl.querySelector('.tok-input');
+        const inp = ghEl.querySelector('input');
         if (inp) setToken(inp.value);
-        editing = false;
-        drawToken();
+        editingGh = false;
+        drawGh();
       } else if (act === 'clear') {
         setToken('');
-        editing = false;
-        drawToken();
+        editingGh = false;
+        drawGh();
+      }
+    });
+
+    orEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-or]');
+      if (!b) return;
+      const act = b.dataset.or;
+      if (act === 'edit') {
+        editingOr = true;
+        drawOr();
+        const inp = orEl.querySelector('input[type="password"]');
+        if (inp) inp.focus();
+      } else if (act === 'cancel') {
+        editingOr = false;
+        drawOr();
+      } else if (act === 'save') {
+        const inputs = orEl.querySelectorAll('input');
+        if (inputs[0]) setOpenRouterKey(inputs[0].value);
+        if (inputs[1]) setOpenRouterModel(inputs[1].value);
+        editingOr = false;
+        drawOr();
+      } else if (act === 'clear') {
+        setOpenRouterKey('');
+        editingOr = false;
+        drawOr();
       }
     });
 
@@ -147,7 +198,8 @@ export const quranListView = {
 
     drawList('');
     drawContinue(lastRead);
-    drawToken();
+    drawGh();
+    drawOr();
 
     syncLastReadOnLoad().then(lr => {
       if (signal && signal.aborted) return;

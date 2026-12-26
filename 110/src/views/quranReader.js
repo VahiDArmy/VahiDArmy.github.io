@@ -1,6 +1,13 @@
 import {
   fetchSurah,
   getSurahMeta,
+  fetchWbw,
+  generateWbwForSurah,
+  saveLocalWbw,
+  saveWbwToGitHub,
+  tokenizeArabic,
+  getOpenRouterKey,
+  setOpenRouterKey,
   getLocalLastRead,
   syncLastReadOnLoad,
   saveLastRead,
@@ -10,6 +17,7 @@ import {
 } from '../data/quran.js';
 import { toArabicDigits } from '../utils/digits.js';
 import { initReveal } from '../effects/reveal.js';
+import { initHotWords } from '../effects/hotWords.js';
 import { initRail } from '../components/rail.js';
 
 const DIVIDER_SVG = `
@@ -22,6 +30,70 @@ const DIVIDER_SVG = `
   <circle cx="110" cy="10" r="1" fill="#7fe3ff" fill-opacity=".6"/>
   <circle cx="130" cy="10" r="1" fill="#7fe3ff" fill-opacity=".6"/>
 </svg>`;
+
+function isGlossText(g) {
+  const s = String(g || '').trim();
+  return s && s !== '—' && s !== '-' && s !== 'ـ';
+}
+
+function applyWbwToAyah(art, a, glosses) {
+  const arEl = art.querySelector('.arabic');
+  if (!arEl) return;
+
+  let faEl = art.querySelector('.q-fluent');
+  if (!faEl) {
+    faEl = art.querySelector('.persian');
+    if (faEl) faEl.classList.add('q-fluent');
+  }
+
+  const tokens = tokenizeArabic(a.ar);
+  const valid = Array.isArray(glosses) && glosses.length === tokens.length;
+
+  if (!valid) {
+    arEl.textContent = a.ar;
+    const oldWbw = art.querySelector('.q-wbw-line');
+    if (oldWbw) oldWbw.remove();
+    return;
+  }
+
+  arEl.innerHTML = '';
+  tokens.forEach((tok, wi) => {
+    const s = document.createElement('span');
+    s.className = 'w';
+    s.style.setProperty('--i', wi);
+    s.dataset.i = wi;
+    const g = String(glosses[wi] || '').trim();
+    if (isGlossText(g)) {
+      s.dataset.fa = g;
+    } else {
+      s.classList.add('no-fa');
+    }
+    s.textContent = tok + (wi < tokens.length - 1 ? ' ' : '');
+    arEl.appendChild(s);
+  });
+
+  let wbwLine = art.querySelector('.q-wbw-line');
+  if (!wbwLine) {
+    wbwLine = document.createElement('p');
+    wbwLine.className = 'persian q-wbw-line';
+    wbwLine.setAttribute('dir', 'rtl');
+    wbwLine.setAttribute('lang', 'fa');
+    if (faEl) art.insertBefore(wbwLine, faEl);
+    else art.appendChild(wbwLine);
+  }
+
+  wbwLine.innerHTML = '';
+  tokens.forEach((tok, wi) => {
+    const g = String(glosses[wi] || '').trim();
+    if (!isGlossText(g)) return;
+    const sp = document.createElement('span');
+    sp.className = 'pw';
+    sp.dataset.i = wi;
+    sp.textContent = g;
+    wbwLine.appendChild(sp);
+    wbwLine.appendChild(document.createTextNode(' '));
+  });
+}
 
 export const quranReaderView = {
   async mount(host, { surah, ayah, signal } = {}) {
@@ -40,7 +112,6 @@ export const quranReaderView = {
     }
 
     document.title = `سوره ${meta.name_fa}`;
-
     const initialScale = getFontScale();
 
     host.innerHTML = `
@@ -55,6 +126,7 @@ export const quranReaderView = {
                 <button type="button" class="q-fs-btn" data-fs="-1" title="کوچک‌تر">−</button>
                 <button type="button" class="q-fs-btn" data-fs="1" title="بزرگ‌تر">+</button>
               </span>
+              <button type="button" class="q-gen-btn" data-gen hidden></button>
             </div>
           </div>
           <div class="q-loading">در حال بارگذاری…</div>
@@ -72,6 +144,7 @@ export const quranReaderView = {
     const loadingEl = wrap.querySelector('.q-loading');
     const posEl = wrap.querySelector('.q-pos');
     const fsGroup = wrap.querySelector('.q-fs');
+    const genBtn = wrap.querySelector('[data-gen]');
 
     let data;
     try {
@@ -86,6 +159,14 @@ export const quranReaderView = {
     loadingEl.remove();
     const ayahs = data.ayahs || [];
     const total = ayahs.length;
+
+    let wbw = null;
+    try {
+      wbw = await fetchWbw(num, data, signal);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return () => {};
+    }
+    if (signal && signal.aborted) return () => {};
 
     const frag = document.createDocumentFragment();
     ayahs.forEach(a => {
@@ -102,14 +183,13 @@ export const quranReaderView = {
       ar.className = 'arabic';
       ar.setAttribute('dir', 'rtl');
       ar.setAttribute('lang', 'ar');
-      ar.textContent = a.ar;
 
       const divider = document.createElement('div');
       divider.className = 'divider';
       divider.innerHTML = DIVIDER_SVG;
 
       const fa = document.createElement('p');
-      fa.className = 'persian';
+      fa.className = 'persian q-fluent';
       fa.setAttribute('dir', 'rtl');
       fa.setAttribute('lang', 'fa');
       fa.textContent = a.fa;
@@ -119,21 +199,100 @@ export const quranReaderView = {
     });
     list.appendChild(frag);
 
+    const applyAllWbw = (wbwData) => {
+      if (!wbwData || !wbwData.ayahs) return false;
+      let any = false;
+      ayahs.forEach(a => {
+        const art = list.querySelector('#a' + a.v);
+        if (!art) return;
+        const g = wbwData.ayahs[String(a.v)];
+        const tokens = tokenizeArabic(a.ar);
+        if (Array.isArray(g) && g.length === tokens.length) {
+          applyWbwToAyah(art, a, g);
+          any = true;
+        } else {
+          applyWbwToAyah(art, a, null);
+        }
+      });
+      return any;
+    };
+
+    const wbwActive = applyAllWbw(wbw);
+
     const verses = wrap.querySelectorAll('.verse');
     const cleanupReveal = initReveal(verses);
-    const cleanupRail = initRail(verses, { prefix: 'آیه', markActiveOnScroll: false });
+    const cleanupHot = initHotWords(wrap);
+    const cleanupRail = initRail(verses, { prefix: 'آیه' });
 
     const toast = document.createElement('div');
     toast.className = 'q-toast';
-    toast.textContent = 'لینک آیه کپی شد';
     document.body.appendChild(toast);
-
     let toastTimer = null;
-    const showToast = () => {
+    const showToast = (msg) => {
+      toast.textContent = msg;
       toast.classList.add('on');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('on'), 1600);
+      toastTimer = setTimeout(() => toast.classList.remove('on'), 2200);
     };
+
+    const updateGenBtn = () => {
+      genBtn.hidden = false;
+      if (wbwActive) {
+        genBtn.disabled = true;
+        genBtn.classList.add('on');
+        genBtn.textContent = '✓ معانی کلمات';
+      } else {
+        genBtn.disabled = false;
+        genBtn.classList.remove('on');
+        genBtn.textContent = getOpenRouterKey() ? 'تولید معانی کلمات (AI)' : 'تنظیم کلید AI برای معانی';
+      }
+    };
+    updateGenBtn();
+
+    let generating = false;
+    genBtn.addEventListener('click', async () => {
+      if (generating || wbwActive) return;
+      let key = getOpenRouterKey();
+      if (!key) {
+        const entered = window.prompt('OpenRouter API Key را وارد کنید:');
+        if (!entered || !entered.trim()) return;
+        setOpenRouterKey(entered);
+        key = entered.trim();
+        updateGenBtn();
+      }
+
+      generating = true;
+      genBtn.disabled = true;
+      genBtn.textContent = 'آماده‌سازی…';
+
+      try {
+        const generated = await generateWbwForSurah(data, {
+          signal,
+          onProgress: (done, tot) => {
+            genBtn.textContent = `تولید ${toArabicDigits(done)}/${toArabicDigits(tot)}…`;
+          }
+        });
+        saveLocalWbw(num, generated);
+        applyAllWbw(generated);
+        wbw = generated;
+
+        let ghOk = false;
+        try { ghOk = await saveWbwToGitHub(num, generated); } catch {}
+
+        genBtn.disabled = true;
+        genBtn.classList.add('on');
+        genBtn.textContent = '✓ معانی کلمات';
+        showToast(ghOk ? 'معانی ذخیره شد (GitHub + محلی)' : 'معانی ذخیره محلی شد (توکن گیت‌هاب تنظیم نیست)');
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        console.error(e);
+        genBtn.disabled = false;
+        genBtn.textContent = 'تلاش مجدد برای معانی';
+        showToast('خطا در تولید؛ عربی دست‌نخورده باقی ماند');
+      } finally {
+        generating = false;
+      }
+    });
 
     list.addEventListener('click', (e) => {
       const med = e.target.closest('.medallion');
@@ -144,9 +303,9 @@ export const quranReaderView = {
       if (!v) return;
       const url = `${location.origin}${location.pathname}#/quran/${num}/${v}`;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(showToast).catch(() => {});
+        navigator.clipboard.writeText(url).then(() => showToast('لینک آیه کپی شد')).catch(() => {});
       } else {
-        showToast();
+        showToast('لینک آیه: ' + url);
       }
     });
 
@@ -245,6 +404,7 @@ export const quranReaderView = {
 
     return () => {
       cleanupReveal();
+      cleanupHot();
       cleanupRail();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pagehide', onPageHide);
