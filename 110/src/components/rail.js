@@ -1,18 +1,21 @@
 import { toArabicDigits } from '../utils/digits.js';
 
-export function initRail(verseNodes) {
+export function initRail(verseNodes, opts = {}) {
+  const prefix = opts.prefix || 'فراز';
   const rail = document.getElementById('rail');
   const verses = Array.from(verseNodes);
 
   rail.innerHTML = '';
+  const frag = document.createDocumentFragment();
   verses.forEach((_, i) => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.setAttribute('aria-label', 'فراز ' + toArabicDigits(i + 1));
-    btn.title = 'فراز ' + toArabicDigits(i + 1);
+    btn.setAttribute('aria-label', `${prefix} ${toArabicDigits(i + 1)}`);
+    btn.title = `${prefix} ${toArabicDigits(i + 1)}`;
     btn.dataset.target = i;
-    rail.appendChild(btn);
+    frag.appendChild(btn);
   });
+  rail.appendChild(frag);
 
   const onClick = (e) => {
     const b = e.target.closest('button');
@@ -25,5 +28,6 @@ export function initRail(verseNodes) {
   return () => {
     rail.removeEventListener('click', onClick);
     rail.innerHTML = '';
+    rail.classList.remove('on');
   };
 }

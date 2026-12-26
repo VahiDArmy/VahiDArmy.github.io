@@ -304,7 +304,13 @@ body{
   border:1px solid rgba(242,207,150,.1);
   opacity:0;
   transition:opacity .6s;
+  max-height:68vh;
+  overflow-y:auto;
+  overflow-x:hidden;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
 }
+.rail::-webkit-scrollbar{display:none}
 .rail.on{opacity:1}
 .rail button{
   width:18px;height:5px;
@@ -313,6 +319,7 @@ body{
   background:rgba(255,255,255,.13);
   cursor:pointer;
   padding:0;
+  flex:0 0 auto;
   transition:width .35s var(--ease), background .35s, box-shadow .35s;
 }
 .rail button:hover{background:rgba(242,207,150,.55);width:24px}
@@ -712,9 +719,7 @@ footer .f-ar{
   .timer.on:not(.running){animation:none}
 }
 
-/* ═══════════════════════════════════════════
-   TOP NAV
-   ═══════════════════════════════════════════ */
+/* TOP NAV */
 .topnav{
   position:fixed;
   top:14px;
@@ -755,13 +760,17 @@ footer .f-ar{
   .topnav{top:10px;right:10px;padding:4px 10px;font-size:.68rem}
 }
 
-/* ═══════════════════════════════════════════
-   QURAN
-   ═══════════════════════════════════════════ */
+/* QURAN */
 .q-wrap{
   max-width:920px;
   margin:0 auto;
   padding-top:4.5rem;
+}
+.q-wrap .arabic{
+  font-size:calc(clamp(1.42rem, 3.35vw, 2.3rem) * var(--q-scale, 1));
+}
+.q-wrap .persian{
+  font-size:calc(clamp(.9rem, 1.65vw, 1.06rem) * var(--q-scale, 1));
 }
 .q-loading,.q-error{
   text-align:center;
@@ -855,7 +864,7 @@ footer .f-ar{
   place-items:center;
   border-radius:50%;
   font-family:'Reem Kufi',sans-serif;
-  font-size:.9rem;
+  font-size:.82rem;
   color:#fdf0d6;
   background:radial-gradient(circle at 32% 28%, rgba(242,207,150,.22), rgba(242,207,150,.04) 60%, rgba(242,207,150,.02));
   border:1px solid rgba(242,207,150,.28);
@@ -935,6 +944,52 @@ footer .f-ar{
   letter-spacing:.03em;
   margin-top:.4rem;
 }
+.q-reader-bar{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin-top:10px;
+}
+.q-pos{
+  color:var(--muted);
+  font-size:.76rem;
+  letter-spacing:.03em;
+  font-variant-numeric:tabular-nums;
+}
+.q-fs{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+}
+.q-fs-btn{
+  width:26px;height:26px;
+  border-radius:50%;
+  border:1px solid rgba(242,207,150,.22);
+  background:rgba(10,12,26,.6);
+  color:var(--gold);
+  font-family:'Vazirmatn',sans-serif;
+  font-size:.8rem;
+  cursor:pointer;
+  display:inline-grid;
+  place-items:center;
+  padding:0;
+  transition:border-color .2s, background .2s;
+}
+.q-fs-btn:hover{
+  border-color:rgba(242,207,150,.5);
+  background:rgba(242,207,150,.1);
+}
+.q-ayah .medallion{
+  cursor:pointer;
+  transition:border-color .25s, box-shadow .25s, transform .25s;
+}
+.q-ayah .medallion:hover{
+  border-color:rgba(242,207,150,.6);
+  box-shadow:0 0 34px rgba(242,207,150,.28), inset 0 0 22px rgba(242,207,150,.18);
+  transform:scale(1.04);
+}
 .q-surah-nav{
   display:flex;
   justify-content:space-between;
@@ -962,3 +1017,20 @@ footer .f-ar{
   box-shadow:0 0 20px rgba(242,207,150,.2);
 }
 .q-pn-list{color:var(--ink-soft);border-color:rgba(255,255,255,.14)}
+.q-toast{
+  position:fixed;
+  left:50%;
+  bottom:24px;
+  transform:translate(-50%, 12px);
+  z-index:90;
+  padding:8px 16px;
+  border-radius:100px;
+  background:rgba(12,14,28,.94);
+  border:1px solid rgba(242,207,150,.35);
+  color:var(--gold);
+  font-size:.76rem;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .3s, transform .3s var(--ease);
+}
+.q-toast.on{opacity:1;transform:translate(-50%,0)}

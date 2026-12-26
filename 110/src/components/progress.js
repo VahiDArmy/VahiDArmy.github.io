@@ -30,7 +30,17 @@ export function initProgress() {
 
     if (active !== lastActive) {
       if (lastActive >= 0 && railButtons[lastActive]) railButtons[lastActive].classList.remove('on');
-      if (railButtons[active]) railButtons[active].classList.add('on');
+      const cur = railButtons[active];
+      if (cur) {
+        cur.classList.add('on');
+        if (rail.scrollHeight > rail.clientHeight + 4) {
+          const top = cur.offsetTop;
+          const h = rail.clientHeight;
+          if (top < rail.scrollTop + 30 || top > rail.scrollTop + h - 30) {
+            rail.scrollTop = Math.max(0, top - h / 2);
+          }
+        }
+      }
       lastActive = active;
     }
   }

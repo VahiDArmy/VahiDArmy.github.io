@@ -17,5 +17,6 @@ initToTop();
 addRoute('/', istighfarView);
 addRoute('/quran', quranListView);
 addRoute('/quran/:surah', quranReaderView);
+addRoute('/quran/:surah/:ayah', quranReaderView);
 
 start();

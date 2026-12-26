@@ -1,6 +1,16 @@
-import { fetchSurah, readLastRead, writeLastRead, getToken } from '../data/quran.js';
+import {
+  fetchSurah,
+  getSurahMeta,
+  getLocalLastRead,
+  syncLastReadOnLoad,
+  saveLastRead,
+  flushLastReadWrite,
+  getFontScale,
+  setFontScale
+} from '../data/quran.js';
 import { toArabicDigits } from '../utils/digits.js';
 import { initReveal } from '../effects/reveal.js';
+import { initRail } from '../components/rail.js';
 
 const DIVIDER_SVG = `
 <svg width="240" height="20" viewBox="0 0 240 20" fill="none" aria-hidden="true">
@@ -14,60 +24,79 @@ const DIVIDER_SVG = `
 </svg>`;
 
 export const quranReaderView = {
-  async mount(host, { surah, signal } = {}) {
+  async mount(host, { surah, ayah, signal } = {}) {
     const num = Number(surah);
-    if (!Number.isInteger(num) || num < 1 || num > 114) {
+    const meta = getSurahMeta(num);
+
+    if (!Number.isInteger(num) || num < 1 || num > 114 || !meta) {
       host.innerHTML = '<main id="content"><div class="q-wrap"><div class="q-error">سوره یافت نشد</div></div></main>';
       return () => {};
     }
 
     const rail = document.getElementById('rail');
-    if (rail) { rail.innerHTML = ''; rail.classList.remove('on'); }
+    if (rail) {
+      rail.innerHTML = '';
+      rail.classList.remove('on');
+    }
+
+    document.title = `سوره ${meta.name_fa}`;
+
+    const initialScale = getFontScale();
 
     host.innerHTML = `
       <main id="content">
-        <div class="q-wrap">
+        <div class="q-wrap" style="--q-scale:${initialScale}">
+          <div class="q-surah-head">
+            <div class="q-surah-ar" dir="rtl">${meta.name_ar}</div>
+            <div class="q-surah-meta">سوره ${meta.name_fa} · ${toArabicDigits(meta.ayah_count)} آیه · ${meta.revelation} · ${meta.name_en}</div>
+            <div class="q-reader-bar">
+              <span class="q-pos"></span>
+              <span class="q-fs">
+                <button type="button" class="q-fs-btn" data-fs="-1" title="کوچک‌تر">−</button>
+                <button type="button" class="q-fs-btn" data-fs="1" title="بزرگ‌تر">+</button>
+              </span>
+            </div>
+          </div>
           <div class="q-loading">در حال بارگذاری…</div>
+          <div class="q-ayahs"></div>
+          <div class="q-surah-nav">
+            ${num > 1 ? `<a class="q-pn" href="#/quran/${num - 1}">→ سوره قبلی</a>` : '<span></span>'}
+            <a class="q-pn q-pn-list" href="#/quran">فهرست سوره‌ها</a>
+            ${num < 114 ? `<a class="q-pn" href="#/quran/${num + 1}">سوره بعدی ←</a>` : '<span></span>'}
+          </div>
         </div>
       </main>`;
 
-    let data, lastRead;
+    const wrap = host.querySelector('.q-wrap');
+    const list = wrap.querySelector('.q-ayahs');
+    const loadingEl = wrap.querySelector('.q-loading');
+    const posEl = wrap.querySelector('.q-pos');
+    const fsGroup = wrap.querySelector('.q-fs');
+
+    let data;
     try {
-      [data, lastRead] = await Promise.all([fetchSurah(num, signal), readLastRead()]);
+      data = await fetchSurah(num, signal);
     } catch (e) {
       if (signal && signal.aborted) return () => {};
-      host.innerHTML = '<main id="content"><div class="q-wrap"><div class="q-error">خطا در بارگذاری</div></div></main>';
+      loadingEl.textContent = 'خطا در بارگذاری';
       return () => {};
     }
     if (signal && signal.aborted) return () => {};
 
-    document.title = `سوره ${data.name_fa}`;
-
-    const wrap = host.querySelector('.q-wrap');
-    wrap.innerHTML = `
-      <div class="q-surah-head">
-        <div class="q-surah-ar" dir="rtl">${data.name_ar}</div>
-        <div class="q-surah-meta">سوره ${data.name_fa} · ${toArabicDigits(data.ayah_count)} آیه · ${data.revelation}</div>
-      </div>
-      <div class="q-ayahs"></div>
-      <div class="q-surah-nav">
-        ${num > 1 ? `<a class="q-pn" href="#/quran/${num - 1}">→ سوره قبلی</a>` : '<span></span>'}
-        <a class="q-pn q-pn-list" href="#/quran">فهرست سوره‌ها</a>
-        ${num < 114 ? `<a class="q-pn" href="#/quran/${num + 1}">سوره بعدی ←</a>` : '<span></span>'}
-      </div>`;
-
-    const list = wrap.querySelector('.q-ayahs');
+    loadingEl.remove();
     const ayahs = data.ayahs || [];
+    const total = ayahs.length;
 
+    const frag = document.createDocumentFragment();
     ayahs.forEach(a => {
       const art = document.createElement('article');
-      art.className = 'verse';
+      art.className = 'verse q-ayah';
       art.id = 'a' + a.v;
       art.dataset.ayah = a.v;
 
       const head = document.createElement('div');
       head.className = 'verse-head';
-      head.innerHTML = `<span class="medallion">${toArabicDigits(a.v)}</span>`;
+      head.innerHTML = `<span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>`;
 
       const ar = document.createElement('p');
       ar.className = 'arabic';
@@ -86,66 +115,144 @@ export const quranReaderView = {
       fa.textContent = a.fa;
 
       art.append(head, ar, divider, fa);
-      list.appendChild(art);
+      frag.appendChild(art);
     });
+    list.appendChild(frag);
 
-    const verses = host.querySelectorAll('.verse');
+    const verses = wrap.querySelectorAll('.verse');
     const cleanupReveal = initReveal(verses);
+    const cleanupRail = initRail(verses, { prefix: 'آیه', markActiveOnScroll: false });
 
-    if (lastRead && Number(lastRead.surah) === num && lastRead.ayah) {
-      requestAnimationFrame(() => {
-        const target = host.querySelector('#a' + Number(lastRead.ayah));
-        if (target) target.scrollIntoView({ block: 'center' });
-      });
-    }
+    const toast = document.createElement('div');
+    toast.className = 'q-toast';
+    toast.textContent = 'لینک آیه کپی شد';
+    document.body.appendChild(toast);
 
-    let activeV = null;
-    let pending = null;
-    let timer = null;
-    let lastWritten = '';
-
-    const flush = () => {
-      if (!pending || !getToken()) return;
-      const key = `${pending.surah}:${pending.ayah}`;
-      if (key === lastWritten) return;
-      lastWritten = key;
-      writeLastRead(pending.surah, pending.ayah);
+    let toastTimer = null;
+    const showToast = () => {
+      toast.classList.add('on');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('on'), 1600);
     };
 
+    list.addEventListener('click', (e) => {
+      const med = e.target.closest('.medallion');
+      if (!med) return;
+      const art = med.closest('.verse');
+      if (!art) return;
+      const v = Number(art.dataset.ayah);
+      if (!v) return;
+      const url = `${location.origin}${location.pathname}#/quran/${num}/${v}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(showToast).catch(() => {});
+      } else {
+        showToast();
+      }
+    });
+
+    let scale = initialScale;
+    fsGroup.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-fs]');
+      if (!b) return;
+      const dir = Number(b.dataset.fs);
+      scale = setFontScale(scale + dir * 0.08);
+      wrap.style.setProperty('--q-scale', scale);
+    });
+
+    let lastRead = getLocalLastRead();
+    const wantedAyah = Number(ayah) || (lastRead && Number(lastRead.surah) === num ? Number(lastRead.ayah) : 0);
+
+    let activeV = wantedAyah || 1;
+    const updatePos = (v) => {
+      posEl.textContent = `آیه ${toArabicDigits(v)} از ${toArabicDigits(total)}`;
+    };
+    updatePos(activeV);
+
+    let jumped = false;
+    const jumpTo = (v) => {
+      if (jumped || !v || v < 1 || v > total) return;
+      jumped = true;
+      const target = wrap.querySelector('#a' + v);
+      if (!target) return;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          target.scrollIntoView({ block: 'center', behavior: 'auto' });
+          target.classList.add('in');
+          updatePos(v);
+          if (location.hash !== `#/quran/${num}/${v}`) {
+            history.replaceState(null, '', `#/quran/${num}/${v}`);
+          }
+        });
+      });
+    };
+
+    if (wantedAyah > 1) {
+      setTimeout(() => jumpTo(wantedAyah), 60);
+    }
+
+    syncLastReadOnLoad().then(lr => {
+      if (signal && signal.aborted) return;
+      if (!lr || !lr.surah || !lr.ayah) return;
+      lastRead = lr;
+      if (!jumped && !ayah && Number(lr.surah) === num && Number(lr.ayah) > 1) {
+        jumpTo(Number(lr.ayah));
+      }
+    }).catch(() => {});
+
     let tick = false;
+    let saveDebounce = null;
+
+    const findActive = () => {
+      const mid = window.innerHeight * 0.46;
+      for (let i = 0; i < verses.length; i++) {
+        const r = verses[i].getBoundingClientRect();
+        if (r.top <= mid && r.bottom >= mid) return Number(verses[i].dataset.ayah);
+        if (r.top > mid) {
+          return i > 0 ? Number(verses[i - 1].dataset.ayah) : Number(verses[0].dataset.ayah);
+        }
+      }
+      return verses.length ? Number(verses[verses.length - 1].dataset.ayah) : 1;
+    };
+
     const onScroll = () => {
       if (tick) return;
       tick = true;
       requestAnimationFrame(() => {
         tick = false;
-        const mid = window.innerHeight * 0.46;
-        let active = null;
-        for (let i = 0; i < verses.length; i++) {
-          const r = verses[i].getBoundingClientRect();
-          if (r.top <= mid && r.bottom >= mid) { active = verses[i]; break; }
-          if (r.top > mid) { active = verses[i - 1] || verses[0]; break; }
-        }
-        if (!active && verses.length) active = verses[verses.length - 1];
-        const v = active ? Number(active.dataset.ayah) : null;
+        const v = findActive();
         if (v && v !== activeV) {
           activeV = v;
-          pending = { surah: num, ayah: v };
-          clearTimeout(timer);
-          timer = setTimeout(flush, 1200);
+          updatePos(v);
+          const targetHash = `#/quran/${num}/${v}`;
+          if (location.hash !== targetHash) {
+            history.replaceState(null, '', targetHash);
+          }
+          clearTimeout(saveDebounce);
+          saveDebounce = setTimeout(() => {
+            saveLastRead(num, v, false);
+          }, 450);
         }
       });
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
-    const onHide = () => flush();
-    window.addEventListener('pagehide', onHide);
+
+    const onPageHide = () => {
+      if (activeV) saveLastRead(num, activeV, true);
+      flushLastReadWrite(true);
+    };
+    window.addEventListener('pagehide', onPageHide);
 
     return () => {
       cleanupReveal();
+      cleanupRail();
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('pagehide', onHide);
-      clearTimeout(timer);
-      flush();
+      window.removeEventListener('pagehide', onPageHide);
+      clearTimeout(saveDebounce);
+      clearTimeout(toastTimer);
+      if (activeV) saveLastRead(num, activeV, true);
+      flushLastReadWrite(true);
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
     };
   }
 };

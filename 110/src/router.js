@@ -16,8 +16,12 @@ function match(hash) {
     const params = {};
     let ok = true;
     for (let i = 0; i < r.segs.length; i++) {
-      if (r.segs[i].startsWith(':')) params[r.segs[i].slice(1)] = decodeURIComponent(segments[i]);
-      else if (r.segs[i] !== segments[i]) { ok = false; break; }
+      if (r.segs[i].startsWith(':')) {
+        params[r.segs[i].slice(1)] = decodeURIComponent(segments[i]);
+      } else if (r.segs[i] !== segments[i]) {
+        ok = false;
+        break;
+      }
     }
     if (ok) return { view: r.view, params };
   }
@@ -30,8 +34,9 @@ let currentAbort = null;
 function syncNav(hash) {
   document.querySelectorAll('#topnav [data-nav]').forEach(a => {
     const key = a.dataset.nav;
-    const on = (key === 'home' && (hash === '#/' || hash === '' || hash === '#')) ||
-               (key === 'quran' && hash.startsWith('#/quran'));
+    const on =
+      (key === 'home' && (hash === '#/' || hash === '' || hash === '#')) ||
+      (key === 'quran' && hash.startsWith('#/quran'));
     a.classList.toggle('on', on);
   });
 }
