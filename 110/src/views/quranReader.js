@@ -9,9 +9,7 @@ import {
   saveWbwToGitHub,
   tokenizeArabic,
   getOpenRouterKey,
-  setOpenRouterKey,
-  getOpenRouterModel,
-  setOpenRouterModel,
+  getToken,
   getLocalLastRead,
   syncLastReadOnLoad,
   saveLastRead,
@@ -168,13 +166,6 @@ export const quranReaderView = {
                 <button type="button" class="q-fs-btn" data-fs="1" title="بزرگ‌تر">+</button>
               </span>
               <button type="button" class="q-gen-btn" data-gen hidden></button>
-              <button type="button" class="q-fs-btn" data-or-toggle title="تنظیم کلید و مدل" style="width:auto;padding:0 10px;font-size:.68rem;">کلید/مدل</button>
-              <span data-or-inline style="display:none;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;margin-top:6px;">
-                <input class="tok-input" type="password" data-or-input placeholder="OpenRouter API Key" style="min-width:180px;padding:6px 12px;font-size:.72rem;" />
-                <input class="tok-input" type="text" data-model-input placeholder="مدل" style="min-width:220px;padding:6px 12px;font-size:.72rem;" />
-                <button type="button" class="tok-btn" data-or-save>ذخیره</button>
-                <button type="button" class="tok-btn tok-cancel" data-or-cancel>بستن</button>
-              </span>
             </div>
           </div>
           <div class="q-loading">در حال بارگذاری…</div>
@@ -193,12 +184,6 @@ export const quranReaderView = {
     const posEl = wrap.querySelector('.q-pos');
     const fsGroup = wrap.querySelector('.q-fs');
     const genBtn = wrap.querySelector('[data-gen]');
-    const orToggle = wrap.querySelector('[data-or-toggle]');
-    const orInline = wrap.querySelector('[data-or-inline]');
-    const orInput = wrap.querySelector('[data-or-input]');
-    const modelInput = wrap.querySelector('[data-model-input]');
-    const orSave = wrap.querySelector('[data-or-save]');
-    const orCancel = wrap.querySelector('[data-or-cancel]');
 
     let data;
     try {
@@ -233,11 +218,10 @@ export const quranReaderView = {
 
       const head = document.createElement('div');
       head.className = 'verse-head';
-      head.style.gap = '10px';
-      head.style.alignItems = 'center';
       head.innerHTML = `
         <span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>
         <button type="button" class="q-fs-btn" data-ayah-gen="${a.v}" title="تولید یا حذف معانی این آیه" style="width:auto;border-radius:100px;padding:0 10px;font-size:.68rem;height:24px;">معانی</button>
+        <button type="button" class="q-mark-btn" data-mark-ayah="${a.v}" title="این آیه را به عنوان آخرین آیه ذخیره کن">نشان</button>
       `;
 
       const ar = document.createElement('p');
@@ -315,7 +299,7 @@ export const quranReaderView = {
     };
 
     const fixedStatus = document.createElement('div');
-    fixedStatus.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:95;max-width:min(92vw,720px);display:none;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:12px;font-size:.74rem;line-height:1.85;direction:rtl;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);';
+    fixedStatus.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:195;max-width:min(92vw,720px);display:none;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:12px;font-size:.74rem;line-height:1.85;direction:rtl;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);';
     const fixedStatusText = document.createElement('span');
     fixedStatusText.style.cssText = 'flex:1;word-break:break-word;';
     const fixedStatusClose = document.createElement('button');
@@ -360,12 +344,6 @@ export const quranReaderView = {
       return ghOk;
     };
 
-    const openConfig = () => {
-      orInline.style.display = 'inline-flex';
-      orInput.value = '';
-      modelInput.value = getOpenRouterModel();
-    };
-
     const updateGenBtn = () => {
       genBtn.hidden = false;
       const done = countValidWbwAyahs(data, currentWbw);
@@ -391,8 +369,7 @@ export const quranReaderView = {
     genBtn.addEventListener('click', async () => {
       if (generating || currentAyahTask) return;
       if (!getOpenRouterKey()) {
-        openConfig();
-        showFixedStatus('ابتدا کلید OpenRouter را وارد کنید', true);
+        showFixedStatus('برای تولید معانی، ابتدا از منوی «تنظیمات» بالا کلید OpenRouter را وارد کنید', true);
         return;
       }
 
@@ -443,7 +420,56 @@ export const quranReaderView = {
       }
     });
 
+    let lastRead = getLocalLastRead();
+
+    const refreshMarkButtons = () => {
+      const marked = lastRead && Number(lastRead.surah) === num ? Number(lastRead.ayah) : null;
+      list.querySelectorAll('[data-mark-ayah]').forEach(btn => {
+        const v = Number(btn.dataset.markAyah);
+        if (marked === v) {
+          btn.classList.add('is-last');
+          btn.textContent = '✓ آخرین آیه';
+          btn.title = 'این آیه به عنوان آخرین آیه ذخیره شده است (کلیک برای لغو)';
+        } else {
+          btn.classList.remove('is-last');
+          btn.textContent = 'نشان';
+          btn.title = 'این آیه را به عنوان آخرین آیه ذخیره کن';
+        }
+      });
+    };
+    refreshMarkButtons();
+
+    const toggleMarkAyah = (v) => {
+      if (lastRead && Number(lastRead.surah) === num && Number(lastRead.ayah) === v) {
+        const next = { surah: num, ayah: 0, updatedAt: '' };
+        lastRead = next;
+        saveLastRead(num, 0, false);
+        try { localStorage.removeItem('last_read_110_v1'); } catch {}
+        refreshMarkButtons();
+        showFixedStatus('نشان آخرین آیه حذف شد', false, 2500);
+        return;
+      }
+
+      lastRead = { surah: num, ayah: v, updatedAt: new Date().toISOString() };
+      saveLastRead(num, v, true);
+      refreshMarkButtons();
+      history.replaceState(null, '', `#/quran/${num}/${v}`);
+      const hasGh = !!getToken();
+      showFixedStatus(
+        `آخرین آیه ذخیره شد: سوره ${meta.name_fa}، آیه ${toArabicDigits(v)}` +
+        (hasGh ? ' (در حال همگام‌سازی با گیت‌هاب)' : ' — ذخیره محلی (برای همگام‌سازی، توکن گیت‌هاب را در تنظیمات وارد کنید)'),
+        false,
+        3500
+      );
+    };
+
     list.addEventListener('click', async (e) => {
+      const markBtn = e.target.closest('[data-mark-ayah]');
+      if (markBtn) {
+        toggleMarkAyah(Number(markBtn.dataset.markAyah));
+        return;
+      }
+
       const ayahBtn = e.target.closest('[data-ayah-gen]');
       if (ayahBtn) {
         if (generating || currentAyahTask) return;
@@ -471,8 +497,7 @@ export const quranReaderView = {
         }
 
         if (!getOpenRouterKey()) {
-          openConfig();
-          showFixedStatus('ابتدا کلید OpenRouter را وارد کنید', true);
+          showFixedStatus('برای تولید معانی، ابتدا از منوی «تنظیمات» بالا کلید OpenRouter را وارد کنید', true);
           return;
         }
 
@@ -529,18 +554,10 @@ export const quranReaderView = {
       }
     });
 
-    orToggle.addEventListener('click', openConfig);
-    orSave.addEventListener('click', () => {
-      if (orInput.value && orInput.value.trim()) setOpenRouterKey(orInput.value);
-      if (modelInput.value && modelInput.value.trim()) setOpenRouterModel(modelInput.value);
-      orInline.style.display = 'none';
-      orInput.value = '';
+    const onSettingsChanged = () => {
       updateGenBtn();
-    });
-    orCancel.addEventListener('click', () => {
-      orInline.style.display = 'none';
-      orInput.value = '';
-    });
+    };
+    window.addEventListener('quran:settings-changed', onSettingsChanged);
 
     let scale = initialScale;
     fsGroup.addEventListener('click', (e) => {
@@ -551,7 +568,6 @@ export const quranReaderView = {
       wrap.style.setProperty('--q-scale', scale);
     });
 
-    let lastRead = getLocalLastRead();
     const wantedAyah = Number(ayah) || (lastRead && Number(lastRead.surah) === num ? Number(lastRead.ayah) : 0);
 
     let activeV = wantedAyah || 1;
@@ -586,13 +602,13 @@ export const quranReaderView = {
       if (signal && signal.aborted) return;
       if (!lr || !lr.surah || !lr.ayah) return;
       lastRead = lr;
+      refreshMarkButtons();
       if (!jumped && !ayah && Number(lr.surah) === num && Number(lr.ayah) > 1) {
         jumpTo(Number(lr.ayah));
       }
     }).catch(() => {});
 
     let tick = false;
-    let saveDebounce = null;
 
     const findActive = () => {
       const mid = window.innerHeight * 0.46;
@@ -615,14 +631,6 @@ export const quranReaderView = {
         if (v && v !== activeV) {
           activeV = v;
           updatePos(v);
-          const targetHash = `#/quran/${num}/${v}`;
-          if (location.hash !== targetHash) {
-            history.replaceState(null, '', targetHash);
-          }
-          clearTimeout(saveDebounce);
-          saveDebounce = setTimeout(() => {
-            saveLastRead(num, v, false);
-          }, 450);
         }
       });
     };
@@ -630,7 +638,6 @@ export const quranReaderView = {
     window.addEventListener('scroll', onScroll, { passive: true });
 
     const onPageHide = () => {
-      if (activeV) saveLastRead(num, activeV, true);
       flushLastReadWrite(true);
     };
     window.addEventListener('pagehide', onPageHide);
@@ -641,10 +648,9 @@ export const quranReaderView = {
       cleanupRail();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pagehide', onPageHide);
-      clearTimeout(saveDebounce);
+      window.removeEventListener('quran:settings-changed', onSettingsChanged);
       clearTimeout(toastTimer);
       clearTimeout(fixedTimer);
-      if (activeV) saveLastRead(num, activeV, true);
       flushLastReadWrite(true);
       if (toast.parentNode) toast.parentNode.removeChild(toast);
       if (fixedStatus.parentNode) fixedStatus.parentNode.removeChild(fixedStatus);

@@ -32,12 +32,20 @@ let unmount = null;
 let currentAbort = null;
 
 function syncNav(hash) {
-  document.querySelectorAll('#topnav [data-nav]').forEach(a => {
-    const key = a.dataset.nav;
+  const isQuran = hash.startsWith('#/quran');
+
+  document.querySelectorAll('#topnav [data-nav]').forEach(el => {
+    const key = el.dataset.nav;
+
+    if (key === 'settings' || key === 'settings-dot') {
+      el.classList.toggle('tn-hidden', !isQuran);
+      return;
+    }
+
     const on =
       (key === 'home' && (hash === '#/' || hash === '' || hash === '#')) ||
-      (key === 'quran' && hash.startsWith('#/quran'));
-    a.classList.toggle('on', on);
+      (key === 'quran' && isQuran);
+    el.classList.toggle('on', on);
   });
 }
 
