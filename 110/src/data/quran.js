@@ -209,7 +209,7 @@ export async function fetchSurah(n, signal) {
   } catch {}
 
   const res = await fetch(`./content/${key}.json`, { signal });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
+  if (!res.ok) throw new Error('HTTP ' + res.status + ' در دریافت content/' + key + '.json');
   const data = await res.json();
   surahCache.set(key, data);
 
@@ -303,42 +303,76 @@ async function callOpenRouterForBatch(batch, tokenListMap, model, apiKey, signal
     'Do not include explanations or markdown.'
   ].join(' ');
 
-  const userContent = JSON.stringify(batch);
-
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': location.origin,
-      'X-Title': '110 Quran WBW'
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.1,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userContent }
-      ]
-    }),
-    signal
-  });
+  let res;
+  try {
+    res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        max_tokens: 2048,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: JSON.stringify(batch) }
+        ]
+      }),
+      signal
+    });
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    throw new Error('خطای شبکه/CORS در اتصال به OpenRouter: ' + (e && e.message ? e.message : String(e)));
+  }
 
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
-    throw new Error('OpenRouter ' + res.status + ' ' + txt.slice(0, 120));
+    let detail = txt.slice(0, 240);
+    try {
+      const j = JSON.parse(txt);
+      if (j && j.error) {
+        detail = (j.error.code ? `[${j.error.code}] ` : '') + (j.error.message || JSON.stringify(j.error));
+      }
+    } catch {}
+    throw new Error(`OpenRouter HTTP ${res.status}: ${detail || res.statusText || 'بدون توضیح'}`);
   }
 
-  const json = await res.json();
-  const content = json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
+  let json;
+  try {
+    json = await res.json();
+  } catch (e) {
+    throw new Error('پاسخ OpenRouter JSON نبود');
+  }
+
+  if (json && json.error) {
+    throw new Error('OpenRouter: ' + (json.error.message || JSON.stringify(json.error)));
+  }
+
+  const choice = json && json.choices && json.choices[0];
+  if (!choice || !choice.message || !choice.message.content) {
+    throw new Error('پاسخ خالی از مدل ' + model);
+  }
+
+  if (choice.finish_reason === 'length') {
+    throw new Error('پاسخ مدل به سقف توکن خورد (finish_reason=length)');
+  }
+
+  const content = choice.message.content;
   const parsed = extractJsonObject(content);
-  if (!parsed) throw new Error('Invalid JSON from AI');
+  if (!parsed) {
+    throw new Error('JSON معتبر نبود: ' + String(content).replace(/\s+/g, ' ').slice(0, 90));
+  }
 
   for (const ayahKey of Object.keys(batch)) {
     const tokens = tokenListMap[ayahKey];
     const arr = parsed[ayahKey];
-    if (!Array.isArray(arr) || arr.length !== tokens.length) {
-      throw new Error(`Length mismatch on ayah ${ayahKey}`);
+    if (!Array.isArray(arr)) {
+      throw new Error(`آیه ${ayahKey}: خروجی آرایه نبود`);
+    }
+    if (arr.length !== tokens.length) {
+      throw new Error(`آیه ${ayahKey}: تعداد معانی ${arr.length} به جای ${tokens.length}`);
     }
   }
   return parsed;
@@ -346,9 +380,10 @@ async function callOpenRouterForBatch(batch, tokenListMap, model, apiKey, signal
 
 export async function generateWbwForSurah(surahData, { onProgress, signal } = {}) {
   const apiKey = getOpenRouterKey();
-  if (!apiKey) throw new Error('NO_KEY');
-
+  if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
   const model = getOpenRouterModel();
+  if (!model) throw new Error('مدل OpenRouter تنظیم نشده است');
+
   const ayahs = surahData.ayahs || [];
   const total = ayahs.length;
 
@@ -365,7 +400,7 @@ export async function generateWbwForSurah(surahData, { onProgress, signal } = {}
   ayahs.forEach(a => {
     const k = String(a.v);
     const tCount = tokenMap[k].length;
-    if (currentAyahs > 0 && (currentAyahs >= 12 || currentTokens + tCount > 260)) {
+    if (currentAyahs > 0 && (currentAyahs >= 6 || currentTokens + tCount > 140)) {
       chunks.push(current);
       current = {};
       currentAyahs = 0;
@@ -380,33 +415,53 @@ export async function generateWbwForSurah(surahData, { onProgress, signal } = {}
   const resultAyahs = {};
   let done = 0;
 
-  for (const chunk of chunks) {
+  const processChunk = async (chunk) => {
     if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
-
-    let parsed = null;
+    const keys = Object.keys(chunk);
     let lastErr = null;
-    for (let attempt = 0; attempt < 2 && !parsed; attempt++) {
+
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        parsed = await callOpenRouterForBatch(chunk, tokenMap, model, apiKey, signal);
+        const parsed = await callOpenRouterForBatch(chunk, tokenMap, model, apiKey, signal);
+        keys.forEach(k => {
+          resultAyahs[k] = parsed[k].map(x => String(x == null ? '' : x).trim());
+          done++;
+        });
+        if (typeof onProgress === 'function') {
+          onProgress(Math.min(done, total), total);
+        }
+        return;
       } catch (e) {
         if (e && e.name === 'AbortError') throw e;
         lastErr = e;
+        const msg = String(e && e.message || '');
+        const transient = /HTTP 429|HTTP 5\d\d|Failed to fetch|خطای شبکه|CORS/i.test(msg);
+        if (!transient) break;
+        await new Promise(r => setTimeout(r, 700));
       }
     }
-    if (!parsed) throw lastErr || new Error('AI failed');
 
-    Object.keys(chunk).forEach(k => {
-      resultAyahs[k] = parsed[k].map(x => String(x == null ? '' : x).trim());
-      done++;
-    });
-
-    if (typeof onProgress === 'function') {
-      onProgress(Math.min(done, total), total);
+    if (keys.length > 1) {
+      const half = Math.ceil(keys.length / 2);
+      const c1 = {};
+      const c2 = {};
+      keys.slice(0, half).forEach(k => { c1[k] = chunk[k]; });
+      keys.slice(half).forEach(k => { c2[k] = chunk[k]; });
+      await processChunk(c1);
+      await processChunk(c2);
+      return;
     }
+
+    const onlyKey = keys[0];
+    throw new Error(`آیه ${onlyKey}: ${lastErr && lastErr.message ? lastErr.message : String(lastErr)}`);
+  };
+
+  for (const chunk of chunks) {
+    await processChunk(chunk);
   }
 
   const out = { number: Number(surahData.number), ayahs: resultAyahs };
-  if (!isValidWbwForSurah(surahData, out)) throw new Error('Invalid WBW');
+  if (!isValidWbwForSurah(surahData, out)) throw new Error('اعتبارسنجی نهایی معانی ناموفق بود');
   return out;
 }
 

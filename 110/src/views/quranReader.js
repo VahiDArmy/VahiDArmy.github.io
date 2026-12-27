@@ -139,6 +139,7 @@ export const quranReaderView = {
                 <button type="button" class="tok-btn tok-cancel" data-or-cancel>انصراف</button>
               </span>
             </div>
+            <div data-gen-status style="display:none;width:100%;margin-top:8px;padding:8px 12px;border-radius:10px;font-size:.72rem;line-height:1.85;text-align:center;word-break:break-word;direction:rtl;"></div>
           </div>
           <div class="q-loading">در حال بارگذاری…</div>
           <div class="q-ayahs"></div>
@@ -156,6 +157,7 @@ export const quranReaderView = {
     const posEl = wrap.querySelector('.q-pos');
     const fsGroup = wrap.querySelector('.q-fs');
     const genBtn = wrap.querySelector('[data-gen]');
+    const statusEl = wrap.querySelector('[data-gen-status]');
     const orInline = wrap.querySelector('[data-or-inline]');
     const orInput = wrap.querySelector('[data-or-input]');
     const orSave = wrap.querySelector('[data-or-save]');
@@ -166,7 +168,7 @@ export const quranReaderView = {
       data = await fetchSurah(num, signal);
     } catch (e) {
       if (signal && signal.aborted) return () => {};
-      loadingEl.textContent = 'خطا در بارگذاری';
+      loadingEl.textContent = 'خطا در بارگذاری: ' + (e && e.message ? e.message : String(e));
       return () => {};
     }
     if (signal && signal.aborted) return () => {};
@@ -250,11 +252,32 @@ export const quranReaderView = {
     toast.className = 'q-toast';
     document.body.appendChild(toast);
     let toastTimer = null;
-    const showToast = (msg) => {
+    const showToast = (msg, ms = 2400) => {
       toast.textContent = msg;
       toast.classList.add('on');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('on'), 2200);
+      toastTimer = setTimeout(() => toast.classList.remove('on'), ms);
+    };
+
+    let statusTimer = null;
+    const showStatus = (msg, isError = false, autoHideMs = 0) => {
+      clearTimeout(statusTimer);
+      statusEl.style.display = 'block';
+      statusEl.textContent = msg;
+      if (isError) {
+        statusEl.style.color = '#ffb3c6';
+        statusEl.style.background = 'rgba(255,90,120,.08)';
+        statusEl.style.border = '1px solid rgba(255,120,150,.30)';
+      } else {
+        statusEl.style.color = 'var(--muted)';
+        statusEl.style.background = 'rgba(10,12,26,.55)';
+        statusEl.style.border = '1px solid rgba(242,207,150,.14)';
+      }
+      if (autoHideMs > 0) {
+        statusTimer = setTimeout(() => {
+          statusEl.style.display = 'none';
+        }, autoHideMs);
+      }
     };
 
     const updateGenBtn = () => {
@@ -272,6 +295,14 @@ export const quranReaderView = {
     updateGenBtn();
 
     let generating = false;
+    let pendingGenerate = false;
+
+    const openOrInline = (pending = false) => {
+      pendingGenerate = pending;
+      orInline.style.display = 'inline-flex';
+      orInput.value = '';
+      orInput.focus();
+    };
 
     const startGenerate = async () => {
       if (generating || wbwActive) return;
@@ -284,12 +315,14 @@ export const quranReaderView = {
       generating = true;
       genBtn.disabled = true;
       genBtn.textContent = 'آماده‌سازی…';
+      showStatus('در حال تولید معانی کلمات…', false);
 
       try {
         const generated = await generateWbwForSurah(data, {
           signal,
           onProgress: (done, tot) => {
             genBtn.textContent = `تولید ${toArabicDigits(done)}/${toArabicDigits(tot)}…`;
+            showStatus(`در حال تولید: ${toArabicDigits(done)} از ${toArabicDigits(tot)} آیه`, false);
           }
         });
         saveLocalWbw(num, generated);
@@ -302,24 +335,21 @@ export const quranReaderView = {
         genBtn.disabled = true;
         genBtn.classList.add('on');
         genBtn.textContent = '✓ معانی کلمات';
-        showToast(ghOk ? 'معانی ذخیره شد (GitHub + محلی)' : 'معانی ذخیره محلی شد (توکن گیت‌هاب تنظیم نیست)');
+        const okMsg = ghOk ? 'معانی ذخیره شد (GitHub + محلی)' : 'معانی ذخیره محلی شد (توکن گیت‌هاب تنظیم نیست)';
+        showStatus(okMsg, false, 5000);
+        showToast(okMsg, 2800);
       } catch (e) {
         if (e && e.name === 'AbortError') return;
+        const msg = e && e.message ? e.message : String(e);
         console.error(e);
         genBtn.disabled = false;
         genBtn.textContent = 'تلاش مجدد برای معانی';
-        showToast('خطا در تولید؛ عربی دست‌نخورده باقی ماند');
+        genBtn.title = msg;
+        showStatus('خطا: ' + msg + ' — عربی دست‌نخورده باقی ماند', true);
+        showToast('خطا: ' + (msg.length > 120 ? msg.slice(0, 120) + '…' : msg), 6000);
       } finally {
         generating = false;
       }
-    };
-
-    let pendingGenerate = false;
-    const openOrInline = (pending = false) => {
-      pendingGenerate = pending;
-      orInline.style.display = 'inline-flex';
-      orInput.value = '';
-      orInput.focus();
     };
 
     genBtn.addEventListener('click', () => {
@@ -474,6 +504,7 @@ export const quranReaderView = {
       window.removeEventListener('pagehide', onPageHide);
       clearTimeout(saveDebounce);
       clearTimeout(toastTimer);
+      clearTimeout(statusTimer);
       if (activeV) saveLastRead(num, activeV, true);
       flushLastReadWrite(true);
       if (toast.parentNode) toast.parentNode.removeChild(toast);
