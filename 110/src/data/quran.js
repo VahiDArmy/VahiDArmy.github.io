@@ -136,18 +136,12 @@ export const SURAHS = [
   {number:114,name_fa:"ناس",name_ar:"سُوْرَةُ النَّاسِ",name_en:"Mankind",revelation:"مکی",ayah_count:6}
 ];
 
-export function getSurahs() {
-  return SURAHS;
-}
-
-export function getSurahMeta(n) {
-  return SURAHS.find(s => s.number === Number(n)) || null;
-}
+export function getSurahs() { return SURAHS; }
+export function getSurahMeta(n) { return SURAHS.find(s => s.number === Number(n)) || null; }
 
 export function getToken() {
   try { return localStorage.getItem(LS_TOKEN) || ''; } catch { return ''; }
 }
-
 export function setToken(t) {
   try {
     if (t && t.trim()) localStorage.setItem(LS_TOKEN, t.trim());
@@ -158,7 +152,6 @@ export function setToken(t) {
 export function getOpenRouterKey() {
   try { return localStorage.getItem(LS_OR_KEY) || ''; } catch { return ''; }
 }
-
 export function setOpenRouterKey(k) {
   try {
     if (k && k.trim()) localStorage.setItem(LS_OR_KEY, k.trim());
@@ -173,7 +166,6 @@ export function getOpenRouterModel() {
   } catch {}
   return DEFAULT_OR_MODEL;
 }
-
 export function setOpenRouterModel(m) {
   try {
     if (m && m.trim()) localStorage.setItem(LS_OR_MODEL, m.trim());
@@ -188,7 +180,6 @@ export function getFontScale() {
   } catch {}
   return 1;
 }
-
 export function setFontScale(v) {
   const clamped = Math.min(1.6, Math.max(0.75, Math.round(v * 100) / 100));
   try { localStorage.setItem(LS_SCALE, String(clamped)); } catch {}
@@ -317,17 +308,192 @@ export async function fetchWbw(n, surahData, signal) {
   return null;
 }
 
-function extractJsonObject(text) {
-  let s = String(text || '').trim();
-  s = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
-  const first = s.indexOf('{');
-  const last = s.lastIndexOf('}');
-  if (first === -1 || last === -1 || last <= first) return null;
-  s = s.slice(first, last + 1);
-  try { return JSON.parse(s); } catch { return null; }
+/* ── Robust markup / reasoning-aware extraction ── */
+function decodeEntities(s) {
+  return String(s || '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#34;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&nbsp;/g, ' ');
 }
 
-async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signal) {
+function stripThinkTags(s) {
+  return String(s || '')
+    .replace(/<think[\s\S]*?<\/think>/gi, '')
+    .replace(/<reasoning[\s\S]*?<\/reasoning>/gi, '')
+    .replace(/<analysis[\s\S]*?<\/analysis>/gi, '');
+}
+
+function findBalancedCandidates(text) {
+  const out = [];
+  const s = String(text || '');
+  const stack = [];
+  const pairs = { '{': '}', '[': ']' };
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '{' || ch === '[') {
+      stack.push({ ch, idx: i });
+    } else if (ch === '}' || ch === ']') {
+      if (stack.length && pairs[stack[stack.length - 1].ch] === ch) {
+        const top = stack.pop();
+        if (stack.length === 0) {
+          out.push(s.slice(top.idx, i + 1));
+        }
+      } else {
+        stack.length = 0;
+      }
+    }
+  }
+  return out;
+}
+
+function tryParseJsonCandidate(cand) {
+  let t = String(cand || '').trim();
+  if (!t) return null;
+  try { return JSON.parse(t); } catch {}
+  // remove trailing commas
+  t = t.replace(/,\s*([}\]])/g, '$1');
+  try { return JSON.parse(t); } catch {}
+  // if double-encoded string
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    try {
+      const inner = JSON.parse(t.startsWith("'") ? '"' + t.slice(1, -1) + '"' : t);
+      if (typeof inner === 'string') {
+        try { return JSON.parse(inner); } catch {}
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function extractGlossesFromText(raw, ayahNumber, expectedLen) {
+  if (!raw) return null;
+  const ayahKey = String(ayahNumber);
+  let text = String(raw);
+  if (/&quot;|&#34;|&lt;|&gt;|&amp;/.test(text)) text = decodeEntities(text);
+
+  const candidates = [];
+
+  // 1. code fences
+  const fenceRe = /```(?:json|javascript|js|text)?\s*([\s\S]*?)```/gi;
+  let m;
+  while ((m = fenceRe.exec(text)) !== null) {
+    if (m[1] && m[1].trim()) candidates.push(m[1].trim());
+  }
+
+  // 2. stripped think tags full text
+  const noThink = stripThinkTags(text).trim();
+  if (noThink) candidates.push(noThink);
+
+  // 3. balanced JSON objects/arrays from noThink and raw
+  findBalancedCandidates(noThink).forEach(c => candidates.push(c));
+  if (noThink !== text.trim()) {
+    findBalancedCandidates(text).forEach(c => candidates.push(c));
+  }
+
+  // 4. fallback raw text itself
+  candidates.push(text.trim());
+
+  let bestMismatch = '';
+
+  const evaluate = (obj) => {
+    if (obj == null) return null;
+    if (typeof obj === 'string') {
+      const inner = tryParseJsonCandidate(obj);
+      if (inner) return evaluate(inner);
+      return null;
+    }
+    if (Array.isArray(obj)) {
+      if (obj.length === expectedLen) {
+        return obj.map(x => String(x == null ? '' : x).trim());
+      }
+      if (!bestMismatch) bestMismatch = `آرایه با ${obj.length} عضو به جای ${expectedLen}`;
+      return null;
+    }
+    if (typeof obj === 'object') {
+      if (obj.ayahs && typeof obj.ayahs === 'object') {
+        const inner = evaluate(obj.ayahs);
+        if (inner) return inner;
+      }
+      if (Object.prototype.hasOwnProperty.call(obj, ayahKey)) {
+        const inner = evaluate(obj[ayahKey]);
+        if (inner) return inner;
+      }
+      const keys = Object.keys(obj);
+      if (keys.length === 1) {
+        const inner = evaluate(obj[keys[0]]);
+        if (inner) return inner;
+      }
+    }
+    return null;
+  };
+
+  for (const cand of candidates) {
+    if (!cand) continue;
+    const parsed = tryParseJsonCandidate(cand);
+    const res = evaluate(parsed);
+    if (res) return res;
+  }
+
+  if (bestMismatch) throw new Error(`تعداد معانی نامعتبر: ${bestMismatch}`);
+  return null;
+}
+
+async function parseSseStream(res, onStream) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let reasoning = '';
+  let content = '';
+  let finishReason = null;
+  let streamError = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop();
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed || !trimmed.startsWith('data:')) continue;
+      const dataStr = trimmed.slice(5).trim();
+      if (!dataStr || dataStr === '[DONE]') continue;
+
+      let chunk;
+      try { chunk = JSON.parse(dataStr); } catch { continue; }
+
+      if (chunk.error) {
+        streamError = chunk.error;
+        continue;
+      }
+
+      const choice = chunk.choices && chunk.choices[0];
+      if (!choice) continue;
+      if (choice.finish_reason) finishReason = choice.finish_reason;
+
+      const delta = choice.delta || {};
+      const rDelta = delta.reasoning || delta.reasoning_content || delta.thinking || '';
+      const cDelta = typeof delta.content === 'string' ? delta.content : '';
+
+      if (rDelta) reasoning += rDelta;
+      if (cDelta) content += cDelta;
+
+      if ((rDelta || cDelta) && typeof onStream === 'function') {
+        onStream({ reasoning, content, rDelta, cDelta, finishReason });
+      }
+    }
+  }
+
+  return { reasoning, content, finishReason, streamError };
+}
+
+async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signal, onStream) {
   const systemPrompt = [
     'You are a precise Arabic-to-Persian word-by-word gloss engine for a SINGLE Quranic ayah.',
     'You receive a JSON object with one key (the ayah number) whose value is an array of Arabic tokens.',
@@ -335,7 +501,7 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
     'The value must be an array of Persian word glosses (1-3 words each) with the EXACT same length and order as the input tokens.',
     'Never merge, split, drop, or reorder tokens.',
     'For standalone waqf/punctuation symbols (ۚ ۖ ۗ ۞ ۛ) return an empty string "".',
-    'No explanations, no markdown.'
+    'No explanations, no markdown outside the JSON.'
   ].join(' ');
 
   const batch = { [String(ayahNumber)]: tokens };
@@ -350,7 +516,8 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
       body: JSON.stringify({
         model,
         temperature: 0.1,
-        max_tokens: 1024,
+        max_tokens: 8192,
+        stream: true,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: JSON.stringify(batch) }
@@ -365,7 +532,7 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
 
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
-    let detail = txt.slice(0, 240);
+    let detail = txt.slice(0, 260);
     try {
       const j = JSON.parse(txt);
       if (j && j.error) {
@@ -377,52 +544,92 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
     throw err;
   }
 
-  let json;
-  try {
-    json = await res.json();
-  } catch {
-    throw new Error('پاسخ OpenRouter JSON نبود');
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  let reasoning = '';
+  let content = '';
+  let finishReason = null;
+  let streamError = null;
+
+  if (res.body && ct.includes('text/event-stream')) {
+    const out = await parseSseStream(res, onStream);
+    reasoning = out.reasoning;
+    content = out.content;
+    finishReason = out.finishReason;
+    streamError = out.streamError;
+  } else if (res.body && !ct.includes('application/json')) {
+    // streaming even if content-type missing
+    try {
+      const out = await parseSseStream(res, onStream);
+      reasoning = out.reasoning;
+      content = out.content;
+      finishReason = out.finishReason;
+      streamError = out.streamError;
+    } catch {
+      // fallback below
+    }
   }
 
-  if (json && json.error) {
-    throw new Error('OpenRouter: ' + (json.error.message || JSON.stringify(json.error)));
+  if (!content && !reasoning && res.body && ct.includes('application/json')) {
+    // non-stream JSON fallback (in case stream:true ignored)
+    let json;
+    try { json = await res.json(); } catch { throw new Error('پاسخ OpenRouter JSON نبود'); }
+    if (json && json.error) {
+      throw new Error('OpenRouter: ' + (json.error.message || JSON.stringify(json.error)));
+    }
+    const choice = json && json.choices && json.choices[0];
+    if (choice) {
+      finishReason = choice.finish_reason || null;
+      content = (choice.message && choice.message.content) || '';
+      reasoning = (choice.message && (choice.message.reasoning || choice.message.reasoning_content)) || '';
+      if (typeof onStream === 'function') onStream({ reasoning, content, rDelta: '', cDelta: content, finishReason });
+    }
   }
 
-  const choice = json && json.choices && json.choices[0];
-  if (!choice || !choice.message || !choice.message.content) {
-    throw new Error('پاسخ خالی از مدل ' + model);
+  if (streamError) {
+    const msg = streamError.message || JSON.stringify(streamError);
+    throw new Error('OpenRouter stream error: ' + msg);
   }
 
-  if (choice.finish_reason === 'length') {
-    throw new Error('پاسخ مدل به سقف توکن خورد');
+  if (!content && !reasoning) {
+    throw new Error(`پاسخ خالی از مدل ${model}`);
   }
 
-  const content = choice.message.content;
-  const parsed = extractJsonObject(content);
-  if (!parsed) {
-    throw new Error('JSON معتبر نبود: ' + String(content).replace(/\s+/g, ' ').slice(0, 90));
+  let glosses = extractGlossesFromText(content, ayahNumber, tokens.length);
+  let usedFallbackReasoning = false;
+
+  if (!glosses && reasoning) {
+    // fallback: maybe reasoning model ended inside reasoning with JSON
+    glosses = extractGlossesFromText(reasoning, ayahNumber, tokens.length);
+    if (glosses) usedFallbackReasoning = true;
   }
 
-  const key = String(ayahNumber);
-  const arr = parsed[key];
-  if (!Array.isArray(arr)) {
-    throw new Error(`آیه ${ayahNumber}: خروجی آرایه نبود`);
-  }
-  if (arr.length !== tokens.length) {
-    throw new Error(`آیه ${ayahNumber}: تعداد معانی ${arr.length} به جای ${tokens.length}`);
+  if (!glosses) {
+    const rLen = reasoning.length;
+    const cLen = content.length;
+    if (finishReason === 'length') {
+      throw new Error(`پاسخ معتبر نبود (finish=length، استدلال=${rLen} کاراکتر، پاسخ=${cLen} کاراکتر)`);
+    }
+    if (!content.trim()) {
+      throw new Error(`پاسخ خالی از مدل ${model} (استدلال=${rLen} کاراکتر، finish=${finishReason || 'نامشخص'})`);
+    }
+    throw new Error(`JSON معتبر از پاسخ استخراج نشد (پاسخ=${cLen} کاراکتر، استدلال=${rLen} کاراکتر)`);
   }
 
-  return arr.map(x => String(x == null ? '' : x).trim());
+  if (usedFallbackReasoning && typeof onStream === 'function') {
+    onStream({ reasoning, content, rDelta: '', cDelta: '', finishReason, fallbackFromReasoning: true });
+  }
+
+  return glosses;
 }
 
-export async function generateWbwForSingleAyah(ayahObj, existingWbw, { signal } = {}) {
+export async function generateWbwForSingleAyah(ayahObj, existingWbw, { signal, onStream } = {}) {
   const apiKey = getOpenRouterKey();
   if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
   const model = getOpenRouterModel();
   if (!model) throw new Error('مدل OpenRouter تنظیم نشده است');
 
   const tokens = tokenizeArabic(ayahObj.ar);
-  const glosses = await callOpenRouterSingleAyah(ayahObj.v, tokens, model, apiKey, signal);
+  const glosses = await callOpenRouterSingleAyah(ayahObj.v, tokens, model, apiKey, signal, onStream);
 
   const out = {
     number: Number(ayahObj.a),
@@ -432,7 +639,7 @@ export async function generateWbwForSingleAyah(ayahObj, existingWbw, { signal } 
   return { glosses, wbw: out };
 }
 
-export async function generateWbwVerseByVerse(surahData, { existingWbw, onProgress, onAyah, signal } = {}) {
+export async function generateWbwVerseByVerse(surahData, { existingWbw, onProgress, onAyah, onStartAyah, onStream, signal } = {}) {
   const apiKey = getOpenRouterKey();
   if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
   const model = getOpenRouterModel();
@@ -457,13 +664,22 @@ export async function generateWbwVerseByVerse(surahData, { existingWbw, onProgre
       continue;
     }
 
+    if (typeof onStartAyah === 'function') onStartAyah(a.v, i);
+
     const tokens = tokenizeArabic(a.ar);
     let glosses = null;
     let lastErr = null;
 
     for (let attempt = 0; attempt < 2 && !glosses; attempt++) {
       try {
-        glosses = await callOpenRouterSingleAyah(a.v, tokens, model, apiKey, signal);
+        glosses = await callOpenRouterSingleAyah(
+          a.v,
+          tokens,
+          model,
+          apiKey,
+          signal,
+          typeof onStream === 'function' ? (payload) => onStream(a.v, payload) : undefined
+        );
       } catch (e) {
         if (e && e.name === 'AbortError') throw e;
         lastErr = e;

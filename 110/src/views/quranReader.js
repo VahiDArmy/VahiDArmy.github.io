@@ -9,6 +9,7 @@ import {
   saveWbwToGitHub,
   tokenizeArabic,
   getOpenRouterKey,
+  getOpenRouterModel,
   getToken,
   getLocalLastRead,
   syncLastReadOnLoad,
@@ -339,6 +340,96 @@ export const quranReaderView = {
       }
     };
 
+    /* ── Stream Popup ── */
+    const streamBackdrop = document.createElement('div');
+    streamBackdrop.className = 'q-stream-backdrop';
+    streamBackdrop.setAttribute('role', 'dialog');
+    streamBackdrop.setAttribute('aria-modal', 'true');
+    streamBackdrop.innerHTML = `
+      <div class="q-stream-modal">
+        <div class="q-stream-head">
+          <div class="q-stream-title">استریم پاسخ مدل</div>
+          <button type="button" class="q-modal-close" data-stream-close aria-label="بستن">×</button>
+        </div>
+        <div class="q-stream-meta" data-stream-meta></div>
+        <div class="q-stream-status" data-stream-status>آماده…</div>
+        <div class="q-stream-body">
+          <div class="q-stream-section">
+            <div class="q-stream-label">
+              <span>استدلال (Reasoning)</span>
+              <span class="q-stream-count" data-reasoning-count>0</span>
+            </div>
+            <pre class="q-stream-pre q-stream-reasoning" data-stream-reasoning></pre>
+          </div>
+          <div class="q-stream-section">
+            <div class="q-stream-label">
+              <span>پاسخ خام (Markup / Response)</span>
+              <span class="q-stream-count" data-content-count>0</span>
+            </div>
+            <pre class="q-stream-pre" data-stream-content></pre>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(streamBackdrop);
+
+    const sMeta = streamBackdrop.querySelector('[data-stream-meta]');
+    const sStatus = streamBackdrop.querySelector('[data-stream-status]');
+    const sReasoning = streamBackdrop.querySelector('[data-stream-reasoning]');
+    const sContent = streamBackdrop.querySelector('[data-stream-content]');
+    const sReasoningCount = streamBackdrop.querySelector('[data-reasoning-count]');
+    const sContentCount = streamBackdrop.querySelector('[data-content-count]');
+
+    let streamAutoCloseTimer = null;
+
+    const closeStreamModal = () => {
+      clearTimeout(streamAutoCloseTimer);
+      streamBackdrop.classList.remove('on');
+    };
+
+    const setStreamStatus = (msg, kind = '') => {
+      sStatus.textContent = msg;
+      sStatus.classList.remove('err', 'ok');
+      if (kind) sStatus.classList.add(kind);
+    };
+
+    const openStreamModal = (ayahNum) => {
+      clearTimeout(streamAutoCloseTimer);
+      sMeta.textContent = `سوره ${meta.name_fa} (${meta.name_ar}) · آیه ${toArabicDigits(ayahNum)} · مدل: ${getOpenRouterModel()}`;
+      sReasoning.textContent = '';
+      sContent.textContent = '';
+      sReasoningCount.textContent = '0';
+      sContentCount.textContent = '0';
+      setStreamStatus('در حال اتصال به مدل…');
+      streamBackdrop.classList.add('on');
+    };
+
+    const updateStreamModal = (payload) => {
+      if (!payload) return;
+      if (typeof payload.reasoning === 'string') {
+        sReasoning.textContent = payload.reasoning;
+        sReasoningCount.textContent = `${payload.reasoning.length}`;
+        sReasoning.scrollTop = sReasoning.scrollHeight;
+      }
+      if (typeof payload.content === 'string') {
+        sContent.textContent = payload.content;
+        sContentCount.textContent = `${payload.content.length}`;
+        sContent.scrollTop = sContent.scrollHeight;
+      }
+      const rLen = payload.reasoning ? payload.reasoning.length : 0;
+      const cLen = payload.content ? payload.content.length : 0;
+      setStreamStatus(`در حال دریافت — استدلال: ${rLen} کاراکتر · پاسخ: ${cLen} کاراکتر`);
+    };
+
+    streamBackdrop.addEventListener('click', (e) => {
+      if (e.target === streamBackdrop || e.target.closest('[data-stream-close]')) {
+        closeStreamModal();
+      }
+    });
+    const onStreamEsc = (e) => {
+      if (e.key === 'Escape' && streamBackdrop.classList.contains('on')) closeStreamModal();
+    };
+    document.addEventListener('keydown', onStreamEsc);
+
     const persistWbw = async () => {
       saveLocalWbw(num, currentWbw);
       let ghOk = false;
@@ -382,6 +473,12 @@ export const quranReaderView = {
         const out = await generateWbwVerseByVerse(data, {
           existingWbw: currentWbw,
           signal,
+          onStartAyah: (v) => {
+            openStreamModal(v);
+          },
+          onStream: (v, payload) => {
+            updateStreamModal(payload);
+          },
           onProgress: (done, tot) => {
             genBtn.textContent = `تولید تک‌آیه‌ای ${toArabicDigits(done)}/${toArabicDigits(tot)}…`;
             showFixedStatus(`در حال تولید تک‌آیه‌ای: ${toArabicDigits(done)} از ${toArabicDigits(tot)} آیه`, false);
@@ -395,12 +492,15 @@ export const quranReaderView = {
             }
             currentWbw = partialWbw;
             saveLocalWbw(num, currentWbw);
+            setStreamStatus(`آیه ${toArabicDigits(v)} ذخیره شد`, 'ok');
           }
         });
         currentWbw = out;
         await persistWbw();
         const done = countValidWbwAyahs(data, currentWbw);
+        setStreamStatus(`تکمیل شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, 'ok');
         showFixedStatus(`ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, false, 4000);
+        streamAutoCloseTimer = setTimeout(closeStreamModal, 1200);
       } catch (e) {
         if (e && e.name === 'AbortError') return;
         if (e && e.partial) {
@@ -410,6 +510,7 @@ export const quranReaderView = {
         }
         const msg = e && e.message ? e.message : String(e);
         console.error(e);
+        setStreamStatus('خطا: ' + msg, 'err');
         if (e && e.ayah) {
           const art = list.querySelector('#a' + e.ayah);
           setInlineStatus(art, 'خطا در آیه ' + toArabicDigits(e.ayah) + ': ' + msg, 'error');
@@ -507,9 +608,13 @@ export const quranReaderView = {
         ayahBtn.textContent = '…';
         setInlineStatus(art, `در حال تولید معانی آیه ${toArabicDigits(v)}…`, 'info');
         showFixedStatus(`در حال تولید معانی آیه ${toArabicDigits(v)}…`, false);
+        openStreamModal(v);
 
         try {
-          const res = await generateWbwForSingleAyah(a, currentWbw, { signal });
+          const res = await generateWbwForSingleAyah(a, currentWbw, {
+            signal,
+            onStream: (payload) => updateStreamModal(payload)
+          });
           currentWbw = res.wbw;
           applyOneAyah(a, res.glosses);
           setInlineStatus(list.querySelector('#a' + v), '✓ معانی ذخیره شد', 'ok');
@@ -519,7 +624,9 @@ export const quranReaderView = {
           }, 2000);
           await persistWbw();
           const done = countValidWbwAyahs(data, currentWbw);
+          setStreamStatus(`آیه ${toArabicDigits(v)} ذخیره شد`, 'ok');
           showFixedStatus(`معانی آیه ${toArabicDigits(v)} ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)}`, false, 3000);
+          streamAutoCloseTimer = setTimeout(closeStreamModal, 1200);
         } catch (err) {
           if (!(err && err.name === 'AbortError')) {
             const msg = err && err.message ? err.message : String(err);
@@ -532,6 +639,7 @@ export const quranReaderView = {
               }
               setInlineStatus(curArt, 'خطا: ' + msg, 'error');
             }
+            setStreamStatus('خطا: ' + msg, 'err');
             showFixedStatus(`خطا در آیه ${toArabicDigits(v)}: ${msg}`, true);
           }
         } finally {
@@ -650,11 +758,14 @@ export const quranReaderView = {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('quran:settings-changed', onSettingsChanged);
+      document.removeEventListener('keydown', onStreamEsc);
       clearTimeout(toastTimer);
       clearTimeout(fixedTimer);
+      clearTimeout(streamAutoCloseTimer);
       flushLastReadWrite(true);
       if (toast.parentNode) toast.parentNode.removeChild(toast);
       if (fixedStatus.parentNode) fixedStatus.parentNode.removeChild(fixedStatus);
+      if (streamBackdrop.parentNode) streamBackdrop.parentNode.removeChild(streamBackdrop);
     };
   }
 };
