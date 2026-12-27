@@ -34,6 +34,27 @@ const DIVIDER_SVG = `
   <circle cx="130" cy="10" r="1" fill="#7fe3ff" fill-opacity=".6"/>
 </svg>`;
 
+const ICON_SPARK = `
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+</svg>`;
+
+const ICON_REGEN = `
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20 12a8 8 0 1 1-2.3-5.6"/>
+  <path d="M20 4v5h-5"/>
+</svg>`;
+
+const ICON_BOOKMARK = `
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M6 4h12v16l-6-4-6 4V4z"/>
+</svg>`;
+
+const ICON_BOOKMARK_FILLED = `
+<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M6 4h12v16l-6-4-6 4V4z"/>
+</svg>`;
+
 function isGlossText(g) {
   const s = String(g || '').trim();
   return s && s !== '—' && s !== '-' && s !== 'ـ';
@@ -219,12 +240,13 @@ export const quranReaderView = {
 
       const head = document.createElement('div');
       head.className = 'verse-head';
-      head.innerHTML = `
-        <span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>
-        <span class="ayah-actions">
-          <button type="button" class="ayah-act" data-ayah-gen="${a.v}" title="تولید یا حذف معانی این آیه">معانی</button>
-          <button type="button" class="ayah-act q-mark-btn" data-mark-ayah="${a.v}" title="این آیه را به عنوان آخرین آیه ذخیره کن">نشان</button>
-        </span>
+      head.innerHTML = `<span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>`;
+
+      const actions = document.createElement('div');
+      actions.className = 'ayah-actions';
+      actions.innerHTML = `
+        <button type="button" class="ayah-icon-btn" data-ayah-gen="${a.v}" title="تولید یا تولید مجدد معانی این آیه" aria-label="تولید معانی">${ICON_SPARK}</button>
+        <button type="button" class="ayah-icon-btn" data-mark-ayah="${a.v}" title="نشان کردن به عنوان آخرین آیه" aria-label="نشان">${ICON_BOOKMARK}</button>
       `;
 
       const ar = document.createElement('p');
@@ -243,7 +265,7 @@ export const quranReaderView = {
       fa.setAttribute('lang', 'fa');
       fa.textContent = a.fa;
 
-      art.append(head, ar, divider, fa);
+      art.append(actions, head, ar, divider, fa);
       frag.appendChild(art);
     });
     list.appendChild(frag);
@@ -252,15 +274,15 @@ export const quranReaderView = {
       const btn = list.querySelector(`[data-ayah-gen="${v}"]`);
       if (!btn) return;
       if (hasWbw) {
-        btn.textContent = '✓';
-        btn.title = 'حذف معانی این آیه';
+        btn.innerHTML = ICON_REGEN;
+        btn.classList.add('has-wbw');
+        btn.title = 'تولید مجدد معانی این آیه';
         btn.disabled = false;
-        btn.style.opacity = '.85';
       } else {
-        btn.textContent = 'معانی';
-        btn.title = 'تولید معانی فقط برای این آیه';
+        btn.innerHTML = ICON_SPARK;
+        btn.classList.remove('has-wbw');
+        btn.title = 'تولید معانی این آیه';
         btn.disabled = false;
-        btn.style.opacity = '1';
       }
     };
 
@@ -340,7 +362,6 @@ export const quranReaderView = {
       }
     };
 
-    /* ── Stream Popup ── */
     const streamBackdrop = document.createElement('div');
     streamBackdrop.className = 'q-stream-backdrop';
     streamBackdrop.setAttribute('role', 'dialog');
@@ -531,11 +552,11 @@ export const quranReaderView = {
         const v = Number(btn.dataset.markAyah);
         if (marked === v) {
           btn.classList.add('is-last');
-          btn.textContent = '✓';
-          btn.title = 'آخرین آیه (کلیک برای لغو)';
+          btn.innerHTML = ICON_BOOKMARK_FILLED;
+          btn.title = 'آخرین آیه نشان‌شده (برای لغو کلیک کن)';
         } else {
           btn.classList.remove('is-last');
-          btn.textContent = 'نشان';
+          btn.innerHTML = ICON_BOOKMARK;
           btn.title = 'نشان کردن به عنوان آخرین آیه';
         }
       });
@@ -580,24 +601,6 @@ export const quranReaderView = {
         if (!a) return;
         const art = list.querySelector('#a' + v);
 
-        const hasWbw = Array.isArray(currentWbw.ayahs[String(v)]) &&
-          currentWbw.ayahs[String(v)].length === tokenizeArabic(a.ar).length;
-
-        if (hasWbw) {
-          delete currentWbw.ayahs[String(v)];
-          applyOneAyah(a, null);
-          setInlineStatus(art, 'معانی این آیه حذف شد', 'ok');
-          setTimeout(() => {
-            const cur = list.querySelector('#a' + v);
-            if (cur) setInlineStatus(cur, null);
-          }, 1600);
-          await persistWbw();
-          const done = countValidWbwAyahs(data, currentWbw);
-          showFixedStatus(`معانی آیه ${toArabicDigits(v)} حذف شد — ${toArabicDigits(done)} از ${toArabicDigits(total)}`, false, 2500);
-          updateGenBtn();
-          return;
-        }
-
         if (!getOpenRouterKey()) {
           showFixedStatus('برای تولید معانی، ابتدا از منوی «تنظیمات» بالا کلید OpenRouter را وارد کنید', true);
           return;
@@ -635,7 +638,9 @@ export const quranReaderView = {
               const btn = curArt.querySelector(`[data-ayah-gen="${v}"]`);
               if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'تلاش';
+                const hasOld = Array.isArray(currentWbw.ayahs[String(v)]) &&
+                  currentWbw.ayahs[String(v)].length === tokenizeArabic(a.ar).length;
+                btn.innerHTML = hasOld ? ICON_REGEN : ICON_SPARK;
               }
               setInlineStatus(curArt, 'خطا: ' + msg, 'error');
             }

@@ -308,7 +308,6 @@ export async function fetchWbw(n, surahData, signal) {
   return null;
 }
 
-/* ── Robust markup / reasoning-aware extraction ── */
 function decodeEntities(s) {
   return String(s || '')
     .replace(/&quot;/g, '"')
@@ -355,10 +354,8 @@ function tryParseJsonCandidate(cand) {
   let t = String(cand || '').trim();
   if (!t) return null;
   try { return JSON.parse(t); } catch {}
-  // remove trailing commas
   t = t.replace(/,\s*([}\]])/g, '$1');
   try { return JSON.parse(t); } catch {}
-  // if double-encoded string
   if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
     try {
       const inner = JSON.parse(t.startsWith("'") ? '"' + t.slice(1, -1) + '"' : t);
@@ -378,24 +375,20 @@ function extractGlossesFromText(raw, ayahNumber, expectedLen) {
 
   const candidates = [];
 
-  // 1. code fences
   const fenceRe = /```(?:json|javascript|js|text)?\s*([\s\S]*?)```/gi;
   let m;
   while ((m = fenceRe.exec(text)) !== null) {
     if (m[1] && m[1].trim()) candidates.push(m[1].trim());
   }
 
-  // 2. stripped think tags full text
   const noThink = stripThinkTags(text).trim();
   if (noThink) candidates.push(noThink);
 
-  // 3. balanced JSON objects/arrays from noThink and raw
   findBalancedCandidates(noThink).forEach(c => candidates.push(c));
   if (noThink !== text.trim()) {
     findBalancedCandidates(text).forEach(c => candidates.push(c));
   }
 
-  // 4. fallback raw text itself
   candidates.push(text.trim());
 
   let bestMismatch = '';
@@ -501,7 +494,7 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
     'The value must be an array of Persian word glosses (1-3 words each) with the EXACT same length and order as the input tokens.',
     'Never merge, split, drop, or reorder tokens.',
     'For standalone waqf/punctuation symbols (ۚ ۖ ۗ ۞ ۛ) return an empty string "".',
-    'No explanations, no markdown outside the JSON.'
+    'Do not think long. Respond directly with the JSON only. No explanations, no markdown outside the JSON.'
   ].join(' ');
 
   const batch = { [String(ayahNumber)]: tokens };
@@ -516,7 +509,8 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
       body: JSON.stringify({
         model,
         temperature: 0.1,
-        max_tokens: 8192,
+        max_tokens: 32768,
+        reasoning: { effort: 'low' },
         stream: true,
         messages: [
           { role: 'system', content: systemPrompt },
@@ -550,27 +544,15 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
   let finishReason = null;
   let streamError = null;
 
-  if (res.body && ct.includes('text/event-stream')) {
+  if (res.body && (ct.includes('text/event-stream') || !ct.includes('application/json'))) {
     const out = await parseSseStream(res, onStream);
     reasoning = out.reasoning;
     content = out.content;
     finishReason = out.finishReason;
     streamError = out.streamError;
-  } else if (res.body && !ct.includes('application/json')) {
-    // streaming even if content-type missing
-    try {
-      const out = await parseSseStream(res, onStream);
-      reasoning = out.reasoning;
-      content = out.content;
-      finishReason = out.finishReason;
-      streamError = out.streamError;
-    } catch {
-      // fallback below
-    }
   }
 
   if (!content && !reasoning && res.body && ct.includes('application/json')) {
-    // non-stream JSON fallback (in case stream:true ignored)
     let json;
     try { json = await res.json(); } catch { throw new Error('پاسخ OpenRouter JSON نبود'); }
     if (json && json.error) {
@@ -598,7 +580,6 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
   let usedFallbackReasoning = false;
 
   if (!glosses && reasoning) {
-    // fallback: maybe reasoning model ended inside reasoning with JSON
     glosses = extractGlossesFromText(reasoning, ayahNumber, tokens.length);
     if (glosses) usedFallbackReasoning = true;
   }

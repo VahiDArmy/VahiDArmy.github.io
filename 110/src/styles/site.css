@@ -1097,50 +1097,57 @@ footer .f-ar{
   padding-top:.55rem;
 }
 
-/* Minimal ayah action buttons */
-.q-ayah .verse-head{
+/* Top-left minimal icon buttons on ayah card */
+.ayah-actions{
+  position:absolute;
+  top:10px;
+  left:10px;
+  z-index:10;
+  display:inline-flex;
+  align-items:center;
   gap:6px;
 }
-.ayah-actions{
-  display:inline-flex;
-  align-items:center;
-  gap:4px;
-}
-.ayah-act,
-.q-mark-btn{
-  width:auto !important;
-  height:20px !important;
-  min-height:0 !important;
-  border-radius:100px !important;
-  padding:0 7px !important;
-  font-size:.58rem !important;
-  line-height:1 !important;
-  letter-spacing:0 !important;
+.ayah-icon-btn{
+  width:26px !important;
+  height:26px !important;
+  border-radius:50% !important;
+  padding:0 !important;
   border:1px solid rgba(242,207,150,.14) !important;
-  background:rgba(10,12,26,.35) !important;
+  background:rgba(10,12,26,.45) !important;
   color:var(--muted) !important;
-  opacity:.68;
+  opacity:.72;
   cursor:pointer;
-  font-family:'Vazirmatn',sans-serif;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
+  display:inline-grid;
+  place-items:center;
   transition:color .2s, border-color .2s, background .2s, opacity .2s, box-shadow .2s;
-  white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
 }
-.ayah-act:hover,
-.q-mark-btn:hover{
+.ayah-icon-btn svg{
+  width:13px;
+  height:13px;
+  display:block;
+}
+.ayah-icon-btn:hover{
   opacity:1;
   color:var(--gold) !important;
-  border-color:rgba(242,207,150,.42) !important;
-  background:rgba(242,207,150,.08) !important;
+  border-color:rgba(242,207,150,.45) !important;
+  background:rgba(242,207,150,.1) !important;
 }
-.q-mark-btn.is-last{
+.ayah-icon-btn.has-wbw{
+  opacity:.9;
+  color:var(--gold) !important;
+  border-color:rgba(242,207,150,.35) !important;
+}
+.ayah-icon-btn.is-last{
   opacity:1;
-  background:rgba(242,207,150,.16) !important;
-  border-color:rgba(242,207,150,.5) !important;
+  background:rgba(242,207,150,.18) !important;
+  border-color:rgba(242,207,150,.55) !important;
   color:#fff6e2 !important;
-  box-shadow:0 0 12px rgba(242,207,150,.2);
+  box-shadow:0 0 12px rgba(242,207,150,.25);
+}
+.ayah-icon-btn:disabled{
+  opacity:.5;
+  cursor:default;
 }
 
 /* Settings modal */
