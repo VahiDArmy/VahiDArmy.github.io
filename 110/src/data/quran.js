@@ -12,7 +12,7 @@ const LS_SCALE = 'q_font_scale_v1';
 const LS_OR_KEY = 'or_key_110';
 const LS_OR_MODEL = 'or_model_110';
 
-const DEFAULT_OR_MODEL = 'google/gemini-2.0-flash-001';
+const DEFAULT_OR_MODEL = 'google/gemini-3.6-flash';
 
 export const SURAHS = [
   {number:1,name_fa:"فاتحه",name_ar:"سُوْرَةُ الْفَاتِحَةِ",name_en:"The Opening",revelation:"مکی",ayah_count:7},
