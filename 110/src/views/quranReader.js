@@ -105,6 +105,37 @@ function applyWbwToAyah(art, a, glosses) {
   });
 }
 
+function setInlineStatus(art, msg, kind) {
+  if (!art) return;
+  let el = art.querySelector('.ayah-inline-status');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'ayah-inline-status';
+    el.style.cssText = 'display:none;margin:10px auto 0;padding:6px 10px;border-radius:8px;font-size:.70rem;line-height:1.8;text-align:center;max-width:94%;direction:rtl;word-break:break-word;';
+    art.appendChild(el);
+  }
+  if (!msg) {
+    el.style.display = 'none';
+    el.textContent = '';
+    return;
+  }
+  el.style.display = 'block';
+  el.textContent = msg;
+  if (kind === 'error') {
+    el.style.color = '#ffb3c6';
+    el.style.background = 'rgba(255,90,120,.10)';
+    el.style.border = '1px solid rgba(255,120,150,.35)';
+  } else if (kind === 'ok') {
+    el.style.color = '#f2cf96';
+    el.style.background = 'rgba(242,207,150,.08)';
+    el.style.border = '1px solid rgba(242,207,150,.25)';
+  } else {
+    el.style.color = 'var(--muted)';
+    el.style.background = 'rgba(10,12,26,.55)';
+    el.style.border = '1px solid rgba(242,207,150,.14)';
+  }
+}
+
 export const quranReaderView = {
   async mount(host, { surah, ayah, signal } = {}) {
     const num = Number(surah);
@@ -145,7 +176,6 @@ export const quranReaderView = {
                 <button type="button" class="tok-btn tok-cancel" data-or-cancel>بستن</button>
               </span>
             </div>
-            <div data-gen-status style="display:none;width:100%;margin-top:8px;padding:8px 12px;border-radius:10px;font-size:.72rem;line-height:1.85;text-align:center;word-break:break-word;direction:rtl;"></div>
           </div>
           <div class="q-loading">در حال بارگذاری…</div>
           <div class="q-ayahs"></div>
@@ -163,7 +193,6 @@ export const quranReaderView = {
     const posEl = wrap.querySelector('.q-pos');
     const fsGroup = wrap.querySelector('.q-fs');
     const genBtn = wrap.querySelector('[data-gen]');
-    const statusEl = wrap.querySelector('[data-gen-status]');
     const orToggle = wrap.querySelector('[data-or-toggle]');
     const orInline = wrap.querySelector('[data-or-inline]');
     const orInput = wrap.querySelector('[data-or-input]');
@@ -285,23 +314,41 @@ export const quranReaderView = {
       toastTimer = setTimeout(() => toast.classList.remove('on'), ms);
     };
 
-    let statusTimer = null;
-    const showStatus = (msg, isError = false, autoHideMs = 0) => {
-      clearTimeout(statusTimer);
-      statusEl.style.display = 'block';
-      statusEl.textContent = msg;
+    const fixedStatus = document.createElement('div');
+    fixedStatus.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:95;max-width:min(92vw,720px);display:none;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:12px;font-size:.74rem;line-height:1.85;direction:rtl;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);';
+    const fixedStatusText = document.createElement('span');
+    fixedStatusText.style.cssText = 'flex:1;word-break:break-word;';
+    const fixedStatusClose = document.createElement('button');
+    fixedStatusClose.type = 'button';
+    fixedStatusClose.textContent = '×';
+    fixedStatusClose.setAttribute('aria-label', 'بستن');
+    fixedStatusClose.style.cssText = 'background:none;border:0;color:inherit;font-size:1.05rem;line-height:1;cursor:pointer;opacity:.7;padding:0 2px;flex:0 0 auto;';
+    fixedStatus.append(fixedStatusText, fixedStatusClose);
+    document.body.appendChild(fixedStatus);
+
+    let fixedTimer = null;
+    const hideFixedStatus = () => {
+      clearTimeout(fixedTimer);
+      fixedStatus.style.display = 'none';
+    };
+    fixedStatusClose.addEventListener('click', hideFixedStatus);
+
+    const showFixedStatus = (msg, isError = false, autoHideMs = 0) => {
+      clearTimeout(fixedTimer);
+      fixedStatus.style.display = 'flex';
+      fixedStatusText.textContent = msg;
       if (isError) {
-        statusEl.style.color = '#ffb3c6';
-        statusEl.style.background = 'rgba(255,90,120,.08)';
-        statusEl.style.border = '1px solid rgba(255,120,150,.30)';
+        fixedStatusText.style.color = '#ffb3c6';
+        fixedStatus.style.background = 'rgba(30,10,18,.94)';
+        fixedStatus.style.border = '1px solid rgba(255,120,150,.45)';
       } else {
-        statusEl.style.color = 'var(--muted)';
-        statusEl.style.background = 'rgba(10,12,26,.55)';
-        statusEl.style.border = '1px solid rgba(242,207,150,.14)';
+        fixedStatusText.style.color = '#f4ecdd';
+        fixedStatus.style.background = 'rgba(10,12,26,.92)';
+        fixedStatus.style.border = '1px solid rgba(242,207,150,.28)';
       }
       if (autoHideMs > 0) {
-        statusTimer = setTimeout(() => {
-          statusEl.style.display = 'none';
+        fixedTimer = setTimeout(() => {
+          fixedStatus.style.display = 'none';
         }, autoHideMs);
       }
     };
@@ -342,10 +389,10 @@ export const quranReaderView = {
     let currentAyahTask = null;
 
     genBtn.addEventListener('click', async () => {
-      if (generating) return;
+      if (generating || currentAyahTask) return;
       if (!getOpenRouterKey()) {
         openConfig();
-        showStatus('ابتدا کلید OpenRouter را وارد کنید', true);
+        showFixedStatus('ابتدا کلید OpenRouter را وارد کنید', true);
         return;
       }
 
@@ -358,11 +405,15 @@ export const quranReaderView = {
           signal,
           onProgress: (done, tot) => {
             genBtn.textContent = `تولید تک‌آیه‌ای ${toArabicDigits(done)}/${toArabicDigits(tot)}…`;
-            showStatus(`در حال تولید تک‌آیه‌ای: ${toArabicDigits(done)} از ${toArabicDigits(tot)} آیه`, false);
+            showFixedStatus(`در حال تولید تک‌آیه‌ای: ${toArabicDigits(done)} از ${toArabicDigits(tot)} آیه`, false);
           },
           onAyah: (v, glosses, partialWbw) => {
             const a = ayahs.find(x => x.v === v);
-            if (a) applyOneAyah(a, glosses);
+            if (a) {
+              applyOneAyah(a, glosses);
+              const art = list.querySelector('#a' + a.v);
+              setInlineStatus(art, null);
+            }
             currentWbw = partialWbw;
             saveLocalWbw(num, currentWbw);
           }
@@ -370,7 +421,7 @@ export const quranReaderView = {
         currentWbw = out;
         await persistWbw();
         const done = countValidWbwAyahs(data, currentWbw);
-        showStatus(`ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, false, 4000);
+        showFixedStatus(`ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, false, 4000);
       } catch (e) {
         if (e && e.name === 'AbortError') return;
         if (e && e.partial) {
@@ -380,9 +431,12 @@ export const quranReaderView = {
         }
         const msg = e && e.message ? e.message : String(e);
         console.error(e);
+        if (e && e.ayah) {
+          const art = list.querySelector('#a' + e.ayah);
+          setInlineStatus(art, 'خطا در آیه ' + toArabicDigits(e.ayah) + ': ' + msg, 'error');
+        }
         const done = countValidWbwAyahs(data, currentWbw);
-        showStatus(`خطا: ${msg} — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه ذخیره شده؛ عربی دست‌نخورده است`, true);
-        showToast('خطا: ' + msg.slice(0, 140), 5000);
+        showFixedStatus(`خطا: ${msg} — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه ذخیره شده؛ عربی دست‌نخورده است`, true);
       } finally {
         generating = false;
         updateGenBtn();
@@ -396,6 +450,7 @@ export const quranReaderView = {
         const v = Number(ayahBtn.dataset.ayahGen);
         const a = ayahs.find(x => x.v === v);
         if (!a) return;
+        const art = list.querySelector('#a' + v);
 
         const hasWbw = Array.isArray(currentWbw.ayahs[String(v)]) &&
           currentWbw.ayahs[String(v)].length === tokenizeArabic(a.ar).length;
@@ -403,37 +458,55 @@ export const quranReaderView = {
         if (hasWbw) {
           delete currentWbw.ayahs[String(v)];
           applyOneAyah(a, null);
+          setInlineStatus(art, 'معانی این آیه حذف شد', 'ok');
+          setTimeout(() => {
+            const cur = list.querySelector('#a' + v);
+            if (cur) setInlineStatus(cur, null);
+          }, 1600);
           await persistWbw();
           const done = countValidWbwAyahs(data, currentWbw);
-          showStatus(`معانی آیه ${toArabicDigits(v)} حذف شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, false, 2500);
+          showFixedStatus(`معانی آیه ${toArabicDigits(v)} حذف شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, false, 2500);
           updateGenBtn();
           return;
         }
 
         if (!getOpenRouterKey()) {
           openConfig();
-          showStatus('ابتدا کلید OpenRouter را وارد کنید', true);
+          showFixedStatus('ابتدا کلید OpenRouter را وارد کنید', true);
           return;
         }
 
         currentAyahTask = v;
         ayahBtn.disabled = true;
         ayahBtn.textContent = '…';
-        showStatus(`در حال تولید معانی آیه ${toArabicDigits(v)}…`, false);
+        setInlineStatus(art, `در حال تولید معانی آیه ${toArabicDigits(v)}…`, 'info');
+        showFixedStatus(`در حال تولید معانی آیه ${toArabicDigits(v)}…`, false);
 
         try {
           const res = await generateWbwForSingleAyah(a, currentWbw, { signal });
           currentWbw = res.wbw;
           applyOneAyah(a, res.glosses);
+          setInlineStatus(list.querySelector('#a' + v), '✓ معانی ذخیره شد', 'ok');
+          setTimeout(() => {
+            const cur = list.querySelector('#a' + v);
+            if (cur) setInlineStatus(cur, null);
+          }, 2000);
           await persistWbw();
           const done = countValidWbwAyahs(data, currentWbw);
-          showStatus(`معانی آیه ${toArabicDigits(v)} ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)}`, false, 3000);
+          showFixedStatus(`معانی آیه ${toArabicDigits(v)} ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)}`, false, 3000);
         } catch (err) {
           if (!(err && err.name === 'AbortError')) {
-            ayahBtn.disabled = false;
-            ayahBtn.textContent = 'معانی';
             const msg = err && err.message ? err.message : String(err);
-            showStatus('خطا در آیه ' + toArabicDigits(v) + ': ' + msg, true);
+            const curArt = list.querySelector('#a' + v);
+            if (curArt) {
+              const btn = curArt.querySelector(`[data-ayah-gen="${v}"]`);
+              if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'تلاش مجدد';
+              }
+              setInlineStatus(curArt, 'خطا: ' + msg, 'error');
+            }
+            showFixedStatus(`خطا در آیه ${toArabicDigits(v)}: ${msg}`, true);
           }
         } finally {
           currentAyahTask = null;
@@ -570,10 +643,11 @@ export const quranReaderView = {
       window.removeEventListener('pagehide', onPageHide);
       clearTimeout(saveDebounce);
       clearTimeout(toastTimer);
-      clearTimeout(statusTimer);
+      clearTimeout(fixedTimer);
       if (activeV) saveLastRead(num, activeV, true);
       flushLastReadWrite(true);
       if (toast.parentNode) toast.parentNode.removeChild(toast);
+      if (fixedStatus.parentNode) fixedStatus.parentNode.removeChild(fixedStatus);
     };
   }
 };
