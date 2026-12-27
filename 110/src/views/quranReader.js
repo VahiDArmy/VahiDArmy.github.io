@@ -2,12 +2,16 @@ import {
   fetchSurah,
   getSurahMeta,
   fetchWbw,
-  generateWbwForSurah,
+  generateWbwVerseByVerse,
+  generateWbwForSingleAyah,
+  countValidWbwAyahs,
   saveLocalWbw,
   saveWbwToGitHub,
   tokenizeArabic,
   getOpenRouterKey,
   setOpenRouterKey,
+  getOpenRouterModel,
+  setOpenRouterModel,
   getLocalLastRead,
   syncLastReadOnLoad,
   saveLastRead,
@@ -133,10 +137,12 @@ export const quranReaderView = {
                 <button type="button" class="q-fs-btn" data-fs="1" title="بزرگ‌تر">+</button>
               </span>
               <button type="button" class="q-gen-btn" data-gen hidden></button>
+              <button type="button" class="q-fs-btn" data-or-toggle title="تنظیم کلید و مدل" style="width:auto;padding:0 10px;font-size:.68rem;">کلید/مدل</button>
               <span data-or-inline style="display:none;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;margin-top:6px;">
-                <input class="tok-input" type="password" data-or-input placeholder="OpenRouter API Key" style="min-width:200px;padding:6px 12px;font-size:.72rem;" />
+                <input class="tok-input" type="password" data-or-input placeholder="OpenRouter API Key" style="min-width:180px;padding:6px 12px;font-size:.72rem;" />
+                <input class="tok-input" type="text" data-model-input placeholder="مدل (مثلاً meta-llama/llama-3.3-70b-instruct:free)" style="min-width:220px;padding:6px 12px;font-size:.72rem;" />
                 <button type="button" class="tok-btn" data-or-save>ذخیره</button>
-                <button type="button" class="tok-btn tok-cancel" data-or-cancel>انصراف</button>
+                <button type="button" class="tok-btn tok-cancel" data-or-cancel>بستن</button>
               </span>
             </div>
             <div data-gen-status style="display:none;width:100%;margin-top:8px;padding:8px 12px;border-radius:10px;font-size:.72rem;line-height:1.85;text-align:center;word-break:break-word;direction:rtl;"></div>
@@ -158,8 +164,10 @@ export const quranReaderView = {
     const fsGroup = wrap.querySelector('.q-fs');
     const genBtn = wrap.querySelector('[data-gen]');
     const statusEl = wrap.querySelector('[data-gen-status]');
+    const orToggle = wrap.querySelector('[data-or-toggle]');
     const orInline = wrap.querySelector('[data-or-inline]');
     const orInput = wrap.querySelector('[data-or-input]');
+    const modelInput = wrap.querySelector('[data-model-input]');
     const orSave = wrap.querySelector('[data-or-save]');
     const orCancel = wrap.querySelector('[data-or-cancel]');
 
@@ -185,6 +193,8 @@ export const quranReaderView = {
     }
     if (signal && signal.aborted) return () => {};
 
+    let currentWbw = wbw && wbw.ayahs ? wbw : { number: num, ayahs: {} };
+
     const frag = document.createDocumentFragment();
     ayahs.forEach(a => {
       const art = document.createElement('article');
@@ -194,7 +204,12 @@ export const quranReaderView = {
 
       const head = document.createElement('div');
       head.className = 'verse-head';
-      head.innerHTML = `<span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>`;
+      head.style.gap = '10px';
+      head.style.alignItems = 'center';
+      head.innerHTML = `
+        <span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>
+        <button type="button" class="q-fs-btn" data-ayah-gen="${a.v}" title="تولید معانی فقط برای این آیه" style="width:auto;border-radius:100px;padding:0 10px;font-size:.68rem;height:24px;">معانی</button>
+      `;
 
       const ar = document.createElement('p');
       ar.className = 'arabic';
@@ -217,31 +232,40 @@ export const quranReaderView = {
     });
     list.appendChild(frag);
 
-    const applyAllWbw = (wbwData) => {
-      if (!wbwData || !wbwData.ayahs) {
-        ayahs.forEach(a => {
-          const art = list.querySelector('#a' + a.v);
-          if (art) applyPlainArabic(art, a);
-        });
-        return false;
+    const updateAyahButton = (v, hasWbw) => {
+      const btn = list.querySelector(`[data-ayah-gen="${v}"]`);
+      if (!btn) return;
+      if (hasWbw) {
+        btn.textContent = '✓';
+        btn.disabled = true;
+        btn.style.opacity = '.65';
+      } else {
+        btn.textContent = 'معانی';
+        btn.disabled = false;
+        btn.style.opacity = '1';
       }
-      let any = false;
-      ayahs.forEach(a => {
-        const art = list.querySelector('#a' + a.v);
-        if (!art) return;
-        const g = wbwData.ayahs[String(a.v)];
-        const tokens = tokenizeArabic(a.ar);
-        if (Array.isArray(g) && g.length === tokens.length) {
-          applyWbwToAyah(art, a, g);
-          any = true;
-        } else {
-          applyPlainArabic(art, a);
-        }
-      });
-      return any;
     };
 
-    let wbwActive = applyAllWbw(wbw);
+    const applyOneAyah = (a, glosses) => {
+      const art = list.querySelector('#a' + a.v);
+      if (!art) return;
+      if (Array.isArray(glosses) && glosses.length === tokenizeArabic(a.ar).length) {
+        applyWbwToAyah(art, a, glosses);
+        updateAyahButton(a.v, true);
+      } else {
+        applyPlainArabic(art, a);
+        updateAyahButton(a.v, false);
+      }
+    };
+
+    const applyAllWbw = (wbwData) => {
+      ayahs.forEach(a => {
+        const g = wbwData && wbwData.ayahs ? wbwData.ayahs[String(a.v)] : null;
+        applyOneAyah(a, g);
+      });
+    };
+
+    applyAllWbw(currentWbw);
 
     const verses = wrap.querySelectorAll('.verse');
     const cleanupReveal = initReveal(verses);
@@ -280,115 +304,119 @@ export const quranReaderView = {
       }
     };
 
+    const openConfig = () => {
+      orInline.style.display = 'inline-flex';
+      orInput.value = getOpenRouterKey() ? '' : '';
+      modelInput.value = getOpenRouterModel();
+    };
+
     const updateGenBtn = () => {
       genBtn.hidden = false;
-      if (wbwActive) {
+      const done = countValidWbwAyahs(data, currentWbw);
+      if (done === total && total > 0) {
         genBtn.disabled = true;
         genBtn.classList.add('on');
         genBtn.textContent = '✓ معانی کلمات';
       } else {
         genBtn.disabled = false;
         genBtn.classList.remove('on');
-        genBtn.textContent = getOpenRouterKey() ? 'تولید معانی کلمات (AI)' : 'تنظیم کلید AI برای معانی';
+        genBtn.textContent = done > 0
+          ? `ادامه تولید معانی (${toArabicDigits(done)}/${toArabicDigits(total)})`
+          : 'تولید معانی کلمات (آیه به آیه)';
       }
     };
     updateGenBtn();
 
     let generating = false;
-    let pendingGenerate = false;
+    let currentAyahTask = null;
 
-    const openOrInline = (pending = false) => {
-      pendingGenerate = pending;
-      orInline.style.display = 'inline-flex';
-      orInput.value = '';
-      orInput.focus();
-    };
-
-    const startGenerate = async () => {
-      if (generating || wbwActive) return;
-      const key = getOpenRouterKey();
-      if (!key) {
-        openOrInline(true);
+    genBtn.addEventListener('click', async () => {
+      if (generating) return;
+      if (!getOpenRouterKey()) {
+        openConfig();
+        showStatus('ابتدا کلید OpenRouter را وارد کنید', true);
         return;
       }
 
       generating = true;
       genBtn.disabled = true;
-      genBtn.textContent = 'آماده‌سازی…';
-      showStatus('در حال تولید معانی کلمات…', false);
 
       try {
-        const generated = await generateWbwForSurah(data, {
+        const out = await generateWbwVerseByVerse(data, {
+          existingWbw: currentWbw,
           signal,
           onProgress: (done, tot) => {
-            genBtn.textContent = `تولید ${toArabicDigits(done)}/${toArabicDigits(tot)}…`;
-            showStatus(`در حال تولید: ${toArabicDigits(done)} از ${toArabicDigits(tot)} آیه`, false);
+            genBtn.textContent = `تولید تک‌آیه‌ای ${toArabicDigits(done)}/${toArabicDigits(tot)}…`;
+            showStatus(`در حال تولید تک‌آیه‌ای: ${toArabicDigits(done)} از ${toArabicDigits(tot)} آیه`, false);
+          },
+          onAyah: (v, glosses, partialWbw) => {
+            const a = ayahs.find(x => x.v === v);
+            if (a) applyOneAyah(a, glosses);
+            currentWbw = partialWbw;
+            saveLocalWbw(num, currentWbw);
           }
         });
-        saveLocalWbw(num, generated);
-        wbwActive = applyAllWbw(generated);
-        wbw = generated;
+        currentWbw = out;
+        saveLocalWbw(num, currentWbw);
 
         let ghOk = false;
-        try { ghOk = await saveWbwToGitHub(num, generated); } catch {}
-
-        genBtn.disabled = true;
-        genBtn.classList.add('on');
-        genBtn.textContent = '✓ معانی کلمات';
-        const okMsg = ghOk ? 'معانی ذخیره شد (GitHub + محلی)' : 'معانی ذخیره محلی شد (توکن گیت‌هاب تنظیم نیست)';
-        showStatus(okMsg, false, 5000);
-        showToast(okMsg, 2800);
+        try { ghOk = await saveWbwToGitHub(num, currentWbw); } catch {}
+        showStatus(ghOk ? 'معانی همه آیات ذخیره شد (GitHub + محلی)' : 'معانی ذخیره محلی شد', false, 5000);
       } catch (e) {
         if (e && e.name === 'AbortError') return;
+        if (e && e.partial) {
+          currentWbw = e.partial;
+          saveLocalWbw(num, currentWbw);
+          applyAllWbw(currentWbw);
+          try { await saveWbwToGitHub(num, currentWbw); } catch {}
+        }
         const msg = e && e.message ? e.message : String(e);
         console.error(e);
-        genBtn.disabled = false;
-        genBtn.textContent = 'تلاش مجدد برای معانی';
-        genBtn.title = msg;
         showStatus('خطا: ' + msg + ' — عربی دست‌نخورده باقی ماند', true);
-        showToast('خطا: ' + (msg.length > 120 ? msg.slice(0, 120) + '…' : msg), 6000);
+        showToast('خطا: ' + msg.slice(0, 140), 5000);
       } finally {
         generating = false;
+        updateGenBtn();
       }
-    };
+    });
 
-    genBtn.addEventListener('click', () => {
-      if (generating || wbwActive) return;
-      if (!getOpenRouterKey()) {
-        openOrInline(true);
+    list.addEventListener('click', async (e) => {
+      const ayahBtn = e.target.closest('[data-ayah-gen]');
+      if (ayahBtn) {
+        if (generating || currentAyahTask) return;
+        const v = Number(ayahBtn.dataset.ayahGen);
+        const a = ayahs.find(x => x.v === v);
+        if (!a) return;
+        if (!getOpenRouterKey()) {
+          openConfig();
+          showStatus('ابتدا کلید OpenRouter را وارد کنید', true);
+          return;
+        }
+        currentAyahTask = v;
+        ayahBtn.disabled = true;
+        ayahBtn.textContent = '…';
+        showStatus(`در حال تولید معانی آیه ${toArabicDigits(v)}…`, false);
+        try {
+          const res = await generateWbwForSingleAyah(a, currentWbw, { signal });
+          currentWbw = res.wbw;
+          saveLocalWbw(num, currentWbw);
+          applyOneAyah(a, res.glosses);
+          try { await saveWbwToGitHub(num, currentWbw); } catch {}
+          showStatus(`معانی آیه ${toArabicDigits(v)} ذخیره شد`, false, 3000);
+        } catch (err) {
+          if (!(err && err.name === 'AbortError')) {
+            ayahBtn.disabled = false;
+            ayahBtn.textContent = 'معانی';
+            const msg = err && err.message ? err.message : String(err);
+            showStatus('خطا در آیه ' + toArabicDigits(v) + ': ' + msg, true);
+          }
+        } finally {
+          currentAyahTask = null;
+          updateGenBtn();
+        }
         return;
       }
-      startGenerate();
-    });
 
-    const saveInlineKey = () => {
-      const val = (orInput.value || '').trim();
-      if (!val) { orInput.focus(); return; }
-      setOpenRouterKey(val);
-      orInline.style.display = 'none';
-      orInput.value = '';
-      updateGenBtn();
-      if (pendingGenerate) {
-        pendingGenerate = false;
-        startGenerate();
-      }
-    };
-
-    orSave.addEventListener('click', saveInlineKey);
-    orCancel.addEventListener('click', () => {
-      pendingGenerate = false;
-      orInline.style.display = 'none';
-      orInput.value = '';
-      updateGenBtn();
-    });
-    orInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        saveInlineKey();
-      }
-    });
-
-    list.addEventListener('click', (e) => {
       const med = e.target.closest('.medallion');
       if (!med) return;
       const art = med.closest('.verse');
@@ -401,6 +429,19 @@ export const quranReaderView = {
       } else {
         showToast('لینک آیه: ' + url);
       }
+    });
+
+    orToggle.addEventListener('click', openConfig);
+    orSave.addEventListener('click', () => {
+      if (orInput.value && orInput.value.trim()) setOpenRouterKey(orInput.value);
+      if (modelInput.value && modelInput.value.trim()) setOpenRouterModel(modelInput.value);
+      orInline.style.display = 'none';
+      orInput.value = '';
+      updateGenBtn();
+    });
+    orCancel.addEventListener('click', () => {
+      orInline.style.display = 'none';
+      orInput.value = '';
     });
 
     let scale = initialScale;

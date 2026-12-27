@@ -12,7 +12,7 @@ const LS_SCALE = 'q_font_scale_v1';
 const LS_OR_KEY = 'or_key_110';
 const LS_OR_MODEL = 'or_model_110';
 
-const DEFAULT_OR_MODEL = 'google/gemini-3.6-flash';
+const DEFAULT_OR_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
 
 export const SURAHS = [
   {number:1,name_fa:"فاتحه",name_ar:"سُوْرَةُ الْفَاتِحَةِ",name_en:"The Opening",revelation:"مکی",ayah_count:7},
@@ -164,7 +164,7 @@ export function setOpenRouterKey(k) {
 export function getOpenRouterModel() {
   try {
     const m = localStorage.getItem(LS_OR_MODEL);
-    if (m && m.trim()) return m.trim();
+    if (m && m.trim() && m.trim() !== 'google/gemini-2.0-flash-001') return m.trim();
   } catch {}
   return DEFAULT_OR_MODEL;
 }
@@ -225,14 +225,40 @@ export function tokenizeArabic(ar) {
   return String(ar || '').trim().split(/\s+/).filter(Boolean);
 }
 
-export function isValidWbwForSurah(surahData, wbw) {
-  if (!surahData || !Array.isArray(surahData.ayahs) || !wbw || typeof wbw !== 'object' || !wbw.ayahs) return false;
+export function isValidWbwAyah(ar, glosses) {
+  const tokens = tokenizeArabic(ar);
+  return Array.isArray(glosses) && glosses.length === tokens.length;
+}
+
+export function countValidWbwAyahs(surahData, wbw) {
+  if (!surahData || !Array.isArray(surahData.ayahs) || !wbw || !wbw.ayahs) return 0;
+  let c = 0;
   for (const a of surahData.ayahs) {
-    const tokens = tokenizeArabic(a.ar);
-    const g = wbw.ayahs[String(a.v)];
-    if (!Array.isArray(g) || g.length !== tokens.length) return false;
+    if (isValidWbwAyah(a.ar, wbw.ayahs[String(a.v)])) c++;
   }
-  return true;
+  return c;
+}
+
+export function isValidWbwForSurah(surahData, wbw, requireAll = false) {
+  if (!surahData || !Array.isArray(surahData.ayahs) || !wbw || typeof wbw !== 'object' || !wbw.ayahs) return false;
+  const valid = countValidWbwAyahs(surahData, wbw);
+  if (requireAll) return valid === surahData.ayahs.length;
+  return valid > 0;
+}
+
+export function normalizeWbw(surahData, raw) {
+  if (!surahData || !Array.isArray(surahData.ayahs) || !raw || typeof raw !== 'object' || !raw.ayahs) return null;
+  const ayahs = {};
+  let validCount = 0;
+  for (const a of surahData.ayahs) {
+    const g = raw.ayahs[String(a.v)];
+    if (isValidWbwAyah(a.ar, g)) {
+      ayahs[String(a.v)] = g.map(x => String(x == null ? '' : x).trim());
+      validCount++;
+    }
+  }
+  if (!validCount) return null;
+  return { number: Number(surahData.number), ayahs };
 }
 
 const wbwCache = new Map();
@@ -264,15 +290,19 @@ export async function fetchWbw(n, surahData, signal) {
   const key = Number(n);
 
   const local = getLocalWbw(key);
-  if (local && (!surahData || isValidWbwForSurah(surahData, local))) return local;
+  if (local) {
+    const norm = normalizeWbw(surahData, local);
+    if (norm) return norm;
+  }
 
   try {
     const res = await fetch(`./wbw/${key}.json?t=${Date.now()}`, { signal, cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
-      if (!surahData || isValidWbwForSurah(surahData, data)) {
-        saveLocalWbw(key, data);
-        return data;
+      const norm = normalizeWbw(surahData, data);
+      if (norm) {
+        saveLocalWbw(key, norm);
+        return norm;
       }
     }
   } catch (e) {
@@ -292,17 +322,18 @@ function extractJsonObject(text) {
   try { return JSON.parse(s); } catch { return null; }
 }
 
-async function callOpenRouterForBatch(batch, tokenListMap, model, apiKey, signal) {
+async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signal) {
   const systemPrompt = [
-    'You are a precise Arabic-to-Persian word-by-word gloss engine for Quranic text.',
-    'You receive a JSON object mapping ayah number to an array of Arabic tokens.',
-    'Return ONLY valid JSON object with the exact same ayah keys.',
-    'For each key, return an array of Persian word glosses (1-3 words each) with the EXACT same length and order as the input tokens.',
+    'You are a precise Arabic-to-Persian word-by-word gloss engine for a SINGLE Quranic ayah.',
+    'You receive a JSON object with one key (the ayah number) whose value is an array of Arabic tokens.',
+    'Return ONLY a valid JSON object with the exact same single key.',
+    'The value must be an array of Persian word glosses (1-3 words each) with the EXACT same length and order as the input tokens.',
     'Never merge, split, drop, or reorder tokens.',
-    'For standalone punctuation/waqf symbols (e.g. ۚ ۖ ۗ ۞ ۛ), return an empty string "".',
-    'Do not include explanations or markdown.'
+    'For standalone waqf/punctuation symbols (ۚ ۖ ۗ ۞ ۛ) return an empty string "".',
+    'No explanations, no markdown.'
   ].join(' ');
 
+  const batch = { [String(ayahNumber)]: tokens };
   let res;
   try {
     res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -314,7 +345,7 @@ async function callOpenRouterForBatch(batch, tokenListMap, model, apiKey, signal
       body: JSON.stringify({
         model,
         temperature: 0.1,
-        max_tokens: 2048,
+        max_tokens: 1024,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: JSON.stringify(batch) }
@@ -336,13 +367,15 @@ async function callOpenRouterForBatch(batch, tokenListMap, model, apiKey, signal
         detail = (j.error.code ? `[${j.error.code}] ` : '') + (j.error.message || JSON.stringify(j.error));
       }
     } catch {}
-    throw new Error(`OpenRouter HTTP ${res.status}: ${detail || res.statusText || 'بدون توضیح'}`);
+    const err = new Error(`OpenRouter HTTP ${res.status}: ${detail || res.statusText || 'بدون توضیح'}`);
+    err.status = res.status;
+    throw err;
   }
 
   let json;
   try {
     json = await res.json();
-  } catch (e) {
+  } catch {
     throw new Error('پاسخ OpenRouter JSON نبود');
   }
 
@@ -356,7 +389,7 @@ async function callOpenRouterForBatch(batch, tokenListMap, model, apiKey, signal
   }
 
   if (choice.finish_reason === 'length') {
-    throw new Error('پاسخ مدل به سقف توکن خورد (finish_reason=length)');
+    throw new Error('پاسخ مدل به سقف توکن خورد');
   }
 
   const content = choice.message.content;
@@ -365,20 +398,36 @@ async function callOpenRouterForBatch(batch, tokenListMap, model, apiKey, signal
     throw new Error('JSON معتبر نبود: ' + String(content).replace(/\s+/g, ' ').slice(0, 90));
   }
 
-  for (const ayahKey of Object.keys(batch)) {
-    const tokens = tokenListMap[ayahKey];
-    const arr = parsed[ayahKey];
-    if (!Array.isArray(arr)) {
-      throw new Error(`آیه ${ayahKey}: خروجی آرایه نبود`);
-    }
-    if (arr.length !== tokens.length) {
-      throw new Error(`آیه ${ayahKey}: تعداد معانی ${arr.length} به جای ${tokens.length}`);
-    }
+  const key = String(ayahNumber);
+  const arr = parsed[key];
+  if (!Array.isArray(arr)) {
+    throw new Error(`آیه ${ayahNumber}: خروجی آرایه نبود`);
   }
-  return parsed;
+  if (arr.length !== tokens.length) {
+    throw new Error(`آیه ${ayahNumber}: تعداد معانی ${arr.length} به جای ${tokens.length}`);
+  }
+
+  return arr.map(x => String(x == null ? '' : x).trim());
 }
 
-export async function generateWbwForSurah(surahData, { onProgress, signal } = {}) {
+export async function generateWbwForSingleAyah(ayahObj, existingWbw, { signal } = {}) {
+  const apiKey = getOpenRouterKey();
+  if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
+  const model = getOpenRouterModel();
+  if (!model) throw new Error('مدل OpenRouter تنظیم نشده است');
+
+  const tokens = tokenizeArabic(ayahObj.ar);
+  const glosses = await callOpenRouterSingleAyah(ayahObj.v, tokens, model, apiKey, signal);
+
+  const out = {
+    number: Number(ayahObj.a),
+    ayahs: { ...((existingWbw && existingWbw.ayahs) || {}) }
+  };
+  out.ayahs[String(ayahObj.v)] = glosses;
+  return { glosses, wbw: out };
+}
+
+export async function generateWbwVerseByVerse(surahData, { existingWbw, onProgress, onAyah, signal } = {}) {
   const apiKey = getOpenRouterKey();
   if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
   const model = getOpenRouterModel();
@@ -386,82 +435,64 @@ export async function generateWbwForSurah(surahData, { onProgress, signal } = {}
 
   const ayahs = surahData.ayahs || [];
   const total = ayahs.length;
+  const out = {
+    number: Number(surahData.number),
+    ayahs: { ...((existingWbw && existingWbw.ayahs) || {}) }
+  };
 
-  const tokenMap = {};
-  ayahs.forEach(a => {
-    tokenMap[String(a.v)] = tokenizeArabic(a.ar);
-  });
+  let done = countValidWbwAyahs(surahData, out);
+  if (typeof onProgress === 'function') onProgress(done, total);
 
-  const chunks = [];
-  let current = {};
-  let currentAyahs = 0;
-  let currentTokens = 0;
-
-  ayahs.forEach(a => {
-    const k = String(a.v);
-    const tCount = tokenMap[k].length;
-    if (currentAyahs > 0 && (currentAyahs >= 6 || currentTokens + tCount > 140)) {
-      chunks.push(current);
-      current = {};
-      currentAyahs = 0;
-      currentTokens = 0;
-    }
-    current[k] = tokenMap[k];
-    currentAyahs++;
-    currentTokens += tCount;
-  });
-  if (Object.keys(current).length) chunks.push(current);
-
-  const resultAyahs = {};
-  let done = 0;
-
-  const processChunk = async (chunk) => {
+  for (let i = 0; i < ayahs.length; i++) {
     if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    const keys = Object.keys(chunk);
+    const a = ayahs[i];
+    const key = String(a.v);
+
+    if (isValidWbwAyah(a.ar, out.ayahs[key])) {
+      continue;
+    }
+
+    const tokens = tokenizeArabic(a.ar);
+    let glosses = null;
     let lastErr = null;
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 2 && !glosses; attempt++) {
       try {
-        const parsed = await callOpenRouterForBatch(chunk, tokenMap, model, apiKey, signal);
-        keys.forEach(k => {
-          resultAyahs[k] = parsed[k].map(x => String(x == null ? '' : x).trim());
-          done++;
-        });
-        if (typeof onProgress === 'function') {
-          onProgress(Math.min(done, total), total);
-        }
-        return;
+        glosses = await callOpenRouterSingleAyah(a.v, tokens, model, apiKey, signal);
       } catch (e) {
         if (e && e.name === 'AbortError') throw e;
         lastErr = e;
+        const status = e && e.status;
         const msg = String(e && e.message || '');
-        const transient = /HTTP 429|HTTP 5\d\d|Failed to fetch|خطای شبکه|CORS/i.test(msg);
+        const transient = status === 429 || status >= 500 || /Failed to fetch|خطای شبکه|CORS/i.test(msg);
         if (!transient) break;
-        await new Promise(r => setTimeout(r, 700));
+        if (status === 429) {
+          const err = new Error('محدودیت نرخ درخواست (429) در آیه ' + a.v + ' — پیشرفت تا این آیه ذخیره شد');
+          err.partial = out;
+          err.ayah = a.v;
+          throw err;
+        }
+        await new Promise(r => setTimeout(r, 1500));
       }
     }
 
-    if (keys.length > 1) {
-      const half = Math.ceil(keys.length / 2);
-      const c1 = {};
-      const c2 = {};
-      keys.slice(0, half).forEach(k => { c1[k] = chunk[k]; });
-      keys.slice(half).forEach(k => { c2[k] = chunk[k]; });
-      await processChunk(c1);
-      await processChunk(c2);
-      return;
+    if (!glosses) {
+      const err = lastErr || new Error('خطا در آیه ' + a.v);
+      err.partial = out;
+      err.ayah = a.v;
+      throw err;
     }
 
-    const onlyKey = keys[0];
-    throw new Error(`آیه ${onlyKey}: ${lastErr && lastErr.message ? lastErr.message : String(lastErr)}`);
-  };
+    out.ayahs[key] = glosses;
+    done++;
+    if (typeof onAyah === 'function') onAyah(a.v, glosses, out);
+    if (typeof onProgress === 'function') onProgress(done, total);
 
-  for (const chunk of chunks) {
-    await processChunk(chunk);
+    if (i < ayahs.length - 1) {
+      await new Promise(r => setTimeout(r, 900));
+    }
   }
 
-  const out = { number: Number(surahData.number), ayahs: resultAyahs };
-  if (!isValidWbwForSurah(surahData, out)) throw new Error('اعتبارسنجی نهایی معانی ناموفق بود');
   return out;
 }
 
