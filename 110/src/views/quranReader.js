@@ -140,7 +140,7 @@ export const quranReaderView = {
               <button type="button" class="q-fs-btn" data-or-toggle title="تنظیم کلید و مدل" style="width:auto;padding:0 10px;font-size:.68rem;">کلید/مدل</button>
               <span data-or-inline style="display:none;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;width:100%;margin-top:6px;">
                 <input class="tok-input" type="password" data-or-input placeholder="OpenRouter API Key" style="min-width:180px;padding:6px 12px;font-size:.72rem;" />
-                <input class="tok-input" type="text" data-model-input placeholder="مدل (مثلاً meta-llama/llama-3.3-70b-instruct:free)" style="min-width:220px;padding:6px 12px;font-size:.72rem;" />
+                <input class="tok-input" type="text" data-model-input placeholder="مدل" style="min-width:220px;padding:6px 12px;font-size:.72rem;" />
                 <button type="button" class="tok-btn" data-or-save>ذخیره</button>
                 <button type="button" class="tok-btn tok-cancel" data-or-cancel>بستن</button>
               </span>
@@ -208,7 +208,7 @@ export const quranReaderView = {
       head.style.alignItems = 'center';
       head.innerHTML = `
         <span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>
-        <button type="button" class="q-fs-btn" data-ayah-gen="${a.v}" title="تولید معانی فقط برای این آیه" style="width:auto;border-radius:100px;padding:0 10px;font-size:.68rem;height:24px;">معانی</button>
+        <button type="button" class="q-fs-btn" data-ayah-gen="${a.v}" title="تولید یا حذف معانی این آیه" style="width:auto;border-radius:100px;padding:0 10px;font-size:.68rem;height:24px;">معانی</button>
       `;
 
       const ar = document.createElement('p');
@@ -237,10 +237,12 @@ export const quranReaderView = {
       if (!btn) return;
       if (hasWbw) {
         btn.textContent = '✓';
-        btn.disabled = true;
-        btn.style.opacity = '.65';
+        btn.title = 'حذف/رد کردن معانی این آیه (بازگشت به متن ساده)';
+        btn.disabled = false;
+        btn.style.opacity = '.85';
       } else {
         btn.textContent = 'معانی';
+        btn.title = 'تولید معانی فقط برای این آیه';
         btn.disabled = false;
         btn.style.opacity = '1';
       }
@@ -304,9 +306,16 @@ export const quranReaderView = {
       }
     };
 
+    const persistWbw = async () => {
+      saveLocalWbw(num, currentWbw);
+      let ghOk = false;
+      try { ghOk = await saveWbwToGitHub(num, currentWbw); } catch {}
+      return ghOk;
+    };
+
     const openConfig = () => {
       orInline.style.display = 'inline-flex';
-      orInput.value = getOpenRouterKey() ? '' : '';
+      orInput.value = '';
       modelInput.value = getOpenRouterModel();
     };
 
@@ -316,13 +325,15 @@ export const quranReaderView = {
       if (done === total && total > 0) {
         genBtn.disabled = true;
         genBtn.classList.add('on');
-        genBtn.textContent = '✓ معانی کلمات';
+        genBtn.textContent = '✓ معانی همه آیات';
+      } else if (done > 0) {
+        genBtn.disabled = false;
+        genBtn.classList.remove('on');
+        genBtn.textContent = `تکمیل آیات بدون معانی (${toArabicDigits(done)}/${toArabicDigits(total)})`;
       } else {
         genBtn.disabled = false;
         genBtn.classList.remove('on');
-        genBtn.textContent = done > 0
-          ? `ادامه تولید معانی (${toArabicDigits(done)}/${toArabicDigits(total)})`
-          : 'تولید معانی کلمات (آیه به آیه)';
+        genBtn.textContent = 'تولید معانی کلمات (آیه به آیه)';
       }
     };
     updateGenBtn();
@@ -357,22 +368,20 @@ export const quranReaderView = {
           }
         });
         currentWbw = out;
-        saveLocalWbw(num, currentWbw);
-
-        let ghOk = false;
-        try { ghOk = await saveWbwToGitHub(num, currentWbw); } catch {}
-        showStatus(ghOk ? 'معانی همه آیات ذخیره شد (GitHub + محلی)' : 'معانی ذخیره محلی شد', false, 5000);
+        await persistWbw();
+        const done = countValidWbwAyahs(data, currentWbw);
+        showStatus(`ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, false, 4000);
       } catch (e) {
         if (e && e.name === 'AbortError') return;
         if (e && e.partial) {
           currentWbw = e.partial;
-          saveLocalWbw(num, currentWbw);
           applyAllWbw(currentWbw);
-          try { await saveWbwToGitHub(num, currentWbw); } catch {}
+          await persistWbw();
         }
         const msg = e && e.message ? e.message : String(e);
         console.error(e);
-        showStatus('خطا: ' + msg + ' — عربی دست‌نخورده باقی ماند', true);
+        const done = countValidWbwAyahs(data, currentWbw);
+        showStatus(`خطا: ${msg} — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه ذخیره شده؛ عربی دست‌نخورده است`, true);
         showToast('خطا: ' + msg.slice(0, 140), 5000);
       } finally {
         generating = false;
@@ -387,22 +396,38 @@ export const quranReaderView = {
         const v = Number(ayahBtn.dataset.ayahGen);
         const a = ayahs.find(x => x.v === v);
         if (!a) return;
+
+        const hasWbw = Array.isArray(currentWbw.ayahs[String(v)]) &&
+          currentWbw.ayahs[String(v)].length === tokenizeArabic(a.ar).length;
+
+        if (hasWbw) {
+          delete currentWbw.ayahs[String(v)];
+          applyOneAyah(a, null);
+          await persistWbw();
+          const done = countValidWbwAyahs(data, currentWbw);
+          showStatus(`معانی آیه ${toArabicDigits(v)} حذف شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, false, 2500);
+          updateGenBtn();
+          return;
+        }
+
         if (!getOpenRouterKey()) {
           openConfig();
           showStatus('ابتدا کلید OpenRouter را وارد کنید', true);
           return;
         }
+
         currentAyahTask = v;
         ayahBtn.disabled = true;
         ayahBtn.textContent = '…';
         showStatus(`در حال تولید معانی آیه ${toArabicDigits(v)}…`, false);
+
         try {
           const res = await generateWbwForSingleAyah(a, currentWbw, { signal });
           currentWbw = res.wbw;
-          saveLocalWbw(num, currentWbw);
           applyOneAyah(a, res.glosses);
-          try { await saveWbwToGitHub(num, currentWbw); } catch {}
-          showStatus(`معانی آیه ${toArabicDigits(v)} ذخیره شد`, false, 3000);
+          await persistWbw();
+          const done = countValidWbwAyahs(data, currentWbw);
+          showStatus(`معانی آیه ${toArabicDigits(v)} ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)}`, false, 3000);
         } catch (err) {
           if (!(err && err.name === 'AbortError')) {
             ayahBtn.disabled = false;
