@@ -12,7 +12,12 @@ const LS_SCALE = 'q_font_scale_v1';
 const LS_OR_KEY = 'or_key_110';
 const LS_OR_MODEL = 'or_model_110';
 
-const DEFAULT_OR_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
+const DEFAULT_OR_MODEL = 'openrouter/free';
+
+const RETIRED_MODELS = [
+  'google/gemini-2.0-flash-001',
+  'meta-llama/llama-3.3-70b-instruct:free'
+];
 
 export const SURAHS = [
   {number:1,name_fa:"فاتحه",name_ar:"سُوْرَةُ الْفَاتِحَةِ",name_en:"The Opening",revelation:"مکی",ayah_count:7},
@@ -164,7 +169,7 @@ export function setOpenRouterKey(k) {
 export function getOpenRouterModel() {
   try {
     const m = localStorage.getItem(LS_OR_MODEL);
-    if (m && m.trim() && m.trim() !== 'google/gemini-2.0-flash-001') return m.trim();
+    if (m && m.trim() && !RETIRED_MODELS.includes(m.trim())) return m.trim();
   } catch {}
   return DEFAULT_OR_MODEL;
 }
