@@ -11,6 +11,7 @@ const LS_SHA = 'gh_sha_110';
 const LS_SCALE = 'q_font_scale_v1';
 const LS_OR_KEY = 'or_key_110';
 const LS_OR_MODEL = 'or_model_110';
+const LS_FAILED_MODELS = 'quran_failed_models_v1';
 
 const DEFAULT_OR_MODEL = 'openrouter/free';
 
@@ -186,6 +187,27 @@ export function setFontScale(v) {
   return clamped;
 }
 
+/* ── Failed models management ── */
+export function getFailedModels() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(LS_FAILED_MODELS) || '[]');
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+export function addFailedModel(m) {
+  if (!m || m === 'openrouter/free' || m === 'openrouter/auto') return;
+  try {
+    const s = getFailedModels();
+    s.add(m);
+    localStorage.setItem(LS_FAILED_MODELS, JSON.stringify(Array.from(s)));
+  } catch {}
+}
+export function clearFailedModels() {
+  try { localStorage.removeItem(LS_FAILED_MODELS); } catch {}
+}
+
 const surahCache = new Map();
 
 export async function fetchSurah(n, signal) {
@@ -223,7 +245,8 @@ export function tokenizeArabic(ar) {
 
 export function isValidWbwAyah(ar, glosses) {
   const tokens = tokenizeArabic(ar);
-  return Array.isArray(glosses) && glosses.length === tokens.length;
+  if (!Array.isArray(glosses) || glosses.length !== tokens.length) return false;
+  return glosses.every(g => typeof g === 'string');
 }
 
 export function countValidWbwAyahs(surahData, wbw) {
@@ -254,7 +277,8 @@ export function normalizeWbw(surahData, raw) {
     }
   }
   if (!validCount) return null;
-  return { number: Number(surahData.number), ayahs };
+  const meta = (raw.meta && typeof raw.meta === 'object') ? { ...raw.meta } : {};
+  return { number: Number(surahData.number), ayahs, meta };
 }
 
 const wbwCache = new Map();
@@ -308,6 +332,68 @@ export async function fetchWbw(n, surahData, signal) {
   return null;
 }
 
+/* ── Free models fetching & selection ── */
+let freeModelsMetaCache = null;
+
+async function fetchFreeModelsMeta(signal) {
+  if (freeModelsMetaCache && freeModelsMetaCache.length) return freeModelsMetaCache;
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/models', { signal });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const list = (json.data || []).filter(m => {
+      const p = m.pricing || {};
+      const isFree = (String(p.prompt) === '0' || p.prompt === 0) &&
+                     (String(p.completion) === '0' || p.completion === 0);
+      if (!isFree) return false;
+      if (!m.id || m.id.startsWith('openrouter/')) return false;
+      const arch = m.architecture || {};
+      const modality = String(arch.modality || '');
+      if (modality && !modality.includes('->text')) return false;
+      return true;
+    }).map(m => {
+      const params = Array.isArray(m.supported_parameters) ? m.supported_parameters : [];
+      const top = m.top_provider || {};
+      return {
+        id: m.id,
+        context_length: Number(m.context_length) || 0,
+        max_completion: Number(top.max_completion_tokens) || Number(m.max_completion_tokens) || 0,
+        isReasoning: params.includes('reasoning')
+      };
+    });
+    if (list.length) freeModelsMetaCache = list;
+    return freeModelsMetaCache;
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    return null;
+  }
+}
+
+async function pickModel(signal) {
+  const failed = getFailedModels();
+  const configured = (getOpenRouterModel() || DEFAULT_OR_MODEL).trim();
+
+  if (configured && configured !== 'openrouter/free' && configured !== 'openrouter/auto' && !failed.has(configured)) {
+    return configured;
+  }
+
+  const list = await fetchFreeModelsMeta(signal);
+  if (list && list.length) {
+    let avail = list.filter(m => !failed.has(m.id));
+    if (!avail.length) {
+      clearFailedModels();
+      avail = list;
+    }
+    return avail[0].id;
+  }
+
+  if (configured && configured !== 'openrouter/free' && !failed.has(configured)) {
+    return configured;
+  }
+  return 'openrouter/free';
+}
+
+/* ── Robust markup / reasoning-aware extraction ── */
 function decodeEntities(s) {
   return String(s || '')
     .replace(/&quot;/g, '"')
@@ -356,6 +442,10 @@ function tryParseJsonCandidate(cand) {
   try { return JSON.parse(t); } catch {}
   t = t.replace(/,\s*([}\]])/g, '$1');
   try { return JSON.parse(t); } catch {}
+  // single quote conversion attempt
+  if (t.includes("'") && !t.includes('"')) {
+    try { return JSON.parse(t.replace(/'/g, '"')); } catch {}
+  }
   if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
     try {
       const inner = JSON.parse(t.startsWith("'") ? '"' + t.slice(1, -1) + '"' : t);
@@ -367,8 +457,35 @@ function tryParseJsonCandidate(cand) {
   return null;
 }
 
-function extractGlossesFromText(raw, ayahNumber, expectedLen) {
+function isWaqfOrPunct(tok) {
+  const t = String(tok || '').trim();
+  if (!t) return true;
+  if (/[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF]/.test(t)) return false;
+  return true;
+}
+
+function validateGlossArray(arr, tokens) {
+  if (!Array.isArray(arr) || arr.length !== tokens.length) return null;
+  const out = [];
+  let sameAsTokens = true;
+  for (let i = 0; i < arr.length; i++) {
+    let g = arr[i];
+    if (g && typeof g === 'object') {
+      g = g.fa ?? g.persian ?? g.meaning ?? g.gloss ?? g.translation ?? g.text ?? '';
+    }
+    g = String(g == null ? '' : g).trim();
+    if (g !== tokens[i]) sameAsTokens = false;
+    if (!g && !isWaqfOrPunct(tokens[i])) return null;
+    if (g.length > 80 || /[\r\n]/.test(g)) return null;
+    out.push(g);
+  }
+  if (sameAsTokens) return null;
+  return out;
+}
+
+function extractGlossesFromText(raw, ayahNumber, tokens) {
   if (!raw) return null;
+  const expectedLen = tokens.length;
   const ayahKey = String(ayahNumber);
   let text = String(raw);
   if (/&quot;|&#34;|&lt;|&gt;|&amp;/.test(text)) text = decodeEntities(text);
@@ -401,20 +518,27 @@ function extractGlossesFromText(raw, ayahNumber, expectedLen) {
       return null;
     }
     if (Array.isArray(obj)) {
-      if (obj.length === expectedLen) {
-        return obj.map(x => String(x == null ? '' : x).trim());
-      }
-      if (!bestMismatch) bestMismatch = `آرایه با ${obj.length} عضو به جای ${expectedLen}`;
+      const validated = validateGlossArray(obj, tokens);
+      if (validated) return validated;
+      if (!bestMismatch) bestMismatch = `آرایه ${obj.length} عضوی نامعتبر (انتظار ${expectedLen})`;
       return null;
     }
     if (typeof obj === 'object') {
       if (obj.ayahs && typeof obj.ayahs === 'object') {
-        const inner = evaluate(obj.ayahs);
-        if (inner) return inner;
+        if (Object.prototype.hasOwnProperty.call(obj.ayahs, ayahKey)) {
+          const inner = evaluate(obj.ayahs[ayahKey]);
+          if (inner) return inner;
+        }
       }
       if (Object.prototype.hasOwnProperty.call(obj, ayahKey)) {
         const inner = evaluate(obj[ayahKey]);
         if (inner) return inner;
+      }
+      for (const k of ['glosses', 'meanings', 'words', 'result', 'translation']) {
+        if (Object.prototype.hasOwnProperty.call(obj, k)) {
+          const inner = evaluate(obj[k]);
+          if (inner) return inner;
+        }
       }
       const keys = Object.keys(obj);
       if (keys.length === 1) {
@@ -432,7 +556,7 @@ function extractGlossesFromText(raw, ayahNumber, expectedLen) {
     if (res) return res;
   }
 
-  if (bestMismatch) throw new Error(`تعداد معانی نامعتبر: ${bestMismatch}`);
+  if (bestMismatch) throw new Error(`پاسخ نامعتبر: ${bestMismatch}`);
   return null;
 }
 
@@ -444,6 +568,7 @@ async function parseSseStream(res, onStream) {
   let content = '';
   let finishReason = null;
   let streamError = null;
+  let actualModel = null;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -466,6 +591,8 @@ async function parseSseStream(res, onStream) {
         continue;
       }
 
+      if (chunk.model) actualModel = chunk.model;
+
       const choice = chunk.choices && chunk.choices[0];
       if (!choice) continue;
       if (choice.finish_reason) finishReason = choice.finish_reason;
@@ -477,16 +604,16 @@ async function parseSseStream(res, onStream) {
       if (rDelta) reasoning += rDelta;
       if (cDelta) content += cDelta;
 
-      if ((rDelta || cDelta) && typeof onStream === 'function') {
-        onStream({ reasoning, content, rDelta, cDelta, finishReason });
+      if ((rDelta || cDelta || chunk.model) && typeof onStream === 'function') {
+        onStream({ reasoning, content, rDelta, cDelta, finishReason, model: actualModel });
       }
     }
   }
 
-  return { reasoning, content, finishReason, streamError };
+  return { reasoning, content, finishReason, streamError, actualModel };
 }
 
-async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signal, onStream) {
+async function callModelOnce(ayahNumber, tokens, model, apiKey, signal, onStream) {
   const systemPrompt = [
     'You are a precise Arabic-to-Persian word-by-word gloss engine for a SINGLE Quranic ayah.',
     'You receive a JSON object with one key (the ayah number) whose value is an array of Arabic tokens.',
@@ -494,143 +621,223 @@ async function callOpenRouterSingleAyah(ayahNumber, tokens, model, apiKey, signa
     'The value must be an array of Persian word glosses (1-3 words each) with the EXACT same length and order as the input tokens.',
     'Never merge, split, drop, or reorder tokens.',
     'For standalone waqf/punctuation symbols (ۚ ۖ ۗ ۞ ۛ) return an empty string "".',
-    'Do not think long. Respond directly with the JSON only. No explanations, no markdown outside the JSON.'
+    'Output the JSON directly without extra explanation.'
   ].join(' ');
 
   const batch = { [String(ayahNumber)]: tokens };
-  let res;
-  try {
-    res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.1,
-        max_tokens: 32768,
-        reasoning: { effort: 'low' },
-        stream: true,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: JSON.stringify(batch) }
-        ]
-      }),
-      signal
-    });
-  } catch (e) {
-    if (e && e.name === 'AbortError') throw e;
-    throw new Error('خطای شبکه/CORS در اتصال به OpenRouter: ' + (e && e.message ? e.message : String(e)));
-  }
+  let maxTokens = 32768;
 
-  if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    let detail = txt.slice(0, 260);
+  for (let tAttempt = 0; tAttempt < 4; tAttempt++) {
+    let res;
     try {
-      const j = JSON.parse(txt);
-      if (j && j.error) {
-        detail = (j.error.code ? `[${j.error.code}] ` : '') + (j.error.message || JSON.stringify(j.error));
+      res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.1,
+          max_tokens: maxTokens,
+          stream: true,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: JSON.stringify(batch) }
+          ]
+        }),
+        signal
+      });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+      throw new Error('خطای شبکه/CORS در اتصال به OpenRouter: ' + (e && e.message ? e.message : String(e)));
+    }
+
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      let detail = txt.slice(0, 260);
+      try {
+        const j = JSON.parse(txt);
+        if (j && j.error) {
+          detail = (j.error.code ? `[${j.error.code}] ` : '') + (j.error.message || JSON.stringify(j.error));
+        }
+      } catch {}
+
+      if (res.status === 400 && /max_tokens|max_completion_tokens|maximum context|too large/i.test(txt)) {
+        const m1 = txt.match(/max_completion_tokens[:\s"]*(\d+)/i) ||
+                   txt.match(/max_tokens[:\s"]*(\d+)/i) ||
+                   txt.match(/maximum[^\d]*(\d+)/i);
+        const limit = m1 ? parseInt(m1[1], 10) : null;
+        if (limit && limit < maxTokens && limit >= 1024) {
+          maxTokens = Math.min(limit, 32768);
+          continue;
+        }
+        if (maxTokens > 4096) {
+          maxTokens = Math.floor(maxTokens / 2);
+          continue;
+        }
       }
-    } catch {}
-    const err = new Error(`OpenRouter HTTP ${res.status}: ${detail || res.statusText || 'بدون توضیح'}`);
-    err.status = res.status;
-    throw err;
-  }
 
-  const ct = (res.headers.get('content-type') || '').toLowerCase();
-  let reasoning = '';
-  let content = '';
-  let finishReason = null;
-  let streamError = null;
-
-  if (res.body && (ct.includes('text/event-stream') || !ct.includes('application/json'))) {
-    const out = await parseSseStream(res, onStream);
-    reasoning = out.reasoning;
-    content = out.content;
-    finishReason = out.finishReason;
-    streamError = out.streamError;
-  }
-
-  if (!content && !reasoning && res.body && ct.includes('application/json')) {
-    let json;
-    try { json = await res.json(); } catch { throw new Error('پاسخ OpenRouter JSON نبود'); }
-    if (json && json.error) {
-      throw new Error('OpenRouter: ' + (json.error.message || JSON.stringify(json.error)));
+      const err = new Error(`OpenRouter HTTP ${res.status}: ${detail || res.statusText || 'بدون توضیح'}`);
+      err.status = res.status;
+      throw err;
     }
-    const choice = json && json.choices && json.choices[0];
-    if (choice) {
-      finishReason = choice.finish_reason || null;
-      content = (choice.message && choice.message.content) || '';
-      reasoning = (choice.message && (choice.message.reasoning || choice.message.reasoning_content)) || '';
-      if (typeof onStream === 'function') onStream({ reasoning, content, rDelta: '', cDelta: content, finishReason });
+
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    let reasoning = '';
+    let content = '';
+    let finishReason = null;
+    let streamError = null;
+    let actualModel = model;
+
+    if (res.body && (ct.includes('text/event-stream') || !ct.includes('application/json'))) {
+      const out = await parseSseStream(res, onStream);
+      reasoning = out.reasoning;
+      content = out.content;
+      finishReason = out.finishReason;
+      streamError = out.streamError;
+      if (out.actualModel) actualModel = out.actualModel;
     }
-  }
 
-  if (streamError) {
-    const msg = streamError.message || JSON.stringify(streamError);
-    throw new Error('OpenRouter stream error: ' + msg);
-  }
-
-  if (!content && !reasoning) {
-    throw new Error(`پاسخ خالی از مدل ${model}`);
-  }
-
-  let glosses = extractGlossesFromText(content, ayahNumber, tokens.length);
-  let usedFallbackReasoning = false;
-
-  if (!glosses && reasoning) {
-    glosses = extractGlossesFromText(reasoning, ayahNumber, tokens.length);
-    if (glosses) usedFallbackReasoning = true;
-  }
-
-  if (!glosses) {
-    const rLen = reasoning.length;
-    const cLen = content.length;
-    if (finishReason === 'length') {
-      throw new Error(`پاسخ معتبر نبود (finish=length، استدلال=${rLen} کاراکتر، پاسخ=${cLen} کاراکتر)`);
+    if (!content && !reasoning && res.body && ct.includes('application/json')) {
+      let json;
+      try { json = await res.json(); } catch { throw new Error('پاسخ OpenRouter JSON نبود'); }
+      if (json && json.error) {
+        throw new Error('OpenRouter: ' + (json.error.message || JSON.stringify(json.error)));
+      }
+      if (json && json.model) actualModel = json.model;
+      const choice = json && json.choices && json.choices[0];
+      if (choice) {
+        finishReason = choice.finish_reason || null;
+        content = (choice.message && choice.message.content) || '';
+        reasoning = (choice.message && (choice.message.reasoning || choice.message.reasoning_content)) || '';
+        if (typeof onStream === 'function') {
+          onStream({ reasoning, content, rDelta: '', cDelta: content, finishReason, model: actualModel });
+        }
+      }
     }
-    if (!content.trim()) {
-      throw new Error(`پاسخ خالی از مدل ${model} (استدلال=${rLen} کاراکتر، finish=${finishReason || 'نامشخص'})`);
+
+    if (streamError) {
+      const msg = streamError.message || JSON.stringify(streamError);
+      const err = new Error('OpenRouter stream error: ' + msg);
+      err.model = actualModel;
+      throw err;
     }
-    throw new Error(`JSON معتبر از پاسخ استخراج نشد (پاسخ=${cLen} کاراکتر، استدلال=${rLen} کاراکتر)`);
+
+    if (!content && !reasoning) {
+      const err = new Error(`پاسخ خالی از مدل ${actualModel}`);
+      err.model = actualModel;
+      err.isModelFailure = true;
+      throw err;
+    }
+
+    let glosses = null;
+    try {
+      glosses = extractGlossesFromText(content, ayahNumber, tokens);
+    } catch (e) {
+      // try reasoning fallback
+    }
+
+    let usedFallbackReasoning = false;
+    if (!glosses && reasoning) {
+      try {
+        glosses = extractGlossesFromText(reasoning, ayahNumber, tokens);
+        if (glosses) usedFallbackReasoning = true;
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (!glosses) {
+      const rLen = reasoning.length;
+      const cLen = content.length;
+      let msg;
+      if (finishReason === 'length') {
+        msg = `پاسخ نامعتبر (finish=length، استدلال=${rLen}، پاسخ=${cLen})`;
+      } else if (!content.trim()) {
+        msg = `پاسخ خالی از مدل ${actualModel} (استدلال=${rLen}، finish=${finishReason || 'نامشخص'})`;
+      } else {
+        msg = `JSON معتبر/طول درست استخراج نشد (پاسخ=${cLen}، استدلال=${rLen})`;
+      }
+      const err = new Error(msg);
+      err.model = actualModel;
+      err.isModelFailure = true;
+      throw err;
+    }
+
+    if (usedFallbackReasoning && typeof onStream === 'function') {
+      onStream({ reasoning, content, rDelta: '', cDelta: '', finishReason, model: actualModel, fallbackFromReasoning: true });
+    }
+
+    return { glosses, model: actualModel };
   }
 
-  if (usedFallbackReasoning && typeof onStream === 'function') {
-    onStream({ reasoning, content, rDelta: '', cDelta: '', finishReason, fallbackFromReasoning: true });
-  }
-
-  return glosses;
+  throw new Error('سقف توکن معتبر از طرف مدل اعلام نشد');
 }
 
-export async function generateWbwForSingleAyah(ayahObj, existingWbw, { signal, onStream } = {}) {
+export async function generateWbwForSingleAyah(ayahObj, existingWbw, { signal, onStream, excludeModel } = {}) {
   const apiKey = getOpenRouterKey();
   if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
-  const model = getOpenRouterModel();
-  if (!model) throw new Error('مدل OpenRouter تنظیم نشده است');
+
+  if (excludeModel) addFailedModel(excludeModel);
 
   const tokens = tokenizeArabic(ayahObj.ar);
-  const glosses = await callOpenRouterSingleAyah(ayahObj.v, tokens, model, apiKey, signal, onStream);
+  const tried = [];
+  let lastErr = null;
 
-  const out = {
-    number: Number(ayahObj.a),
-    ayahs: { ...((existingWbw && existingWbw.ayahs) || {}) }
-  };
-  out.ayahs[String(ayahObj.v)] = glosses;
-  return { glosses, wbw: out };
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const modelToUse = await pickModel(signal);
+    if (tried.includes(modelToUse)) {
+      addFailedModel(modelToUse);
+      continue;
+    }
+    tried.push(modelToUse);
+
+    if (typeof onStream === 'function') {
+      onStream({ reasoning: '', content: '', model: modelToUse, status: `تلاش با مدل: ${modelToUse}` });
+    }
+
+    try {
+      const res = await callModelOnce(ayahObj.v, tokens, modelToUse, apiKey, signal, onStream);
+      const actualModel = res.model || modelToUse;
+
+      const out = {
+        number: Number(ayahObj.a),
+        ayahs: { ...((existingWbw && existingWbw.ayahs) || {}) },
+        meta: { ...((existingWbw && existingWbw.meta) || {}), [String(ayahObj.v)]: actualModel }
+      };
+      out.ayahs[String(ayahObj.v)] = res.glosses;
+      return { glosses: res.glosses, wbw: out, model: actualModel };
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+      lastErr = e;
+      const failedModel = e.model || modelToUse;
+      addFailedModel(failedModel);
+      if (typeof onStream === 'function') {
+        onStream({
+          reasoning: '', content: '',
+          model: failedModel,
+          status: `مدل ${failedModel} ناموفق بود — چرخش به مدل بعدی`,
+          error: e.message
+        });
+      }
+      await new Promise(r => setTimeout(r, 150));
+    }
+  }
+
+  throw new Error(lastErr && lastErr.message ? lastErr.message : 'همه مدل‌ها ناموفق بودند');
 }
 
 export async function generateWbwVerseByVerse(surahData, { existingWbw, onProgress, onAyah, onStartAyah, onStream, signal } = {}) {
   const apiKey = getOpenRouterKey();
   if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
-  const model = getOpenRouterModel();
-  if (!model) throw new Error('مدل OpenRouter تنظیم نشده است');
 
   const ayahs = surahData.ayahs || [];
   const total = ayahs.length;
   const out = {
     number: Number(surahData.number),
-    ayahs: { ...((existingWbw && existingWbw.ayahs) || {}) }
+    ayahs: { ...((existingWbw && existingWbw.ayahs) || {}) },
+    meta: { ...((existingWbw && existingWbw.meta) || {}) }
   };
 
   let done = countValidWbwAyahs(surahData, out);
@@ -649,32 +856,47 @@ export async function generateWbwVerseByVerse(surahData, { existingWbw, onProgre
 
     const tokens = tokenizeArabic(a.ar);
     let glosses = null;
+    let actualModelUsed = null;
     let lastErr = null;
+    const tried = [];
 
-    for (let attempt = 0; attempt < 2 && !glosses; attempt++) {
+    for (let attempt = 0; attempt < 6 && !glosses; attempt++) {
+      const modelToUse = await pickModel(signal);
+      if (tried.includes(modelToUse)) {
+        addFailedModel(modelToUse);
+        continue;
+      }
+      tried.push(modelToUse);
+
+      if (typeof onStream === 'function') {
+        onStream(a.v, { reasoning: '', content: '', model: modelToUse, status: `تلاش با مدل: ${modelToUse}` });
+      }
+
       try {
-        glosses = await callOpenRouterSingleAyah(
+        const res = await callModelOnce(
           a.v,
           tokens,
-          model,
+          modelToUse,
           apiKey,
           signal,
           typeof onStream === 'function' ? (payload) => onStream(a.v, payload) : undefined
         );
+        glosses = res.glosses;
+        actualModelUsed = res.model || modelToUse;
       } catch (e) {
         if (e && e.name === 'AbortError') throw e;
         lastErr = e;
-        const status = e && e.status;
-        const msg = String(e && e.message || '');
-        const transient = status === 429 || status >= 500 || /Failed to fetch|خطای شبکه|CORS/i.test(msg);
-        if (!transient) break;
-        if (status === 429) {
-          const err = new Error('محدودیت نرخ درخواست (429) در آیه ' + a.v + ' — پیشرفت تا این آیه ذخیره شد');
-          err.partial = out;
-          err.ayah = a.v;
-          throw err;
+        const failedModel = e.model || modelToUse;
+        addFailedModel(failedModel);
+        if (typeof onStream === 'function') {
+          onStream(a.v, {
+            reasoning: '', content: '',
+            model: failedModel,
+            status: `مدل ${failedModel} ناموفق بود — چرخش به مدل بعدی`,
+            error: e.message
+          });
         }
-        await new Promise(r => setTimeout(r, 1500));
+        await new Promise(r => setTimeout(r, 150));
       }
     }
 
@@ -686,6 +908,7 @@ export async function generateWbwVerseByVerse(surahData, { existingWbw, onProgre
     }
 
     out.ayahs[key] = glosses;
+    if (actualModelUsed) out.meta[key] = actualModelUsed;
     done++;
     if (typeof onAyah === 'function') onAyah(a.v, glosses, out);
     if (typeof onProgress === 'function') onProgress(done, total);

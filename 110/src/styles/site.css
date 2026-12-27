@@ -1097,57 +1097,71 @@ footer .f-ar{
   padding-top:.55rem;
 }
 
-/* Top-left minimal icon buttons on ayah card */
-.ayah-actions{
+/* Minimal floating ayah tools (top-left of card, away from medallion) */
+.q-ayah{
+  position:relative;
+}
+.q-ayah .ayah-tools{
   position:absolute;
-  top:10px;
-  left:10px;
-  z-index:10;
+  top:12px;
+  left:12px;
+  z-index:14;
   display:inline-flex;
   align-items:center;
-  gap:6px;
+  gap:5px;
 }
 .ayah-icon-btn{
-  width:26px !important;
-  height:26px !important;
-  border-radius:50% !important;
-  padding:0 !important;
-  border:1px solid rgba(242,207,150,.14) !important;
-  background:rgba(10,12,26,.45) !important;
-  color:var(--muted) !important;
-  opacity:.72;
+  width:30px;
+  height:30px;
+  min-width:30px;
+  min-height:30px;
+  border-radius:50%;
+  border:1px solid rgba(242,207,150,.18);
+  background:rgba(8,10,22,.72);
+  color:var(--gold);
+  opacity:.76;
   cursor:pointer;
+  padding:0;
   display:inline-grid;
   place-items:center;
-  transition:color .2s, border-color .2s, background .2s, opacity .2s, box-shadow .2s;
+  transition:color .2s, border-color .2s, background .2s, opacity .2s, box-shadow .2s, transform .15s;
   -webkit-tap-highlight-color:transparent;
 }
 .ayah-icon-btn svg{
-  width:13px;
-  height:13px;
   display:block;
+  pointer-events:none;
 }
 .ayah-icon-btn:hover{
   opacity:1;
-  color:var(--gold) !important;
-  border-color:rgba(242,207,150,.45) !important;
-  background:rgba(242,207,150,.1) !important;
+  border-color:rgba(242,207,150,.5);
+  background:rgba(242,207,150,.1);
+  box-shadow:0 0 16px rgba(242,207,150,.22);
 }
-.ayah-icon-btn.has-wbw{
-  opacity:.9;
-  color:var(--gold) !important;
-  border-color:rgba(242,207,150,.35) !important;
+.ayah-icon-btn:active{
+  transform:scale(.94);
 }
-.ayah-icon-btn.is-last{
+.ayah-icon-btn[hidden]{
+  display:none !important;
+}
+.ayah-icon-btn.is-on{
   opacity:1;
-  background:rgba(242,207,150,.18) !important;
-  border-color:rgba(242,207,150,.55) !important;
-  color:#fff6e2 !important;
-  box-shadow:0 0 12px rgba(242,207,150,.25);
+  border-color:rgba(242,207,150,.48);
+  background:rgba(242,207,150,.14);
+  color:#ffe6b8;
 }
-.ayah-icon-btn:disabled{
-  opacity:.5;
-  cursor:default;
+.ayah-icon-btn.q-mark-btn.is-last{
+  opacity:1;
+  background:rgba(242,207,150,.22);
+  border-color:rgba(242,207,150,.65);
+  color:#fff6e2;
+  box-shadow:0 0 14px rgba(242,207,150,.28);
+}
+.ayah-icon-btn.q-mark-btn.is-last svg{
+  fill:currentColor;
+}
+.ayah-icon-btn.is-busy{
+  opacity:.55;
+  pointer-events:none;
 }
 
 /* Settings modal */

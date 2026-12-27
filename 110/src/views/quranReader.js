@@ -16,7 +16,8 @@ import {
   saveLastRead,
   flushLastReadWrite,
   getFontScale,
-  setFontScale
+  setFontScale,
+  addFailedModel
 } from '../data/quran.js';
 import { toArabicDigits } from '../utils/digits.js';
 import { initReveal } from '../effects/reveal.js';
@@ -35,23 +36,21 @@ const DIVIDER_SVG = `
 </svg>`;
 
 const ICON_SPARK = `
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/>
+  <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/>
 </svg>`;
 
-const ICON_REGEN = `
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M20 12a8 8 0 1 1-2.3-5.6"/>
-  <path d="M20 4v5h-5"/>
+const ICON_TRASH = `
+<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 7h16"/>
+  <path d="M10 11v6M14 11v6"/>
+  <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/>
+  <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
 </svg>`;
 
 const ICON_BOOKMARK = `
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M6 4h12v16l-6-4-6 4V4z"/>
-</svg>`;
-
-const ICON_BOOKMARK_FILLED = `
-<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M6 4h12v16l-6-4-6 4V4z"/>
 </svg>`;
 
@@ -229,7 +228,7 @@ export const quranReaderView = {
     }
     if (signal && signal.aborted) return () => {};
 
-    let currentWbw = wbw && wbw.ayahs ? wbw : { number: num, ayahs: {} };
+    let currentWbw = wbw && wbw.ayahs ? { ...wbw, meta: { ...(wbw.meta || {}) } } : { number: num, ayahs: {}, meta: {} };
 
     const frag = document.createDocumentFragment();
     ayahs.forEach(a => {
@@ -238,16 +237,17 @@ export const quranReaderView = {
       art.id = 'a' + a.v;
       art.dataset.ayah = a.v;
 
+      const tools = document.createElement('div');
+      tools.className = 'ayah-tools';
+      tools.innerHTML = `
+        <button type="button" class="ayah-icon-btn" data-ayah-gen="${a.v}" title="تولید یا تولید مجدد معانی" aria-label="تولید معانی">${ICON_SPARK}</button>
+        <button type="button" class="ayah-icon-btn" data-ayah-clear="${a.v}" title="حذف معانی این آیه" aria-label="حذف معانی" hidden>${ICON_TRASH}</button>
+        <button type="button" class="ayah-icon-btn q-mark-btn" data-mark-ayah="${a.v}" title="نشان کردن به عنوان آخرین آیه" aria-label="نشان">${ICON_BOOKMARK}</button>
+      `;
+
       const head = document.createElement('div');
       head.className = 'verse-head';
       head.innerHTML = `<span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>`;
-
-      const actions = document.createElement('div');
-      actions.className = 'ayah-actions';
-      actions.innerHTML = `
-        <button type="button" class="ayah-icon-btn" data-ayah-gen="${a.v}" title="تولید یا تولید مجدد معانی این آیه" aria-label="تولید معانی">${ICON_SPARK}</button>
-        <button type="button" class="ayah-icon-btn" data-mark-ayah="${a.v}" title="نشان کردن به عنوان آخرین آیه" aria-label="نشان">${ICON_BOOKMARK}</button>
-      `;
 
       const ar = document.createElement('p');
       ar.className = 'arabic';
@@ -265,24 +265,23 @@ export const quranReaderView = {
       fa.setAttribute('lang', 'fa');
       fa.textContent = a.fa;
 
-      art.append(actions, head, ar, divider, fa);
+      art.append(tools, head, ar, divider, fa);
       frag.appendChild(art);
     });
     list.appendChild(frag);
 
-    const updateAyahButton = (v, hasWbw) => {
-      const btn = list.querySelector(`[data-ayah-gen="${v}"]`);
-      if (!btn) return;
-      if (hasWbw) {
-        btn.innerHTML = ICON_REGEN;
-        btn.classList.add('has-wbw');
-        btn.title = 'تولید مجدد معانی این آیه';
-        btn.disabled = false;
-      } else {
-        btn.innerHTML = ICON_SPARK;
-        btn.classList.remove('has-wbw');
-        btn.title = 'تولید معانی این آیه';
-        btn.disabled = false;
+    const updateAyahButtons = (v, hasWbw, busy = false) => {
+      const art = list.querySelector('#a' + v);
+      if (!art) return;
+      const spark = art.querySelector(`[data-ayah-gen="${v}"]`);
+      const trash = art.querySelector(`[data-ayah-clear="${v}"]`);
+      if (spark) {
+        spark.classList.toggle('is-on', !!hasWbw);
+        spark.classList.toggle('is-busy', !!busy);
+        spark.title = hasWbw ? 'تولید مجدد معانی با مدل دیگر' : 'تولید معانی این آیه';
+      }
+      if (trash) {
+        trash.hidden = !hasWbw;
       }
     };
 
@@ -291,10 +290,10 @@ export const quranReaderView = {
       if (!art) return;
       if (Array.isArray(glosses) && glosses.length === tokenizeArabic(a.ar).length) {
         applyWbwToAyah(art, a, glosses);
-        updateAyahButton(a.v, true);
+        updateAyahButtons(a.v, true);
       } else {
         applyPlainArabic(art, a);
-        updateAyahButton(a.v, false);
+        updateAyahButtons(a.v, false);
       }
     };
 
@@ -362,6 +361,7 @@ export const quranReaderView = {
       }
     };
 
+    /* ── Stream Popup ── */
     const streamBackdrop = document.createElement('div');
     streamBackdrop.className = 'q-stream-backdrop';
     streamBackdrop.setAttribute('role', 'dialog');
@@ -413,9 +413,11 @@ export const quranReaderView = {
       if (kind) sStatus.classList.add(kind);
     };
 
+    let currentStreamModel = '';
     const openStreamModal = (ayahNum) => {
       clearTimeout(streamAutoCloseTimer);
-      sMeta.textContent = `سوره ${meta.name_fa} (${meta.name_ar}) · آیه ${toArabicDigits(ayahNum)} · مدل: ${getOpenRouterModel()}`;
+      currentStreamModel = getOpenRouterModel();
+      sMeta.textContent = `سوره ${meta.name_fa} (${meta.name_ar}) · آیه ${toArabicDigits(ayahNum)} · مدل: ${currentStreamModel}`;
       sReasoning.textContent = '';
       sContent.textContent = '';
       sReasoningCount.textContent = '0';
@@ -426,19 +428,29 @@ export const quranReaderView = {
 
     const updateStreamModal = (payload) => {
       if (!payload) return;
-      if (typeof payload.reasoning === 'string') {
+      if (payload.model && payload.model !== currentStreamModel) {
+        currentStreamModel = payload.model;
+        sMeta.textContent = `سوره ${meta.name_fa} (${meta.name_ar}) · مدل: ${currentStreamModel}`;
+      }
+      if (typeof payload.reasoning === 'string' && payload.reasoning.length >= (sReasoning.textContent || '').length) {
         sReasoning.textContent = payload.reasoning;
         sReasoningCount.textContent = `${payload.reasoning.length}`;
         sReasoning.scrollTop = sReasoning.scrollHeight;
       }
-      if (typeof payload.content === 'string') {
+      if (typeof payload.content === 'string' && payload.content.length >= (sContent.textContent || '').length) {
         sContent.textContent = payload.content;
         sContentCount.textContent = `${payload.content.length}`;
         sContent.scrollTop = sContent.scrollHeight;
       }
-      const rLen = payload.reasoning ? payload.reasoning.length : 0;
-      const cLen = payload.content ? payload.content.length : 0;
-      setStreamStatus(`در حال دریافت — استدلال: ${rLen} کاراکتر · پاسخ: ${cLen} کاراکتر`);
+      if (payload.status) {
+        setStreamStatus(payload.status, payload.error ? 'err' : '');
+      } else if (payload.error) {
+        setStreamStatus('خطا: ' + payload.error, 'err');
+      } else {
+        const rLen = payload.reasoning ? payload.reasoning.length : (sReasoning.textContent || '').length;
+        const cLen = payload.content ? payload.content.length : (sContent.textContent || '').length;
+        setStreamStatus(`در حال دریافت — استدلال: ${rLen} کاراکتر · پاسخ: ${cLen} کاراکتر`);
+      }
     };
 
     streamBackdrop.addEventListener('click', (e) => {
@@ -552,11 +564,9 @@ export const quranReaderView = {
         const v = Number(btn.dataset.markAyah);
         if (marked === v) {
           btn.classList.add('is-last');
-          btn.innerHTML = ICON_BOOKMARK_FILLED;
-          btn.title = 'آخرین آیه نشان‌شده (برای لغو کلیک کن)';
+          btn.title = 'آخرین آیه (کلیک برای لغو)';
         } else {
           btn.classList.remove('is-last');
-          btn.innerHTML = ICON_BOOKMARK;
           btn.title = 'نشان کردن به عنوان آخرین آیه';
         }
       });
@@ -593,6 +603,22 @@ export const quranReaderView = {
         return;
       }
 
+      const clearBtn = e.target.closest('[data-ayah-clear]');
+      if (clearBtn) {
+        if (generating || currentAyahTask) return;
+        const v = Number(clearBtn.dataset.ayahClear);
+        const a = ayahs.find(x => x.v === v);
+        if (!a) return;
+        delete currentWbw.ayahs[String(v)];
+        if (currentWbw.meta) delete currentWbw.meta[String(v)];
+        applyOneAyah(a, null);
+        await persistWbw();
+        const done = countValidWbwAyahs(data, currentWbw);
+        showFixedStatus(`معانی آیه ${toArabicDigits(v)} حذف شد — ${toArabicDigits(done)} از ${toArabicDigits(total)}`, false, 2400);
+        updateGenBtn();
+        return;
+      }
+
       const ayahBtn = e.target.closest('[data-ayah-gen]');
       if (ayahBtn) {
         if (generating || currentAyahTask) return;
@@ -601,24 +627,33 @@ export const quranReaderView = {
         if (!a) return;
         const art = list.querySelector('#a' + v);
 
+        const hasWbw = Array.isArray(currentWbw.ayahs[String(v)]) &&
+          currentWbw.ayahs[String(v)].length === tokenizeArabic(a.ar).length;
+
         if (!getOpenRouterKey()) {
           showFixedStatus('برای تولید معانی، ابتدا از منوی «تنظیمات» بالا کلید OpenRouter را وارد کنید', true);
           return;
         }
 
+        const prevModel = (hasWbw && currentWbw.meta && currentWbw.meta[String(v)]) ? currentWbw.meta[String(v)] : null;
+
         currentAyahTask = v;
-        ayahBtn.disabled = true;
-        ayahBtn.textContent = '…';
-        setInlineStatus(art, `در حال تولید معانی آیه ${toArabicDigits(v)}…`, 'info');
-        showFixedStatus(`در حال تولید معانی آیه ${toArabicDigits(v)}…`, false);
+        updateAyahButtons(v, hasWbw, true);
+        setInlineStatus(art, hasWbw ? `در حال تولید مجدد معانی آیه ${toArabicDigits(v)}…` : `در حال تولید معانی آیه ${toArabicDigits(v)}…`, 'info');
+        showFixedStatus(hasWbw ? `تولید مجدد آیه ${toArabicDigits(v)}…` : `در حال تولید معانی آیه ${toArabicDigits(v)}…`, false);
         openStreamModal(v);
 
         try {
           const res = await generateWbwForSingleAyah(a, currentWbw, {
             signal,
+            excludeModel: prevModel,
             onStream: (payload) => updateStreamModal(payload)
           });
-          currentWbw = res.wbw;
+          currentWbw = {
+            ...currentWbw,
+            ayahs: { ...currentWbw.ayahs, ...res.wbw.ayahs },
+            meta: { ...(currentWbw.meta || {}), ...(res.wbw.meta || {}) }
+          };
           applyOneAyah(a, res.glosses);
           setInlineStatus(list.querySelector('#a' + v), '✓ معانی ذخیره شد', 'ok');
           setTimeout(() => {
@@ -627,7 +662,7 @@ export const quranReaderView = {
           }, 2000);
           await persistWbw();
           const done = countValidWbwAyahs(data, currentWbw);
-          setStreamStatus(`آیه ${toArabicDigits(v)} ذخیره شد`, 'ok');
+          setStreamStatus(`آیه ${toArabicDigits(v)} ذخیره شد (${res.model || ''})`, 'ok');
           showFixedStatus(`معانی آیه ${toArabicDigits(v)} ذخیره شد — ${toArabicDigits(done)} از ${toArabicDigits(total)}`, false, 3000);
           streamAutoCloseTimer = setTimeout(closeStreamModal, 1200);
         } catch (err) {
@@ -635,13 +670,6 @@ export const quranReaderView = {
             const msg = err && err.message ? err.message : String(err);
             const curArt = list.querySelector('#a' + v);
             if (curArt) {
-              const btn = curArt.querySelector(`[data-ayah-gen="${v}"]`);
-              if (btn) {
-                btn.disabled = false;
-                const hasOld = Array.isArray(currentWbw.ayahs[String(v)]) &&
-                  currentWbw.ayahs[String(v)].length === tokenizeArabic(a.ar).length;
-                btn.innerHTML = hasOld ? ICON_REGEN : ICON_SPARK;
-              }
               setInlineStatus(curArt, 'خطا: ' + msg, 'error');
             }
             setStreamStatus('خطا: ' + msg, 'err');
@@ -649,6 +677,7 @@ export const quranReaderView = {
           }
         } finally {
           currentAyahTask = null;
+          updateAyahButtons(v, !!(currentWbw.ayahs[String(v)]), false);
           updateGenBtn();
         }
         return;
