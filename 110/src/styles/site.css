@@ -1097,36 +1097,53 @@ footer .f-ar{
   padding-top:.55rem;
 }
 
-/* Manual last-read mark button */
+/* Minimal ayah action buttons */
+.q-ayah .verse-head{
+  gap:6px;
+}
+.ayah-actions{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+}
+.ayah-act,
 .q-mark-btn{
   width:auto !important;
-  height:24px !important;
+  height:20px !important;
+  min-height:0 !important;
   border-radius:100px !important;
-  padding:0 10px !important;
-  font-size:.68rem !important;
-  border:1px solid rgba(242,207,150,.24);
-  background:rgba(10,12,26,.65);
-  color:var(--gold);
+  padding:0 7px !important;
+  font-size:.58rem !important;
+  line-height:1 !important;
+  letter-spacing:0 !important;
+  border:1px solid rgba(242,207,150,.14) !important;
+  background:rgba(10,12,26,.35) !important;
+  color:var(--muted) !important;
+  opacity:.68;
   cursor:pointer;
   font-family:'Vazirmatn',sans-serif;
-  transition:border-color .25s, background .25s, box-shadow .25s, color .25s;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  transition:color .2s, border-color .2s, background .2s, opacity .2s, box-shadow .2s;
   white-space:nowrap;
 }
+.ayah-act:hover,
 .q-mark-btn:hover{
-  border-color:rgba(242,207,150,.52);
-  background:rgba(242,207,150,.1);
+  opacity:1;
+  color:var(--gold) !important;
+  border-color:rgba(242,207,150,.42) !important;
+  background:rgba(242,207,150,.08) !important;
 }
 .q-mark-btn.is-last{
-  background:linear-gradient(90deg, rgba(242,207,150,.28), rgba(224,169,92,.18));
-  border-color:rgba(242,207,150,.65);
-  color:#fff6e2;
-  box-shadow:0 0 18px rgba(242,207,150,.28);
+  opacity:1;
+  background:rgba(242,207,150,.16) !important;
+  border-color:rgba(242,207,150,.5) !important;
+  color:#fff6e2 !important;
+  box-shadow:0 0 12px rgba(242,207,150,.2);
 }
 
 /* Settings modal */
-.tn-btn{
-  color:var(--gold);
-}
 .q-modal-backdrop{
   position:fixed;
   inset:0;

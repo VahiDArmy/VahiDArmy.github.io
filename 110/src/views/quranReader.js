@@ -220,8 +220,10 @@ export const quranReaderView = {
       head.className = 'verse-head';
       head.innerHTML = `
         <span class="medallion" title="کپی لینک آیه">${toArabicDigits(a.v)}</span>
-        <button type="button" class="q-fs-btn" data-ayah-gen="${a.v}" title="تولید یا حذف معانی این آیه" style="width:auto;border-radius:100px;padding:0 10px;font-size:.68rem;height:24px;">معانی</button>
-        <button type="button" class="q-mark-btn" data-mark-ayah="${a.v}" title="این آیه را به عنوان آخرین آیه ذخیره کن">نشان</button>
+        <span class="ayah-actions">
+          <button type="button" class="ayah-act" data-ayah-gen="${a.v}" title="تولید یا حذف معانی این آیه">معانی</button>
+          <button type="button" class="ayah-act q-mark-btn" data-mark-ayah="${a.v}" title="این آیه را به عنوان آخرین آیه ذخیره کن">نشان</button>
+        </span>
       `;
 
       const ar = document.createElement('p');
@@ -250,7 +252,7 @@ export const quranReaderView = {
       if (!btn) return;
       if (hasWbw) {
         btn.textContent = '✓';
-        btn.title = 'حذف/رد کردن معانی این آیه (بازگشت به متن ساده)';
+        btn.title = 'حذف معانی این آیه';
         btn.disabled = false;
         btn.style.opacity = '.85';
       } else {
@@ -428,12 +430,12 @@ export const quranReaderView = {
         const v = Number(btn.dataset.markAyah);
         if (marked === v) {
           btn.classList.add('is-last');
-          btn.textContent = '✓ آخرین آیه';
-          btn.title = 'این آیه به عنوان آخرین آیه ذخیره شده است (کلیک برای لغو)';
+          btn.textContent = '✓';
+          btn.title = 'آخرین آیه (کلیک برای لغو)';
         } else {
           btn.classList.remove('is-last');
           btn.textContent = 'نشان';
-          btn.title = 'این آیه را به عنوان آخرین آیه ذخیره کن';
+          btn.title = 'نشان کردن به عنوان آخرین آیه';
         }
       });
     };
@@ -441,12 +443,11 @@ export const quranReaderView = {
 
     const toggleMarkAyah = (v) => {
       if (lastRead && Number(lastRead.surah) === num && Number(lastRead.ayah) === v) {
-        const next = { surah: num, ayah: 0, updatedAt: '' };
-        lastRead = next;
+        lastRead = { surah: num, ayah: 0, updatedAt: '' };
         saveLastRead(num, 0, false);
         try { localStorage.removeItem('last_read_110_v1'); } catch {}
         refreshMarkButtons();
-        showFixedStatus('نشان آخرین آیه حذف شد', false, 2500);
+        showFixedStatus('نشان آخرین آیه حذف شد', false, 2200);
         return;
       }
 
@@ -457,9 +458,9 @@ export const quranReaderView = {
       const hasGh = !!getToken();
       showFixedStatus(
         `آخرین آیه ذخیره شد: سوره ${meta.name_fa}، آیه ${toArabicDigits(v)}` +
-        (hasGh ? ' (در حال همگام‌سازی با گیت‌هاب)' : ' — ذخیره محلی (برای همگام‌سازی، توکن گیت‌هاب را در تنظیمات وارد کنید)'),
+        (hasGh ? ' (همگام‌سازی با گیت‌هاب)' : ' — ذخیره محلی'),
         false,
-        3500
+        2800
       );
     };
 
@@ -491,7 +492,7 @@ export const quranReaderView = {
           }, 1600);
           await persistWbw();
           const done = countValidWbwAyahs(data, currentWbw);
-          showFixedStatus(`معانی آیه ${toArabicDigits(v)} حذف شد — ${toArabicDigits(done)} از ${toArabicDigits(total)} آیه دارای معانی`, false, 2500);
+          showFixedStatus(`معانی آیه ${toArabicDigits(v)} حذف شد — ${toArabicDigits(done)} از ${toArabicDigits(total)}`, false, 2500);
           updateGenBtn();
           return;
         }
@@ -527,7 +528,7 @@ export const quranReaderView = {
               const btn = curArt.querySelector(`[data-ayah-gen="${v}"]`);
               if (btn) {
                 btn.disabled = false;
-                btn.textContent = 'تلاش مجدد';
+                btn.textContent = 'تلاش';
               }
               setInlineStatus(curArt, 'خطا: ' + msg, 'error');
             }
