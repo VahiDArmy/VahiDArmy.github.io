@@ -10,6 +10,9 @@ import {
   tokenizeArabic,
   getOpenRouterKey,
   getOpenRouterModel,
+  setOpenRouterModel,
+  getFreeModelsForSelect,
+  RECOMMENDED_FREE_MODELS,
   getToken,
   getLocalLastRead,
   syncLastReadOnLoad,
@@ -53,6 +56,12 @@ const ICON_BOOKMARK = `
 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M6 4h12v16l-6-4-6 4V4z"/>
 </svg>`;
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
 
 function isGlossText(g) {
   const s = String(g || '').trim();
@@ -266,9 +275,77 @@ export const quranReaderView = {
       fa.textContent = a.fa;
 
       art.append(tools, head, ar, divider, fa);
+
+      const foot = document.createElement('div');
+      foot.className = 'q-ayah-foot';
+      foot.innerHTML = `
+        <div class="q-ayah-model">
+          <span class="q-model-tag" data-model-tag dir="ltr"></span>
+          <select class="q-model-select" data-model-select dir="ltr" aria-label="مدل هوش مصنوعی"></select>
+        </div>
+      `;
+      art.appendChild(foot);
+
       frag.appendChild(art);
     });
     list.appendChild(frag);
+
+    /* ── Model tag + selector helpers ── */
+    const displayModel = (m) => {
+      if (!m) return '—';
+      if (m === 'openrouter/free') return 'auto';
+      return m;
+    };
+
+    const updateModelTag = (v) => {
+      const art = list.querySelector('#a' + v);
+      if (!art) return;
+      const tag = art.querySelector('[data-model-tag]');
+      if (!tag) return;
+      const used = currentWbw && currentWbw.meta ? currentWbw.meta[String(v)] : null;
+      const global = getOpenRouterModel();
+      tag.textContent = displayModel(used || global);
+    };
+
+    const syncSelectValue = (sel, v) => {
+      const used = currentWbw && currentWbw.meta ? currentWbw.meta[String(v)] : null;
+      const global = getOpenRouterModel();
+      const target = used || global || 'openrouter/free';
+      const opts = [...sel.options];
+      if (opts.some(o => o.value === target)) {
+        sel.value = target;
+      } else if (opts.length) {
+        sel.value = opts[0].value;
+      }
+    };
+
+    const buildSelectOptions = (models) => {
+      const current = getOpenRouterModel();
+      const opts = [];
+      opts.push({ value: 'openrouter/free', label: 'auto (openrouter/free)' });
+      if (current && current !== 'openrouter/free' && !(models || []).some(m => m.id === current)) {
+        opts.push({ value: current, label: current + ' (current)' });
+      }
+      (models || []).forEach(m => {
+        const recommended = RECOMMENDED_FREE_MODELS.includes(m.id);
+        opts.push({ value: m.id, label: (recommended ? '★ ' : '') + m.id });
+      });
+      return opts.map(o =>
+        `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`
+      ).join('');
+    };
+
+    let freeModelsList = [];
+
+    const applySelectOptions = (models) => {
+      const html = buildSelectOptions(models);
+      wrap.querySelectorAll('[data-model-select]').forEach(sel => {
+        const ayahEl = sel.closest('.q-ayah');
+        const v = ayahEl ? Number(ayahEl.dataset.ayah) : null;
+        sel.innerHTML = html;
+        if (v) syncSelectValue(sel, v);
+      });
+    };
 
     const updateAyahButtons = (v, hasWbw, busy = false) => {
       const art = list.querySelector('#a' + v);
@@ -295,6 +372,9 @@ export const quranReaderView = {
         applyPlainArabic(art, a);
         updateAyahButtons(a.v, false);
       }
+      updateModelTag(a.v);
+      const sel = art.querySelector('[data-model-select]');
+      if (sel) syncSelectValue(sel, a.v);
     };
 
     const applyAllWbw = (wbwData) => {
@@ -305,6 +385,18 @@ export const quranReaderView = {
     };
 
     applyAllWbw(currentWbw);
+
+    ayahs.forEach(a => updateModelTag(a.v));
+    applySelectOptions([]);
+
+    (async () => {
+      try {
+        const models = await getFreeModelsForSelect(signal);
+        if (signal && signal.aborted) return;
+        freeModelsList = models || [];
+        applySelectOptions(freeModelsList);
+      } catch {}
+    })();
 
     const verses = wrap.querySelectorAll('.verse');
     const cleanupReveal = initReveal(verses);
@@ -518,12 +610,12 @@ export const quranReaderView = {
           },
           onAyah: (v, glosses, partialWbw) => {
             const a = ayahs.find(x => x.v === v);
+            currentWbw = partialWbw;
             if (a) {
               applyOneAyah(a, glosses);
               const art = list.querySelector('#a' + a.v);
               setInlineStatus(art, null);
             }
-            currentWbw = partialWbw;
             saveLocalWbw(num, currentWbw);
             setStreamStatus(`آیه ${toArabicDigits(v)} ذخیره شد`, 'ok');
           }
@@ -697,8 +789,30 @@ export const quranReaderView = {
       }
     });
 
+    list.addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-model-select]');
+      if (!sel) return;
+      const newModel = sel.value || 'openrouter/free';
+      setOpenRouterModel(newModel);
+      wrap.querySelectorAll('[data-model-select]').forEach(s => {
+        if ([...s.options].some(o => o.value === newModel)) s.value = newModel;
+      });
+      ayahs.forEach(a => {
+        if (!(currentWbw && currentWbw.meta && currentWbw.meta[String(a.v)])) {
+          updateModelTag(a.v);
+        }
+      });
+      window.dispatchEvent(new CustomEvent('quran:settings-changed'));
+    });
+
     const onSettingsChanged = () => {
       updateGenBtn();
+      applySelectOptions(freeModelsList);
+      ayahs.forEach(a => {
+        if (!(currentWbw && currentWbw.meta && currentWbw.meta[String(a.v)])) {
+          updateModelTag(a.v);
+        }
+      });
     };
     window.addEventListener('quran:settings-changed', onSettingsChanged);
 

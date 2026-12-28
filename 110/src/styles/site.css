@@ -1422,3 +1422,66 @@ footer .f-ar{
   border-color:rgba(127,227,255,.18);
   color:#b8d6ee;
 }
+
+/* ── Ayah model footer (tag + selector) ── */
+.q-ayah-foot{
+  display:flex;
+  justify-content:flex-end;
+  margin-top:.7rem;
+  padding-top:.45rem;
+  border-top:1px solid rgba(242,207,150,.05);
+}
+.q-ayah-model{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  direction:ltr;
+}
+.q-model-tag{
+  font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size:.5rem;
+  line-height:1.2;
+  color:var(--muted);
+  opacity:.55;
+  letter-spacing:.01em;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:180px;
+  direction:ltr;
+  unicode-bidi:isolate;
+}
+.q-model-select{
+  font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size:.52rem;
+  line-height:1.4;
+  padding:1px 4px;
+  border-radius:5px;
+  border:1px solid rgba(242,207,150,.14);
+  background:rgba(10,12,26,.55);
+  color:var(--muted);
+  cursor:pointer;
+  max-width:150px;
+  direction:ltr;
+  outline:none;
+  transition:border-color .2s, background .2s, color .2s;
+  -webkit-appearance:none;
+  appearance:none;
+  text-align:left;
+}
+.q-model-select:hover,
+.q-model-select:focus{
+  border-color:rgba(242,207,150,.42);
+  background:rgba(242,207,150,.08);
+  color:var(--gold);
+}
+.q-model-select option{
+  background:#0a0c1a;
+  color:var(--ink);
+  font-size:.72rem;
+  direction:ltr;
+}
+@media (max-width:640px){
+  .q-model-tag{max-width:110px;}
+  .q-model-select{max-width:120px;}
+}
