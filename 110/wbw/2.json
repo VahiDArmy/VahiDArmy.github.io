@@ -66,12 +66,27 @@
       "از",
       "رب شما",
       "عظیم"
+    ],
+    "51": [
+      "و وقتی",
+      "و وعد کردیم",
+      "موسى",
+      "۲۴ شب",
+      "شب",
+      "پس",
+      "برداشتند",
+      "تاریکی",
+      "از",
+      "بعدش",
+      "و شما",
+      "ظالمان"
     ]
   },
   "meta": {
     "41": "particle-ai/particle-1:free",
     "42": "particle-ai/particle-1:free",
     "44": "nvidia/nemotron-3.5-lightning:free",
-    "49": "recursive/flint-v1.1:free"
+    "49": "recursive/flint-v1.1:free",
+    "51": "liquid/lfm-3-1.7b:free"
   }
 }
