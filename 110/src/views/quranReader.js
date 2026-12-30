@@ -315,6 +315,7 @@ export const quranReaderView = {
     if (signal && signal.aborted) return () => {};
 
     let currentWbw = wbw && wbw.ayahs ? { ...wbw, meta: { ...(wbw.meta || {}) } } : { number: num, ayahs: {}, meta: {} };
+    let freeModelsList = [];
 
     const frag = document.createDocumentFragment();
     ayahs.forEach(a => {
@@ -530,7 +531,6 @@ export const quranReaderView = {
       const newModel = optEl.dataset.value || 'openrouter/free';
       setOpenRouterModel(newModel);
 
-      // Update every dropdown's button + selected state
       wrap.querySelectorAll('[data-model-dd]').forEach(other => {
         other.dataset.selectedValue = newModel;
         updateDropdownButton(other, newModel);
@@ -605,7 +605,8 @@ export const quranReaderView = {
       try {
         const models = await getFreeModelsForSelect(signal);
         if (signal && signal.aborted) return;
-        applyDropdownOptions(models || []);
+        freeModelsList = models || [];
+        applyDropdownOptions(freeModelsList);
       } catch {}
     })();
 
@@ -899,9 +900,8 @@ export const quranReaderView = {
       );
     };
 
-    /* ── Delegated click on the ayah list (dropdown + existing actions) ── */
+    /* ── Delegated click on the ayah list ── */
     list.addEventListener('click', async (e) => {
-      // Dropdown toggle button
       const ddBtn = e.target.closest('[data-model-dd-btn]');
       if (ddBtn) {
         e.stopPropagation();
@@ -912,7 +912,6 @@ export const quranReaderView = {
         return;
       }
 
-      // Dropdown option selected
       const ddOpt = e.target.closest('[data-model-dd-opt]');
       if (ddOpt) {
         e.stopPropagation();
@@ -921,7 +920,6 @@ export const quranReaderView = {
         return;
       }
 
-      // Click inside the panel (search input / empty space) — swallow
       if (e.target.closest('[data-model-dd-panel]')) {
         return;
       }
@@ -1049,7 +1047,7 @@ export const quranReaderView = {
     };
     document.addEventListener('keydown', onDocEsc);
 
-    /* ── Reposition open dropdown on scroll/resize ── */
+    /* ── Reposition open dropdown on scroll ── */
     let ddRepositionRaf = null;
     const onDdReposition = () => {
       if (ddRepositionRaf) return;
@@ -1074,8 +1072,6 @@ export const quranReaderView = {
       });
     };
     window.addEventListener('quran:settings-changed', onSettingsChanged);
-
-    let freeModelsList = [];
 
     let scale = initialScale;
     fsGroup.addEventListener('click', (e) => {
