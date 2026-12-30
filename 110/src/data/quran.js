@@ -1109,9 +1109,6 @@ export async function syncLastReadOnLoad() {
     return remote;
   }
 
-  if (getToken() && local.surah && local.ayah && lt > rt) {
-    saveLastRead(local.surah, local.ayah, false);
-  }
   return local;
 }
 
