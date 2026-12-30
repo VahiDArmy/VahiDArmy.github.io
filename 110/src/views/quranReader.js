@@ -56,8 +56,13 @@ const ICON_BOOKMARK = `
   <path d="M6 4h12v16l-6-4-6 4V4z"/>
 </svg>`;
 
-/* ── Custom dropdown CSS (injected once) ── */
+/* ── Custom dropdown CSS + RTL footer alignment (injected once) ── */
 const DROPDOWN_STYLES = `
+  /* Put model selector in bottom-right visual corner (RTL flex-start = right) */
+  .q-ayah-foot {
+    justify-content: flex-start !important;
+  }
+
   .q-model-dd { position: relative; display: inline-block; direction: ltr; }
   .q-model-dd-btn {
     display: inline-flex; align-items: center; gap: 6px;
@@ -381,7 +386,7 @@ export const quranReaderView = {
     });
     list.appendChild(frag);
 
-    /* ── Custom dropdown: model tag + selector helpers ── */
+    /* ── Custom dropdown helpers ── */
     const displayModel = (m) => {
       if (!m) return '—';
       if (m === 'openrouter/free') return 'auto';
@@ -597,7 +602,6 @@ export const quranReaderView = {
     };
 
     applyAllWbw(currentWbw);
-
     ayahs.forEach(a => updateModelTag(a.v));
     applyDropdownOptions([]);
 
