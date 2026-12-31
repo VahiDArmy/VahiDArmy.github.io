@@ -56,57 +56,79 @@ const ICON_BOOKMARK = `
   <path d="M6 4h12v16l-6-4-6 4V4z"/>
 </svg>`;
 
-/* ── Custom dropdown CSS + RTL footer alignment (injected once) ── */
+/* ── Custom dropdown CSS + RTL footer alignment + collapsible Persian ── */
 const DROPDOWN_STYLES = `
-  /* Put model selector in bottom-right visual corner (RTL flex-start = right) */
   .q-ayah-foot {
     justify-content: flex-start !important;
   }
 
+  /* Persian overall translation is collapsed by default */
+  .q-fluent[hidden] {
+    display: none !important;
+  }
+  .q-fa-toggle {
+    display: block;
+    margin: 0.55rem auto 0;
+    padding: 3px 10px;
+    border-radius: 100px;
+    border: 1px solid rgba(242,207,150,.18);
+    background: rgba(10,12,26,.5);
+    color: var(--gold);
+    font-family: inherit;
+    font-size: .68rem;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+  }
+  .q-fa-toggle:hover {
+    border-color: rgba(242,207,150,.45);
+    background: rgba(242,207,150,.08);
+  }
+
   .q-model-dd { position: relative; display: inline-block; direction: ltr; }
   .q-model-dd-btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; border-radius: 8px;
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 1px 4px; border-radius: 4px;
     background: rgba(10,12,26,.7); color: var(--fg, #f4ecdd);
     border: 1px solid rgba(242,207,150,.25);
-    font-family: inherit; font-size: .70rem; line-height: 1.4;
-    cursor: pointer; direction: ltr; max-width: 240px;
+    font-family: inherit; font-size: 4px; line-height: 1.3;
+    cursor: pointer; direction: ltr; max-width: 150px;
   }
   .q-model-dd-btn:hover { border-color: rgba(242,207,150,.5); }
-  .q-model-dd-btn:focus-visible { outline: 2px solid rgba(242,207,150,.6); outline-offset: 2px; }
+  .q-model-dd-btn:focus-visible { outline: 1px solid rgba(242,207,150,.6); outline-offset: 1px; }
   .q-model-dd-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .q-model-dd-caret { flex: 0 0 auto; opacity: .65; transition: transform .15s ease; }
+  .q-model-dd-caret { flex: 0 0 auto; width: 5px; height: 5px; opacity: .65; transition: transform .15s ease; }
   .q-model-dd.on .q-model-dd-caret { transform: rotate(180deg); opacity: .95; }
   .q-model-dd-panel {
     position: absolute; top: 100%; right: 0; z-index: 60;
-    margin-top: 4px; min-width: 250px; max-width: min(92vw, 380px);
+    margin-top: 2px; min-width: 130px; max-width: min(88vw, 240px);
     background: rgba(12,14,30,.98);
     border: 1px solid rgba(242,207,150,.28);
-    border-radius: 10px;
-    box-shadow: 0 14px 40px rgba(0,0,0,.65);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.65);
     overflow: hidden; direction: ltr;
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   }
   .q-model-dd-panel[hidden] { display: none; }
-  .q-model-dd-search { padding: 8px; border-bottom: 1px solid rgba(242,207,150,.12); }
+  .q-model-dd-search { padding: 3px; border-bottom: 1px solid rgba(242,207,150,.12); }
   .q-model-dd-search input {
-    width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px;
+    width: 100%; box-sizing: border-box; padding: 2px 3px; border-radius: 4px;
     background: rgba(0,0,0,.4); color: var(--fg, #f4ecdd);
     border: 1px solid rgba(242,207,150,.18);
-    font-family: inherit; font-size: .72rem; direction: ltr; outline: none;
+    font-family: inherit; font-size: 4px; direction: ltr; outline: none;
   }
   .q-model-dd-search input:focus { border-color: rgba(242,207,150,.5); }
   .q-model-dd-list {
-    max-height: 260px; overflow-y: auto; padding: 4px;
+    max-height: 180px; overflow-y: auto; padding: 2px;
     scrollbar-width: thin; scrollbar-color: rgba(242,207,150,.35) transparent;
   }
-  .q-model-dd-list::-webkit-scrollbar { width: 8px; }
-  .q-model-dd-list::-webkit-scrollbar-thumb { background: rgba(242,207,150,.3); border-radius: 4px; }
+  .q-model-dd-list::-webkit-scrollbar { width: 4px; }
+  .q-model-dd-list::-webkit-scrollbar-thumb { background: rgba(242,207,150,.3); border-radius: 2px; }
   .q-model-dd-opt {
-    display: flex; align-items: center; gap: 6px; width: 100%;
-    padding: 7px 8px; border: 0; border-radius: 6px;
+    display: flex; align-items: center; gap: 2px; width: 100%;
+    padding: 3px 4px; border: 0; border-radius: 3px;
     background: transparent; color: var(--fg, #f4ecdd);
-    font-family: inherit; font-size: .70rem; line-height: 1.4;
+    font-family: inherit; font-size: 4px; line-height: 1.3;
     cursor: pointer; text-align: left; direction: ltr;
   }
   .q-model-dd-opt:hover, .q-model-dd-opt:focus-visible {
@@ -114,25 +136,29 @@ const DROPDOWN_STYLES = `
   }
   .q-model-dd-opt.is-selected { background: rgba(242,207,150,.18); color: #f2cf96; }
   .q-opt-star {
-    flex: 0 0 14px; width: 14px; text-align: center;
-    color: #f2cf96; opacity: .85; font-size: .74rem;
+    flex: 0 0 6px; width: 6px; text-align: center;
+    color: #f2cf96; opacity: .85; font-size: 4px;
   }
   .q-model-dd-opt.is-selected .q-opt-star { opacity: 1; }
   .q-opt-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .q-model-dd-empty {
-    padding: 14px 10px; text-align: center;
-    color: var(--muted, #8b8fa3); font-size: .72rem; direction: rtl;
+    padding: 6px 4px; text-align: center;
+    color: var(--muted, #8b8fa3); font-size: 4px; direction: rtl;
+  }
+  .q-model-tag {
+    font-size: 4px !important;
+    max-width: 110px !important;
   }
   @media (max-width: 520px) {
-    .q-model-dd-panel { min-width: 220px; }
-    .q-model-dd-list { max-height: 220px; }
+    .q-model-dd-panel { min-width: 120px; }
+    .q-model-dd-list { max-height: 150px; }
   }
 `;
 
 function ensureDropdownStyles() {
-  if (document.getElementById('q-model-dd-styles')) return;
+  if (document.getElementById('q-model-dd-styles-v2')) return;
   const style = document.createElement('style');
-  style.id = 'q-model-dd-styles';
+  style.id = 'q-model-dd-styles-v2';
   style.textContent = DROPDOWN_STYLES;
   document.head.appendChild(style);
 }
@@ -196,7 +222,7 @@ function applyWbwToAyah(art, a, glosses) {
     wbwLine.className = 'persian q-wbw-line';
     wbwLine.setAttribute('dir', 'rtl');
     wbwLine.setAttribute('lang', 'fa');
-    if (faEl) art.insertBefore(wbwLine, faEl);
+    if (faEl && faEl.parentNode === art) art.insertBefore(wbwLine, faEl);
     else art.appendChild(wbwLine);
   }
 
@@ -356,8 +382,16 @@ export const quranReaderView = {
       fa.setAttribute('dir', 'rtl');
       fa.setAttribute('lang', 'fa');
       fa.textContent = a.fa;
+      fa.hidden = true;
 
-      art.append(tools, head, ar, divider, fa);
+      const faToggle = document.createElement('button');
+      faToggle.type = 'button';
+      faToggle.className = 'q-fa-toggle';
+      faToggle.dataset.faToggle = '';
+      faToggle.setAttribute('aria-expanded', 'false');
+      faToggle.textContent = 'نمایش ترجمه فارسی';
+
+      art.append(tools, head, ar, divider, fa, faToggle);
 
       const foot = document.createElement('div');
       foot.className = 'q-ayah-foot';
@@ -367,7 +401,7 @@ export const quranReaderView = {
           <div class="q-model-dd" data-model-dd dir="ltr">
             <button type="button" class="q-model-dd-btn" data-model-dd-btn aria-haspopup="listbox" aria-expanded="false">
               <span class="q-model-dd-val" data-model-dd-val></span>
-              <svg class="q-model-dd-caret" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+              <svg class="q-model-dd-caret" viewBox="0 0 10 10" aria-hidden="true">
                 <path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </button>
@@ -484,17 +518,17 @@ export const quranReaderView = {
       const rect = btn.getBoundingClientRect();
       const spaceBelow = window.innerHeight - rect.bottom;
       const spaceAbove = rect.top;
-      const estimated = 340;
+      const estimated = 220;
 
       if (spaceBelow < estimated && spaceAbove > spaceBelow) {
         panel.style.top = 'auto';
         panel.style.bottom = '100%';
         panel.style.marginTop = '0';
-        panel.style.marginBottom = '4px';
+        panel.style.marginBottom = '2px';
       } else {
         panel.style.top = '100%';
         panel.style.bottom = 'auto';
-        panel.style.marginTop = '4px';
+        panel.style.marginTop = '2px';
         panel.style.marginBottom = '0';
       }
     };
@@ -516,13 +550,8 @@ export const quranReaderView = {
         if (search) {
           search.value = '';
           filterDropdownOptions(dd, '');
-          requestAnimationFrame(() => {
-            positionPanel(dd);
-            search.focus({ preventScroll: true });
-          });
-        } else {
-          requestAnimationFrame(() => positionPanel(dd));
         }
+        requestAnimationFrame(() => positionPanel(dd));
       }
     };
 
@@ -928,6 +957,19 @@ export const quranReaderView = {
         return;
       }
 
+      const faToggleBtn = e.target.closest('[data-fa-toggle]');
+      if (faToggleBtn) {
+        const art = faToggleBtn.closest('.verse');
+        const faEl = art ? art.querySelector('.q-fluent') : null;
+        if (faEl) {
+          const willShow = faEl.hidden;
+          faEl.hidden = !willShow;
+          faToggleBtn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+          faToggleBtn.textContent = willShow ? 'پنهان کردن ترجمه فارسی' : 'نمایش ترجمه فارسی';
+        }
+        return;
+      }
+
       const markBtn = e.target.closest('[data-mark-ayah]');
       if (markBtn) {
         toggleMarkAyah(Number(markBtn.dataset.markAyah));
@@ -1051,7 +1093,7 @@ export const quranReaderView = {
     };
     document.addEventListener('keydown', onDocEsc);
 
-    /* ── Reposition open dropdown on scroll ── */
+    /* ── Reposition open dropdown on scroll/resize ── */
     let ddRepositionRaf = null;
     const onDdReposition = () => {
       if (ddRepositionRaf) return;
@@ -1061,10 +1103,14 @@ export const quranReaderView = {
       });
     };
     window.addEventListener('scroll', onDdReposition, { passive: true });
+
     const onDdResize = () => {
-      wrap.querySelectorAll('.q-model-dd.on').forEach(dd => setDropdownOpen(dd, false));
+      wrap.querySelectorAll('.q-model-dd.on').forEach(dd => positionPanel(dd));
     };
     window.addEventListener('resize', onDdResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onDdResize);
+    }
 
     const onSettingsChanged = () => {
       updateGenBtn();
@@ -1167,6 +1213,9 @@ export const quranReaderView = {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('scroll', onDdReposition);
       window.removeEventListener('resize', onDdResize);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', onDdResize);
+      }
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('quran:settings-changed', onSettingsChanged);
       document.removeEventListener('keydown', onStreamEsc);
