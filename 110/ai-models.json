@@ -1,5 +1,5 @@
 {
-  "model": "recursive/flint-v1.1:free",
+  "model": "particle-ai/particle-1:free",
   "failed": [
     "~recursive/flint-latest:free",
     "google/lyria-3-clip-preview",
