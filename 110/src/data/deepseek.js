@@ -3,10 +3,15 @@
    - long-press روی دکمه هوش مصنوعی → باز کردن chat.deepseek.com/?q=...
    - پاسخ به‌صورت URL برمی‌گردد
    - پارسر آن را از URL می‌خواند و به همان JSON آرایه‌ی glosses تبدیل می‌کند
+
+   Site root: https://vahidarmy.github.io/110/
+   URL format DeepSeek should produce:
+     https://vahidarmy.github.io/110/?wbw=<BASE64URL>#/quran/<surah>/<ayah>
+   (اگر index.html هم اضافه کند — مثلاً /110/index.html?wbw=... — پارسر می‌خواند.)
    ───────────────────────────────────────────────────────────── */
 
 const PARAM_KEYS = ['wbw', 'answer', 'data', 'd'];
-const SITE_ORIGIN = 'https://vahidarmy.github.io';
+const SITE_ORIGIN = 'https://vahidarmy.github.io/110';
 
 /* ── ساخت prompt ── */
 export function buildDeepSeekPrompt({ surah, ayah, arabic, tokens }) {
@@ -160,11 +165,11 @@ export function getPendingExternalAnswer() {
     } catch {}
   }
 
-  /* 3) مسیر /100/<base64> (اگر 404.html / fallback داشته باشید) */
+  /* 3) مسیر fallback: /110/<base64> یا /100/<base64> (اگر 404.html redirect داشته باشید) */
   try {
-    const pm = String(location.pathname || '').match(/\/100\/([^/]+)\/?$/);
+    const pm = String(location.pathname || '').match(/\/(110|100)\/([^/]+)\/?$/);
     if (pm) {
-      const parsed = decodePayload(decodeURIComponent(pm[1]));
+      const parsed = decodePayload(decodeURIComponent(pm[2]));
       const ans = normalizeAnswer(parsed);
       if (ans) return ans;
     }
@@ -199,6 +204,7 @@ export function clearExternalAnswerFromUrl() {
 
     if (!changed) return;
 
+    /* pathname را دست‌نخورده نگه می‌داریم (شامل /110/ یا /110/index.html) */
     const clean = url.pathname + (url.search || '') + hash;
     history.replaceState(null, '', clean);
   } catch {}
