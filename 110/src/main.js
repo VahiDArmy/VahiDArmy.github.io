@@ -5,6 +5,7 @@ import { initProgress } from './components/progress.js';
 import { initTimer } from './components/timer.js';
 import { initToTop } from './components/toTop.js';
 import { initSettingsModal } from './components/settingsModal.js';
+import { initAiModelsModal } from './components/aiModelsModal.js';
 import { istighfarView } from './views/istighfar.js';
 import { quranListView } from './views/quranList.js';
 import { quranReaderView } from './views/quranReader.js';
@@ -15,6 +16,7 @@ initProgress();
 initTimer();
 initToTop();
 initSettingsModal();
+initAiModelsModal();
 
 addRoute('/', istighfarView);
 addRoute('/quran', quranListView);

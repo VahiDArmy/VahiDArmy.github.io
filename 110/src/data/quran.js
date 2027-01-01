@@ -4,6 +4,7 @@ const BRANCH = 'master';
 
 const LAST_READ_PATH = '110/last-read.json';
 const WBW_DIR_PATH = '110/wbw';
+const MODELS_CONFIG_PATH = '110/ai-models.json';
 
 const LS_TOKEN = 'gh_pat_110';
 const LS_LAST = 'last_read_110_v1';
@@ -12,6 +13,7 @@ const LS_SCALE = 'q_font_scale_v1';
 const LS_OR_KEY = 'or_key_110';
 const LS_OR_MODEL = 'or_model_110';
 const LS_FAILED_MODELS = 'quran_failed_models_v1';
+const LS_CUSTOM_MODELS = 'quran_custom_models_v1';
 
 const DEFAULT_OR_MODEL = 'openrouter/free';
 
@@ -235,6 +237,16 @@ export function getFailedModels() {
     return new Set();
   }
 }
+export function setFailedModels(arrOrSet) {
+  try {
+    let arr = [];
+    if (arrOrSet instanceof Set) arr = Array.from(arrOrSet);
+    else if (Array.isArray(arrOrSet)) arr = arrOrSet;
+    arr = arr.filter(x => typeof x === 'string' && x.trim());
+    if (arr.length) localStorage.setItem(LS_FAILED_MODELS, JSON.stringify(arr));
+    else localStorage.removeItem(LS_FAILED_MODELS);
+  } catch {}
+}
 export function addFailedModel(m) {
   if (!m || m === 'openrouter/free' || m === 'openrouter/auto') return;
   try {
@@ -245,6 +257,67 @@ export function addFailedModel(m) {
 }
 export function clearFailedModels() {
   try { localStorage.removeItem(LS_FAILED_MODELS); } catch {}
+}
+
+/* ── Custom models management ── */
+export function getCustomModels() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(LS_CUSTOM_MODELS) || '[]');
+    return Array.isArray(arr) ? arr.filter(x => typeof x === 'string' && x.trim()) : [];
+  } catch { return []; }
+}
+export function setCustomModels(arr) {
+  try {
+    const clean = Array.isArray(arr)
+      ? arr.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim())
+      : [];
+    if (clean.length) localStorage.setItem(LS_CUSTOM_MODELS, JSON.stringify(clean));
+    else localStorage.removeItem(LS_CUSTOM_MODELS);
+  } catch {}
+}
+
+/* ── GitHub persistence for model config ── */
+export async function loadModelsConfigFromGitHub() {
+  const url = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${MODELS_CONFIG_PATH}?t=${Date.now()}`;
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const d = await res.json();
+    if (!d || typeof d !== 'object') return null;
+    if (typeof d.model === 'string' && d.model.trim()) {
+      const m = d.model.trim();
+      if (!RETIRED_MODELS.includes(m) && !DISABLED_FREE_MODELS.includes(m)) {
+        setOpenRouterModel(m);
+      }
+    }
+    if (Array.isArray(d.failed)) setFailedModels(d.failed);
+    if (Array.isArray(d.custom)) setCustomModels(d.custom);
+    return d;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveModelsConfigToGitHub(cfg) {
+  const model = (cfg && cfg.model) ? String(cfg.model).trim() : getOpenRouterModel();
+  const failed = (cfg && Array.isArray(cfg.failed)) ? cfg.failed : Array.from(getFailedModels());
+  const custom = (cfg && Array.isArray(cfg.custom)) ? cfg.custom : getCustomModels();
+
+  /* Always update local */
+  setOpenRouterModel(model);
+  setFailedModels(failed);
+  setCustomModels(custom);
+
+  const token = getToken();
+  if (!token) return false;
+
+  const shaKey = 'gh_ai_models_sha_110';
+  return putRepoFile(
+    MODELS_CONFIG_PATH,
+    { model, failed, custom },
+    `ai-models: ${model}`,
+    shaKey
+  );
 }
 
 const surahCache = new Map();
@@ -424,7 +497,7 @@ async function fetchFreeModelsMeta(signal) {
   }
 }
 
-/* خروجی برای انتخاب‌گر مدل داخل کادر آیه */
+/* خروجی برای انتخاب‌گر مدل */
 export async function getFreeModelsForSelect(signal) {
   try {
     const list = await fetchFreeModelsMeta(signal);

@@ -10,9 +10,6 @@ import {
   tokenizeArabic,
   getOpenRouterKey,
   getOpenRouterModel,
-  setOpenRouterModel,
-  getFreeModelsForSelect,
-  RECOMMENDED_FREE_MODELS,
   getToken,
   getLocalLastRead,
   syncLastReadOnLoad,
@@ -21,6 +18,7 @@ import {
   getFontScale,
   setFontScale
 } from '../data/quran.js';
+import { openAiModelsModal } from '../components/aiModelsModal.js';
 import { toArabicDigits } from '../utils/digits.js';
 import { initReveal } from '../effects/reveal.js';
 import { initHotWords } from '../effects/hotWords.js';
@@ -55,111 +53,6 @@ const ICON_BOOKMARK = `
 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <path d="M6 4h12v16l-6-4-6 4V4z"/>
 </svg>`;
-
-/* ── Custom dropdown CSS + compact Persian toggle ── */
-const DROPDOWN_STYLES = `
-  /* footer stays LEFT as original (RTL flex-end). No override. */
-
-  /* Persian overall translation is collapsed by default */
-  .q-fluent[hidden] { display: none !important; }
-
-  /* tiny toggle for Persian translation (no text) */
-  .q-fa-toggle {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 14px; height: 14px; padding: 0; margin: 0;
-    border-radius: 50%;
-    border: 1px solid rgba(242,207,150,.18);
-    background: rgba(10,12,26,.5);
-    color: var(--gold);
-    cursor: pointer;
-    flex: 0 0 auto;
-    transition: border-color .2s, background .2s, color .2s;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .q-fa-toggle:hover { border-color: rgba(242,207,150,.45); background: rgba(242,207,150,.08); }
-  .q-fa-toggle svg { display: block; transition: transform .2s; }
-  .q-fa-toggle[aria-expanded="true"] { border-color: rgba(242,207,150,.5); background: rgba(242,207,150,.14); color: #ffe6b8; }
-  .q-fa-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-
-  /* minimal model button (4px) */
-  .q-model-dd { position: relative; display: inline-block; direction: ltr; }
-  .q-model-dd-btn {
-    display: inline-flex; align-items: center; gap: 2px;
-    padding: 1px 4px; border-radius: 4px;
-    background: rgba(10,12,26,.7); color: var(--fg, #f4ecdd);
-    border: 1px solid rgba(242,207,150,.25);
-    font-family: inherit; font-size: 4px; line-height: 1.3;
-    cursor: pointer; direction: ltr; max-width: 150px;
-  }
-  .q-model-dd-btn:hover { border-color: rgba(242,207,150,.5); }
-  .q-model-dd-btn:focus-visible { outline: 1px solid rgba(242,207,150,.6); outline-offset: 1px; }
-  .q-model-dd-val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .q-model-dd-caret { flex: 0 0 auto; width: 6px; height: 6px; opacity: .65; transition: transform .15s ease; }
-  .q-model-dd.on .q-model-dd-caret { transform: rotate(180deg); opacity: .95; }
-
-  /* opened menu: NORMAL readable size */
-  .q-model-dd-panel {
-    position: absolute; top: 100%; left: 0; right: auto; z-index: 60;
-    margin-top: 4px; min-width: 260px; max-width: min(92vw, 360px);
-    background: rgba(12,14,30,.98);
-    border: 1px solid rgba(242,207,150,.28);
-    border-radius: 10px;
-    box-shadow: 0 14px 40px rgba(0,0,0,.65);
-    overflow: hidden; direction: ltr;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  }
-  .q-model-dd-panel[hidden] { display: none; }
-  .q-model-dd-search { padding: 8px; border-bottom: 1px solid rgba(242,207,150,.12); }
-  .q-model-dd-search input {
-    width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px;
-    background: rgba(0,0,0,.4); color: var(--fg, #f4ecdd);
-    border: 1px solid rgba(242,207,150,.18);
-    font-family: inherit; font-size: .74rem; direction: ltr; outline: none;
-  }
-  .q-model-dd-search input:focus { border-color: rgba(242,207,150,.5); }
-  .q-model-dd-list {
-    max-height: 260px; overflow-y: auto; padding: 4px;
-    scrollbar-width: thin; scrollbar-color: rgba(242,207,150,.35) transparent;
-  }
-  .q-model-dd-list::-webkit-scrollbar { width: 8px; }
-  .q-model-dd-list::-webkit-scrollbar-thumb { background: rgba(242,207,150,.3); border-radius: 4px; }
-  .q-model-dd-opt {
-    display: flex; align-items: center; gap: 6px; width: 100%;
-    padding: 8px 10px; border: 0; border-radius: 6px;
-    background: transparent; color: var(--fg, #f4ecdd);
-    font-family: inherit; font-size: .74rem; line-height: 1.4;
-    cursor: pointer; text-align: left; direction: ltr;
-  }
-  .q-model-dd-opt:hover, .q-model-dd-opt:focus-visible {
-    background: rgba(242,207,150,.10); outline: none;
-  }
-  .q-model-dd-opt.is-selected { background: rgba(242,207,150,.18); color: #f2cf96; }
-  .q-opt-star {
-    flex: 0 0 16px; width: 16px; text-align: center;
-    color: #f2cf96; opacity: .85; font-size: .78rem;
-  }
-  .q-model-dd-opt.is-selected .q-opt-star { opacity: 1; }
-  .q-opt-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .q-model-dd-empty {
-    padding: 14px 10px; text-align: center;
-    color: var(--muted, #8b8fa3); font-size: .74rem; direction: rtl;
-  }
-  @media (max-width: 520px) {
-    .q-model-dd-panel { min-width: 220px; }
-    .q-model-dd-list { max-height: 220px; }
-  }
-`;
-
-function ensureDropdownStyles() {
-  ['q-model-dd-styles', 'q-model-dd-styles-v2'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.remove();
-  });
-  const style = document.createElement('style');
-  style.id = 'q-model-dd-styles';
-  style.textContent = DROPDOWN_STYLES;
-  document.head.appendChild(style);
-}
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
@@ -268,10 +161,14 @@ function setInlineStatus(art, msg, kind) {
   }
 }
 
+function displayModel(m) {
+  if (!m) return '—';
+  if (m === 'openrouter/free') return 'auto';
+  return m;
+}
+
 export const quranReaderView = {
   async mount(host, { surah, ayah, signal } = {}) {
-    ensureDropdownStyles();
-
     const num = Number(surah);
     const meta = getSurahMeta(num);
 
@@ -344,7 +241,6 @@ export const quranReaderView = {
     if (signal && signal.aborted) return () => {};
 
     let currentWbw = wbw && wbw.ayahs ? { ...wbw, meta: { ...(wbw.meta || {}) } } : { number: num, ayahs: {}, meta: {} };
-    let freeModelsList = [];
 
     const frag = document.createDocumentFragment();
     ayahs.forEach(a => {
@@ -393,20 +289,9 @@ export const quranReaderView = {
               <path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
-          <div class="q-model-dd" data-model-dd dir="ltr">
-            <button type="button" class="q-model-dd-btn" data-model-dd-btn aria-haspopup="listbox" aria-expanded="false">
-              <span class="q-model-dd-val" data-model-dd-val></span>
-              <svg class="q-model-dd-caret" viewBox="0 0 10 10" width="6" height="6" aria-hidden="true">
-                <path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </button>
-            <div class="q-model-dd-panel" data-model-dd-panel role="listbox" hidden>
-              <div class="q-model-dd-search">
-                <input type="text" data-model-dd-search placeholder="جستجوی مدل…" dir="ltr" autocomplete="off" />
-              </div>
-              <div class="q-model-dd-list" data-model-dd-list></div>
-            </div>
-          </div>
+          <button type="button" class="q-model-btn" data-model-btn title="مدیریت مدل‌های هوش مصنوعی" aria-label="مدیریت مدل‌های هوش مصنوعی">
+            <span class="q-model-btn-val" data-model-btn-val dir="ltr"></span>
+          </button>
         </div>
       `;
       art.appendChild(foot);
@@ -415,145 +300,15 @@ export const quranReaderView = {
     });
     list.appendChild(frag);
 
-    /* ── Custom dropdown helpers ── */
-    const buildOptionsList = (models) => {
-      const current = getOpenRouterModel() || 'openrouter/free';
-      const opts = [];
-      opts.push({ value: 'openrouter/free', label: 'auto (openrouter/free)', short: 'auto', recommended: false });
-      if (current !== 'openrouter/free' && !(models || []).some(m => m.id === current)) {
-        opts.push({ value: current, label: current + ' (current)', short: current, recommended: false });
-      }
-      (models || []).forEach(m => {
-        const recommended = RECOMMENDED_FREE_MODELS.includes(m.id);
-        opts.push({ value: m.id, label: m.id, short: m.id, recommended });
-      });
-      return opts;
-    };
-
-    const updateDropdownButton = (dd, val) => {
-      const btnVal = dd.querySelector('[data-model-dd-val]');
+    /* ── Helpers ── */
+    const updateModelButton = (art) => {
+      if (!art) return;
+      const v = Number(art.dataset.ayah);
+      const btnVal = art.querySelector('[data-model-btn-val]');
       if (!btnVal) return;
-      const opts = dd._opts || [];
-      const opt = opts.find(o => o.value === val);
-      btnVal.textContent = opt ? (opt.short || opt.label) : val;
-    };
-
-    const renderDropdownOptions = (dd, models) => {
-      const listEl = dd.querySelector('[data-model-dd-list]');
-      if (!listEl) return;
-      const opts = buildOptionsList(models);
-      dd._opts = opts;
-      const selectedVal = dd.dataset.selectedValue || getOpenRouterModel() || 'openrouter/free';
-      listEl.innerHTML = opts.map(o => `
-        <button type="button" class="q-model-dd-opt${o.value === selectedVal ? ' is-selected' : ''}" data-model-dd-opt data-value="${escapeHtml(o.value)}" role="option">
-          <span class="q-opt-star">${o.recommended ? '★' : '·'}</span>
-          <span class="q-opt-label">${escapeHtml(o.label)}</span>
-        </button>
-      `).join('');
-      updateDropdownButton(dd, selectedVal);
-    };
-
-    const syncDropdownValue = (dd, v) => {
-      if (!dd) return;
       const used = currentWbw && currentWbw.meta ? currentWbw.meta[String(v)] : null;
       const global = getOpenRouterModel();
-      const target = used || global || 'openrouter/free';
-      dd.dataset.selectedValue = target;
-      updateDropdownButton(dd, target);
-      dd.querySelectorAll('.q-model-dd-opt').forEach(opt => {
-        opt.classList.toggle('is-selected', opt.dataset.value === target);
-      });
-    };
-
-    const filterDropdownOptions = (dd, query) => {
-      const listEl = dd.querySelector('[data-model-dd-list]');
-      if (!listEl) return;
-      const q = String(query || '').trim().toLowerCase();
-      const opts = dd._opts || [];
-      const filtered = q ? opts.filter(o => o.label.toLowerCase().includes(q)) : opts;
-      if (!filtered.length) {
-        listEl.innerHTML = '<div class="q-model-dd-empty">مدلی یافت نشد</div>';
-        return;
-      }
-      const selectedVal = dd.dataset.selectedValue || getOpenRouterModel() || 'openrouter/free';
-      listEl.innerHTML = filtered.map(o => `
-        <button type="button" class="q-model-dd-opt${o.value === selectedVal ? ' is-selected' : ''}" data-model-dd-opt data-value="${escapeHtml(o.value)}" role="option">
-          <span class="q-opt-star">${o.recommended ? '★' : '·'}</span>
-          <span class="q-opt-label">${escapeHtml(o.label)}</span>
-        </button>
-      `).join('');
-    };
-
-    const positionPanel = (dd) => {
-      const panel = dd.querySelector('[data-model-dd-panel]');
-      if (!panel || panel.hidden) return;
-      panel.style.top = '';
-      panel.style.bottom = '';
-      panel.style.marginTop = '';
-      panel.style.marginBottom = '';
-
-      const btn = dd.querySelector('[data-model-dd-btn]');
-      if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      const estimated = 340;
-
-      if (spaceBelow < estimated && spaceAbove > spaceBelow) {
-        panel.style.top = 'auto';
-        panel.style.bottom = '100%';
-        panel.style.marginTop = '0';
-        panel.style.marginBottom = '4px';
-      } else {
-        panel.style.top = '100%';
-        panel.style.bottom = 'auto';
-        panel.style.marginTop = '4px';
-        panel.style.marginBottom = '0';
-      }
-    };
-
-    const setDropdownOpen = (dd, open) => {
-      const btn = dd.querySelector('[data-model-dd-btn]');
-      const panel = dd.querySelector('[data-model-dd-panel]');
-      if (!btn || !panel) return;
-
-      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      panel.hidden = !open;
-      dd.classList.toggle('on', open);
-
-      const ayah = dd.closest('.q-ayah');
-      if (ayah) ayah.style.overflow = open ? 'visible' : '';
-
-      if (open) {
-        const search = panel.querySelector('[data-model-dd-search]');
-        if (search) {
-          search.value = '';
-          filterDropdownOptions(dd, '');
-        }
-        requestAnimationFrame(() => positionPanel(dd));
-      }
-    };
-
-    const closeAllDropdowns = (except) => {
-      wrap.querySelectorAll('.q-model-dd.on').forEach(dd => {
-        if (dd !== except) setDropdownOpen(dd, false);
-      });
-    };
-
-    const handleOptionSelect = (dd, optEl) => {
-      const newModel = optEl.dataset.value || 'openrouter/free';
-      setOpenRouterModel(newModel);
-      setDropdownOpen(dd, false);
-      window.dispatchEvent(new CustomEvent('quran:settings-changed'));
-    };
-
-    const applyDropdownOptions = (models) => {
-      wrap.querySelectorAll('[data-model-dd]').forEach(dd => {
-        renderDropdownOptions(dd, models);
-        const ayahEl = dd.closest('.q-ayah');
-        const v = ayahEl ? Number(ayahEl.dataset.ayah) : null;
-        if (v) syncDropdownValue(dd, v);
-      });
+      btnVal.textContent = displayModel(used || global);
     };
 
     const updateAyahButtons = (v, hasWbw, busy = false) => {
@@ -581,8 +336,7 @@ export const quranReaderView = {
         applyPlainArabic(art, a);
         updateAyahButtons(a.v, false);
       }
-      const dd = art.querySelector('[data-model-dd]');
-      if (dd) syncDropdownValue(dd, a.v);
+      updateModelButton(art);
     };
 
     const applyAllWbw = (wbwData) => {
@@ -593,16 +347,10 @@ export const quranReaderView = {
     };
 
     applyAllWbw(currentWbw);
-    applyDropdownOptions([]);
-
-    (async () => {
-      try {
-        const models = await getFreeModelsForSelect(signal);
-        if (signal && signal.aborted) return;
-        freeModelsList = models || [];
-        applyDropdownOptions(freeModelsList);
-      } catch {}
-    })();
+    ayahs.forEach(a => {
+      const art = list.querySelector('#a' + a.v);
+      updateModelButton(art);
+    });
 
     const verses = wrap.querySelectorAll('.verse');
     const cleanupReveal = initReveal(verses);
@@ -896,25 +644,9 @@ export const quranReaderView = {
 
     /* ── Delegated click on the ayah list ── */
     list.addEventListener('click', async (e) => {
-      const ddBtn = e.target.closest('[data-model-dd-btn]');
-      if (ddBtn) {
-        e.stopPropagation();
-        const dd = ddBtn.closest('[data-model-dd]');
-        const isOpen = dd.classList.contains('on');
-        closeAllDropdowns(dd);
-        setDropdownOpen(dd, !isOpen);
-        return;
-      }
-
-      const ddOpt = e.target.closest('[data-model-dd-opt]');
-      if (ddOpt) {
-        e.stopPropagation();
-        const dd = ddOpt.closest('[data-model-dd]');
-        handleOptionSelect(dd, ddOpt);
-        return;
-      }
-
-      if (e.target.closest('[data-model-dd-panel]')) {
+      const modelBtn = e.target.closest('[data-model-btn]');
+      if (modelBtn) {
+        openAiModelsModal();
         return;
       }
 
@@ -1030,51 +762,12 @@ export const quranReaderView = {
       }
     });
 
-    /* ── Dropdown search input ── */
-    list.addEventListener('input', (e) => {
-      const search = e.target.closest('[data-model-dd-search]');
-      if (!search) return;
-      const dd = search.closest('[data-model-dd]');
-      filterDropdownOptions(dd, search.value);
-    });
-
-    /* ── Close dropdowns on outside click / Esc ── */
-    const onDocClick = (e) => {
-      if (e.target.closest('[data-model-dd]')) return;
-      closeAllDropdowns();
-    };
-    document.addEventListener('click', onDocClick);
-
-    const onDocEsc = (e) => {
-      if (e.key === 'Escape' && wrap.querySelector('.q-model-dd.on')) {
-        e.preventDefault();
-        closeAllDropdowns();
-      }
-    };
-    document.addEventListener('keydown', onDocEsc);
-
-    /* ── Reposition open dropdown on scroll/resize ── */
-    let ddRepositionRaf = null;
-    const onDdReposition = () => {
-      if (ddRepositionRaf) return;
-      ddRepositionRaf = requestAnimationFrame(() => {
-        ddRepositionRaf = null;
-        wrap.querySelectorAll('.q-model-dd.on').forEach(dd => positionPanel(dd));
-      });
-    };
-    window.addEventListener('scroll', onDdReposition, { passive: true });
-
-    const onDdResize = () => {
-      wrap.querySelectorAll('.q-model-dd.on').forEach(dd => positionPanel(dd));
-    };
-    window.addEventListener('resize', onDdResize);
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', onDdResize);
-    }
-
     const onSettingsChanged = () => {
       updateGenBtn();
-      applyDropdownOptions(freeModelsList);
+      ayahs.forEach(a => {
+        const art = list.querySelector('#a' + a.v);
+        updateModelButton(art);
+      });
     };
     window.addEventListener('quran:settings-changed', onSettingsChanged);
 
@@ -1166,20 +859,12 @@ export const quranReaderView = {
       cleanupHot();
       cleanupRail();
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('scroll', onDdReposition);
-      window.removeEventListener('resize', onDdResize);
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener('resize', onDdResize);
-      }
       window.removeEventListener('pagehide', onPageHide);
       window.removeEventListener('quran:settings-changed', onSettingsChanged);
       document.removeEventListener('keydown', onStreamEsc);
-      document.removeEventListener('click', onDocClick);
-      document.removeEventListener('keydown', onDocEsc);
       clearTimeout(toastTimer);
       clearTimeout(fixedTimer);
       clearTimeout(streamAutoCloseTimer);
-      if (ddRepositionRaf) cancelAnimationFrame(ddRepositionRaf);
       flushLastReadWrite(true);
       if (toast.parentNode) toast.parentNode.removeChild(toast);
       if (fixedStatus.parentNode) fixedStatus.parentNode.removeChild(fixedStatus);
