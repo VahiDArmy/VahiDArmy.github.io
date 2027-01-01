@@ -2,45 +2,62 @@
    DeepSeek via URL
    - long-press روی دکمه هوش مصنوعی → باز کردن chat.deepseek.com/?q=...
    - پاسخ به‌صورت URL برمی‌گردد
-   - پارسر آن را از URL می‌خواند و به همان JSON آرایه‌ی glosses تبدیل می‌کند
+   - پارسر آن را از URL می‌خواند و به JSON آرایه‌ی glosses تبدیل می‌کند
 
    Site root: https://vahidarmy.github.io/110/
-   URL format DeepSeek should produce:
-     https://vahidarmy.github.io/110/?wbw=<BASE64URL>#/quran/<surah>/<ayah>
-   (اگر index.html هم اضافه کند — مثلاً /110/index.html?wbw=... — پارسر می‌خواند.)
+
+   Primary (safe) URL format DeepSeek should produce:
+     <https://vahidarmy.github.io/110/?s=59&v=59&g=GLOSS1|GLOSS2|...#/quran/59/59>
+
+   - Each GLOSS is Persian text, spaces replaced by "+"
+   - Tokens separated by "|"
+   - Empty gloss (waqf) => empty between bars "||"
+   - NO base64, NO percent-encoding by the LLM (browser does UTF-8 encode)
+
+   Legacy base64 format is still parsed as fallback, but with fatal UTF-8:
+     ?wbw=<BASE64URL>#/quran/<surah>/<ayah>
    ───────────────────────────────────────────────────────────── */
 
-const PARAM_KEYS = ['wbw', 'answer', 'data', 'd'];
+const PARAM_KEYS_B64 = ['wbw', 'answer', 'data', 'd'];
+const PARAM_KEYS_RAW = ['g', 'ds', 'glosses'];
 const SITE_ORIGIN = 'https://vahidarmy.github.io/110';
 
 /* ── ساخت prompt ── */
 export function buildDeepSeekPrompt({ surah, ayah, arabic, tokens }) {
   const list = Array.isArray(tokens) ? tokens : [];
+  const n = list.length;
+  const example = [
+    `https://${'vahidarmy.github.io/110'}/?s=${surah}&v=${ayah}&g=کلمه۱+کلمه۲|کلمه۳|...|کلمه${n}#/quran/${surah}/${ayah}`
+  ];
+
   return [
     'You are a precise Arabic-to-Persian word-by-word gloss engine for ONE Quranic ayah.',
     '',
     'TASK:',
     '1) Give a short Persian (Farsi) gloss of 1-3 words for every Arabic token.',
-    '2) Return the result ONLY as ONE URL. No markdown, no explanation, no code fence.',
+    '2) Return the result ONLY as ONE clickable URL wrapped in angle brackets <...>. No explanation.',
     '',
     'URL FORMAT (exactly one line):',
-    `${SITE_ORIGIN}/?wbw=<PAYLOAD>#/quran/${surah}/${ayah}`,
+    `<${SITE_ORIGIN}/?s=${surah}&v=${ayah}&g=GLOSS1|GLOSS2|...|GLOSS${n}#/quran/${surah}/${ayah}>`,
     '',
-    '<PAYLOAD> must be base64url (RFC 4648 §5, no "=" padding) of the UTF-8 JSON:',
-    `{"s":${surah},"v":${ayah},"g":["gloss1","gloss2",...]}`,
-    '',
-    'RULES:',
-    '- "g" MUST have exactly the same length and order as TOKENS.',
-    '- Never merge, split, drop, or reorder tokens.',
-    '- For standalone waqf/punctuation marks (ۚ ۖ ۗ ۞ ۛ) output an empty string "".',
-    '- Output ONLY the URL — nothing before it and nothing after it.',
+    'HOW TO BUILD THE g= PART:',
+    '- Write each Persian gloss in plain Persian letters (NOT base64, NOT percent-encoding).',
+    '- Replace every space inside a gloss with a plus sign "+".',
+    '- Separate glosses with a vertical bar "|" (pipe).',
+    '- For standalone waqf/punctuation tokens (ۚ ۖ ۗ ۞ ۛ) leave the slot empty, e.g. `...|کلمه| |کلمه...` → actually just `||` (two pipes with nothing between).',
+    `- There must be exactly ${n} slots separated by ${Math.max(0, n - 1)} pipes.`,
+    '- Do NOT merge, split, drop, or reorder tokens.',
+    '- Do NOT use base64. Do NOT use % encoding. Just plain Persian + "+" + "|".',
     '',
     `SURAH: ${surah}`,
     `AYAH: ${ayah}`,
-    `TOKENS (JSON array, length ${list.length}):`,
+    `TOKENS (JSON array, length ${n}):`,
     JSON.stringify(list),
     '',
-    `ARABIC: ${arabic}`
+    `ARABIC: ${arabic}`,
+    '',
+    'Example shape:',
+    example[0]
   ].join('\n');
 }
 
@@ -60,7 +77,7 @@ export function openDeepSeekForAyah({ surah, ayah, arabic, tokens }) {
   return { url, prompt, win };
 }
 
-/* ── decode payload ── */
+/* ── decode legacy base64 with fatal UTF-8 ── */
 function decodeBase64UrlToJson(raw) {
   const s = String(raw || '').trim();
   if (!s) return null;
@@ -69,7 +86,8 @@ function decodeBase64UrlToJson(raw) {
     const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
     const bin = atob(b64 + pad);
     const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-    const text = new TextDecoder('utf-8').decode(bytes);
+    /* fatal: true → اگر UTF-8 خراب بود throw می‌کند و خرابی بی‌صدا اعمال نمی‌شود */
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     return JSON.parse(text);
   } catch {
     return null;
@@ -80,12 +98,10 @@ function decodePayload(raw) {
   const s = String(raw || '').trim();
   if (!s) return null;
 
-  /* JSON مستقیم */
   if (s.startsWith('{') || s.startsWith('[')) {
     try { return JSON.parse(s); } catch {}
   }
 
-  /* JSON با percent-encoding */
   try {
     const dec = decodeURIComponent(s);
     if (dec.startsWith('{') || dec.startsWith('[')) {
@@ -93,11 +109,27 @@ function decodePayload(raw) {
     }
   } catch {}
 
-  /* base64url */
-  const fromB64 = decodeBase64UrlToJson(s);
-  if (fromB64) return fromB64;
+  return decodeBase64UrlToJson(s);
+}
 
-  return null;
+/* ── parse raw g=... format ── */
+function parseRawGlosses(raw) {
+  if (typeof raw !== 'string') return null;
+  if (!raw.trim()) return null;
+
+  /* split by | */
+  let parts = raw.split('|');
+
+  /* اگر + هنوز decode نشده بود (مثلاً URLSearchParams استفاده نشده) */
+  parts = parts.map(x => String(x || '').replace(/\+/g, ' ').trim());
+
+  /* اگر کاربر به‌جای + از _ استفاده کرده بود (احتیاط) */
+  /* توجه: فقط اگر هیچ + یا فاصله‌ای در رشته نبود، _ را فاصله کنیم */
+  if (!raw.includes('+') && raw.includes('_')) {
+    parts = parts.map(x => x.replace(/_/g, ' ').trim());
+  }
+
+  return parts;
 }
 
 /* ── normalize ── */
@@ -107,7 +139,7 @@ function parseHashTarget() {
   return { surah: Number(m[1]), ayah: Number(m[2]) };
 }
 
-function normalizeAnswer(obj) {
+function normalizeFromObject(obj) {
   if (Array.isArray(obj)) {
     const h = parseHashTarget();
     if (!h) return null;
@@ -137,40 +169,79 @@ function normalizeAnswer(obj) {
   };
 }
 
+function normalizeFromRawGlosses(glosses, sRaw, vRaw) {
+  if (!Array.isArray(glosses) || !glosses.length) return null;
+
+  let surah = Number(sRaw);
+  let ayah = Number(vRaw);
+
+  const h = parseHashTarget();
+  if ((!Number.isFinite(surah) || surah <= 0) && h) surah = h.surah;
+  if ((!Number.isFinite(ayah) || ayah <= 0) && h) ayah = h.ayah;
+
+  if (!Number.isFinite(ayah) || ayah <= 0) return null;
+
+  return {
+    surah: Number.isFinite(surah) && surah > 0 ? surah : null,
+    ayah,
+    glosses: glosses.map(x => String(x == null ? '' : x).trim())
+  };
+}
+
 /* ── خواندن پاسخ از URL فعلی ── */
 export function getPendingExternalAnswer() {
-  /* 1) query اصلی: ?wbw=... */
+  /* 1) پارامترهای اصلی location.search */
   try {
     const usp = new URLSearchParams(location.search);
-    for (const key of PARAM_KEYS) {
+
+    /* 1a) فرمت امن جدید: g / ds / glosses */
+    for (const key of PARAM_KEYS_RAW) {
+      if (usp.has(key)) {
+        const glosses = parseRawGlosses(usp.get(key));
+        const ans = normalizeFromRawGlosses(glosses, usp.get('s'), usp.get('v'));
+        if (ans) return ans;
+      }
+    }
+
+    /* 1b) فرمت قدیمی base64 / JSON */
+    for (const key of PARAM_KEYS_B64) {
       if (!usp.has(key)) continue;
       const parsed = decodePayload(usp.get(key));
-      const ans = normalizeAnswer(parsed);
+      const ans = normalizeFromObject(parsed);
       if (ans) return ans;
     }
   } catch {}
 
-  /* 2) query داخل hash: #/quran/100/5?wbw=... */
+  /* 2) query داخل hash: #/quran/100/5?g=... */
   const h = String(location.hash || '');
   const qi = h.indexOf('?');
   if (qi !== -1) {
     try {
       const hq = new URLSearchParams(h.slice(qi + 1));
-      for (const key of PARAM_KEYS) {
+
+      for (const key of PARAM_KEYS_RAW) {
+        if (hq.has(key)) {
+          const glosses = parseRawGlosses(hq.get(key));
+          const ans = normalizeFromRawGlosses(glosses, hq.get('s'), hq.get('v'));
+          if (ans) return ans;
+        }
+      }
+
+      for (const key of PARAM_KEYS_B64) {
         if (!hq.has(key)) continue;
         const parsed = decodePayload(hq.get(key));
-        const ans = normalizeAnswer(parsed);
+        const ans = normalizeFromObject(parsed);
         if (ans) return ans;
       }
     } catch {}
   }
 
-  /* 3) مسیر fallback: /110/<base64> یا /100/<base64> (اگر 404.html redirect داشته باشید) */
+  /* 3) مسیر fallback: /110/<base64> یا /100/<base64> */
   try {
     const pm = String(location.pathname || '').match(/\/(110|100)\/([^/]+)\/?$/);
     if (pm) {
       const parsed = decodePayload(decodeURIComponent(pm[2]));
-      const ans = normalizeAnswer(parsed);
+      const ans = normalizeFromObject(parsed);
       if (ans) return ans;
     }
   } catch {}
@@ -184,7 +255,7 @@ export function clearExternalAnswerFromUrl() {
     const url = new URL(location.href);
     let changed = false;
 
-    for (const key of PARAM_KEYS) {
+    for (const key of [...PARAM_KEYS_RAW, ...PARAM_KEYS_B64, 's', 'v']) {
       if (url.searchParams.has(key)) {
         url.searchParams.delete(key);
         changed = true;
@@ -196,7 +267,7 @@ export function clearExternalAnswerFromUrl() {
     if (qi !== -1) {
       const base = hash.slice(0, qi);
       const hq = new URLSearchParams(hash.slice(qi + 1));
-      for (const key of PARAM_KEYS) hq.delete(key);
+      for (const key of [...PARAM_KEYS_RAW, ...PARAM_KEYS_B64, 's', 'v']) hq.delete(key);
       const rest = hq.toString();
       hash = rest ? `${base}?${rest}` : base;
       changed = true;
@@ -204,7 +275,6 @@ export function clearExternalAnswerFromUrl() {
 
     if (!changed) return;
 
-    /* pathname را دست‌نخورده نگه می‌داریم (شامل /110/ یا /110/index.html) */
     const clean = url.pathname + (url.search || '') + hash;
     history.replaceState(null, '', clean);
   } catch {}
