@@ -17,50 +17,6 @@ const LS_CUSTOM_MODELS = 'quran_custom_models_v1';
 
 const DEFAULT_OR_MODEL = 'openrouter/free';
 
-/* Retired (پولی/حذف‌شده) */
-const RETIRED_MODELS = [
-  'google/gemini-2.0-flash-001',
-  'meta-llama/llama-3.3-70b-instruct:free'
-];
-
-/* مدل‌های رایگانی که برای «معنای کلمه‌به‌کلمه فارسی/عربی» بی‌خود بودند و غیرفعال می‌شوند */
-const DISABLED_FREE_MODELS = [
-  'meta-llama/llama-3.1-8b-instruct:free',
-  'meta-llama/llama-3.1-405b-instruct:free',
-  'meta-llama/llama-3.2-1b-instruct:free',
-  'meta-llama/llama-3.2-3b-instruct:free',
-  'meta-llama/llama-3.2-11b-vision-instruct:free',
-  'mistralai/mistral-7b-instruct:free',
-  'mistralai/mistral-nemo:free',
-  'microsoft/phi-3-mini-128k-instruct:free',
-  'microsoft/phi-3-medium-128k-instruct:free',
-  'google/gemma-2-9b-it:free',
-  'qwen/qwen-2-7b-instruct:free',
-  'thudm/glm-4-9b:free',
-  'moonshotai/kimi-vl-a3b-thinking:free',
-  'tencent/hunyuan-a13b-instruct:free',
-  'sao10k/l3-euryale-70b:free',
-  'sao10k/l3-lunaris-8b:free',
-  'openchat/openchat-7b:free',
-  'gryphe/mythomax-l2-13b:free',
-  'undi95/toppy-m-7b:free',
-  'huggingfaceh4/zephyr-7b-beta:free'
-];
-
-/* مدل‌های رایگانِ پیشنهادی به ترتیب اولویت (برای عربی→فارسی بهترین‌ها اول) */
-export const RECOMMENDED_FREE_MODELS = [
-  'qwen/qwen-2.5-72b-instruct:free',
-  'qwen/qwen-2.5-32b-instruct:free',
-  'qwen/qwen-2.5-14b-instruct:free',
-  'deepseek/deepseek-chat:free',
-  'deepseek/deepseek-r1:free',
-  'google/gemini-2.0-flash-exp:free',
-  'google/gemma-3-27b-it:free',
-  'google/gemma-3-12b-it:free',
-  'meta-llama/llama-4-maverick:free',
-  'meta-llama/llama-4-scout:free'
-];
-
 export const SURAHS = [
   {number:1,name_fa:"فاتحه",name_ar:"سُوْرَةُ الْفَاتِحَةِ",name_en:"The Opening",revelation:"مکی",ayah_count:7},
   {number:2,name_fa:"بقره",name_ar:"سُوْرَةُ البَقَرَةِ",name_en:"The Cow",revelation:"مدنی",ayah_count:286},
@@ -204,7 +160,7 @@ export function setOpenRouterKey(k) {
 export function getOpenRouterModel() {
   try {
     const m = localStorage.getItem(LS_OR_MODEL);
-    if (m && m.trim() && !RETIRED_MODELS.includes(m.trim()) && !DISABLED_FREE_MODELS.includes(m.trim())) return m.trim();
+    if (m && m.trim()) return m.trim();
   } catch {}
   return DEFAULT_OR_MODEL;
 }
@@ -228,7 +184,7 @@ export function setFontScale(v) {
   return clamped;
 }
 
-/* ── Failed models management ── */
+/* ── Failed / deactivated models management ── */
 export function getFailedModels() {
   try {
     const arr = JSON.parse(localStorage.getItem(LS_FAILED_MODELS) || '[]');
@@ -285,10 +241,7 @@ export async function loadModelsConfigFromGitHub() {
     const d = await res.json();
     if (!d || typeof d !== 'object') return null;
     if (typeof d.model === 'string' && d.model.trim()) {
-      const m = d.model.trim();
-      if (!RETIRED_MODELS.includes(m) && !DISABLED_FREE_MODELS.includes(m)) {
-        setOpenRouterModel(m);
-      }
+      setOpenRouterModel(d.model.trim());
     }
     if (Array.isArray(d.failed)) setFailedModels(d.failed);
     if (Array.isArray(d.custom)) setCustomModels(d.custom);
@@ -303,7 +256,6 @@ export async function saveModelsConfigToGitHub(cfg) {
   const failed = (cfg && Array.isArray(cfg.failed)) ? cfg.failed : Array.from(getFailedModels());
   const custom = (cfg && Array.isArray(cfg.custom)) ? cfg.custom : getCustomModels();
 
-  /* Always update local */
   setOpenRouterModel(model);
   setFailedModels(failed);
   setCustomModels(custom);
@@ -444,7 +396,7 @@ export async function fetchWbw(n, surahData, signal) {
   return null;
 }
 
-/* ── Free models fetching & selection ── */
+/* ── Free models fetching (no hardcoded filtering, no hardcoded priority) ── */
 let freeModelsMetaCache = null;
 
 async function fetchFreeModelsMeta(signal) {
@@ -453,8 +405,6 @@ async function fetchFreeModelsMeta(signal) {
     const res = await fetch('https://openrouter.ai/api/v1/models', { signal });
     if (!res.ok) return null;
     const json = await res.json();
-    const retiredSet = new Set(RETIRED_MODELS);
-    const disabledSet = new Set(DISABLED_FREE_MODELS);
 
     const list = (json.data || []).filter(m => {
       const p = m.pricing || {};
@@ -462,7 +412,6 @@ async function fetchFreeModelsMeta(signal) {
                      (String(p.completion) === '0' || p.completion === 0);
       if (!isFree) return false;
       if (!m.id || m.id.startsWith('openrouter/')) return false;
-      if (retiredSet.has(m.id) || disabledSet.has(m.id)) return false;
       const arch = m.architecture || {};
       const modality = String(arch.modality || '');
       if (modality && !modality.includes('->text')) return false;
@@ -479,25 +428,17 @@ async function fetchFreeModelsMeta(signal) {
       };
     });
 
-    const priority = (id) => {
-      const i = RECOMMENDED_FREE_MODELS.indexOf(id);
-      return i === -1 ? 999 : i;
-    };
-    list.sort((a, b) => {
-      const pa = priority(a.id), pb = priority(b.id);
-      if (pa !== pb) return pa - pb;
-      return a.id.localeCompare(b.id);
-    });
+    list.sort((a, b) => a.id.localeCompare(b.id));
 
     if (list.length) freeModelsMetaCache = list;
-    return freeModelsMetaCache;
+    return list;
   } catch (e) {
     if (e && e.name === 'AbortError') throw e;
     return null;
   }
 }
 
-/* خروجی برای انتخاب‌گر مدل */
+/* Legacy helper — never throws */
 export async function getFreeModelsForSelect(signal) {
   try {
     const list = await fetchFreeModelsMeta(signal);
@@ -506,6 +447,17 @@ export async function getFreeModelsForSelect(signal) {
   } catch {
     return [];
   }
+}
+
+/* Detailed list for modal — throws on network failure */
+export async function getFreeModelsDetailed(signal) {
+  const list = await fetchFreeModelsMeta(signal);
+  if (list === null) throw new Error('دریافت لیست مدل‌ها از OpenRouter ناموفق بود');
+  return list.map(m => ({ ...m }));
+}
+
+export function clearFreeModelsCache() {
+  freeModelsMetaCache = null;
 }
 
 async function pickModel(signal) {
