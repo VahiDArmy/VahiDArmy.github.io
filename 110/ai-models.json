@@ -1,10 +1,11 @@
 {
-  "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+  "model": "particle-ai/particle-1:free",
   "failed": [
     "~recursive/flint-latest:free",
     "google/lyria-3-clip-preview",
     "google/lyria-3-pro-preview",
-    "google/lyria-4"
+    "google/lyria-4",
+    "liquid/lfm-3-1.7b:free"
   ],
   "custom": []
 }
