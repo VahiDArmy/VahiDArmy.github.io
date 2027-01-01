@@ -1,5 +1,10 @@
 {
-  "model": "~recursive/flint-latest:free",
-  "failed": [],
+  "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+  "failed": [
+    "~recursive/flint-latest:free",
+    "google/lyria-3-clip-preview",
+    "google/lyria-3-pro-preview",
+    "google/lyria-4"
+  ],
   "custom": []
 }
