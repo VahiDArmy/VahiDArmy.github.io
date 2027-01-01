@@ -8,8 +8,9 @@ import {
   saveLocalWbw,
   saveWbwToGitHub,
   tokenizeArabic,
-  getOpenRouterKey,
-  getOpenRouterModel,
+  hasAIKey,
+  getAIKeyMissingMessage,
+  getActiveModelId,
   getToken,
   getLocalLastRead,
   syncLastReadOnLoad,
@@ -188,7 +189,6 @@ export const quranReaderView = {
     document.title = `سوره ${meta.name_fa}`;
     const initialScale = getFontScale();
 
-    /* استایل کوچک برای long-press */
     if (!document.getElementById('ds-lp-style')) {
       const st = document.createElement('style');
       st.id = 'ds-lp-style';
@@ -320,7 +320,7 @@ export const quranReaderView = {
       const btnVal = art.querySelector('[data-model-btn-val]');
       if (!btnVal) return;
       const used = currentWbw && currentWbw.meta ? currentWbw.meta[String(v)] : null;
-      const global = getOpenRouterModel();
+      const global = getActiveModelId();
       btnVal.textContent = displayModel(used || global);
     };
 
@@ -475,7 +475,7 @@ export const quranReaderView = {
     let currentStreamModel = '';
     const openStreamModal = (ayahNum) => {
       clearTimeout(streamAutoCloseTimer);
-      currentStreamModel = getOpenRouterModel();
+      currentStreamModel = getActiveModelId();
       sMeta.textContent = `سوره ${meta.name_fa} (${meta.name_ar}) · آیه ${toArabicDigits(ayahNum)} · مدل: ${currentStreamModel}`;
       sReasoning.textContent = '';
       sContent.textContent = '';
@@ -601,8 +601,8 @@ export const quranReaderView = {
 
     genBtn.addEventListener('click', async () => {
       if (generating || currentAyahTask) return;
-      if (!getOpenRouterKey()) {
-        showFixedStatus('برای تولید معانی، ابتدا از منوی «تنظیمات» بالا کلید OpenRouter را وارد کنید', true);
+      if (!hasAIKey()) {
+        showFixedStatus(getAIKeyMissingMessage(), true);
         return;
       }
 
@@ -822,8 +822,8 @@ export const quranReaderView = {
         const hasWbw = Array.isArray(currentWbw.ayahs[String(v)]) &&
           currentWbw.ayahs[String(v)].length === tokenizeArabic(a.ar).length;
 
-        if (!getOpenRouterKey()) {
-          showFixedStatus('برای تولید معانی، ابتدا از منوی «تنظیمات» بالا کلید OpenRouter را وارد کنید', true);
+        if (!hasAIKey()) {
+          showFixedStatus(getAIKeyMissingMessage(), true);
           return;
         }
 

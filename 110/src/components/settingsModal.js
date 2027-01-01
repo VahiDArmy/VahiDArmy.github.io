@@ -5,6 +5,12 @@ import {
   setOpenRouterKey,
   getOpenRouterModel,
   setOpenRouterModel,
+  getGeminiKey,
+  setGeminiKey,
+  getGeminiModel,
+  setGeminiModel,
+  getAIProvider,
+  setAIProvider,
   getFontScale,
   setFontScale
 } from '../data/quran.js';
@@ -35,6 +41,15 @@ function buildModal() {
       </div>
 
       <div class="q-field">
+        <label>سرویس‌دهنده هوش مصنوعی</label>
+        <div class="q-provider-seg" data-provider-seg>
+          <button type="button" data-provider="openrouter">OpenRouter</button>
+          <button type="button" data-provider="gemini">Google Gemini</button>
+        </div>
+        <div class="q-hint">مشخص می‌کند هنگام تولید معانی کدام سرویس استفاده شود. لیست مدل‌های هر سرویس از پنجره «مدیریت مدل‌ها» کنار هر آیه قابل دریافت است.</div>
+      </div>
+
+      <div class="q-field">
         <label for="setOrKey">کلید OpenRouter API</label>
         <input id="setOrKey" type="password" placeholder="sk-or-..." autocomplete="off" />
         <div class="q-hint">برای تولید معانی کلمه‌به‌کلمه (آیه‌به‌آیه) استفاده می‌شود.</div>
@@ -47,6 +62,21 @@ function buildModal() {
         <label for="setOrModel">مدل OpenRouter</label>
         <input id="setOrModel" type="text" dir="ltr" placeholder="openrouter/free" autocomplete="off" />
         <div class="q-hint">پیشنهاد برای پلن رایگان: <span dir="ltr">openrouter/free</span> (به‌صورت خودکار از مدل‌های رایگان موجود انتخاب می‌کند).</div>
+      </div>
+
+      <div class="q-field">
+        <label for="setGeminiKey">کلید Google Gemini API</label>
+        <input id="setGeminiKey" type="password" placeholder="AIza..." autocomplete="off" />
+        <div class="q-hint">از <span dir="ltr">aistudio.google.com</span> دریافت کنید. برای تولید معانی مستقیماً از سرویس Google (بدون واسطه OpenRouter).</div>
+        <div class="q-field-row">
+          <button type="button" class="tok-btn" data-clear-gemini>حذف کلید Gemini</button>
+        </div>
+      </div>
+
+      <div class="q-field">
+        <label for="setGeminiModel">مدل Google Gemini</label>
+        <input id="setGeminiModel" type="text" dir="ltr" placeholder="gemini-2.5-flash" autocomplete="off" />
+        <div class="q-hint">مثلاً <span dir="ltr">gemini-2.5-flash</span> یا <span dir="ltr">gemini-2.0-flash</span>. لیست کامل مدل‌های موجود از پنجره «مدیریت مدل‌ها» → تب Google Gemini قابل دریافت است.</div>
       </div>
 
       <div class="q-field">
@@ -68,15 +98,26 @@ function buildModal() {
   return backdrop;
 }
 
+function syncProviderButtons() {
+  if (!modalEl) return;
+  const current = getAIProvider();
+  modalEl.querySelectorAll('[data-provider]').forEach(b => {
+    b.classList.toggle('on', b.dataset.provider === current);
+  });
+}
+
 function populate() {
   if (!modalEl) return;
   const ghIn = modalEl.querySelector('#setGhToken');
   const orIn = modalEl.querySelector('#setOrKey');
   const modelIn = modalEl.querySelector('#setOrModel');
+  const gemIn = modalEl.querySelector('#setGeminiKey');
+  const gemModelIn = modalEl.querySelector('#setGeminiModel');
   const scaleVal = modalEl.querySelector('[data-scale-val]');
 
   const hasGh = !!getToken();
   const hasOr = !!getOpenRouterKey();
+  const hasGem = !!getGeminiKey();
 
   ghIn.value = '';
   ghIn.placeholder = hasGh ? 'ذخیره شده — برای تغییر مقدار جدید وارد کنید' : 'github_pat_...';
@@ -84,8 +125,14 @@ function populate() {
   orIn.value = '';
   orIn.placeholder = hasOr ? 'ذخیره شده — برای تغییر مقدار جدید وارد کنید' : 'sk-or-...';
 
+  gemIn.value = '';
+  gemIn.placeholder = hasGem ? 'ذخیره شده — برای تغییر مقدار جدید وارد کنید' : 'AIza...';
+
   modelIn.value = getOpenRouterModel();
+  gemModelIn.value = getGeminiModel();
   scaleVal.textContent = Math.round(getFontScale() * 100) + '%';
+
+  syncProviderButtons();
 }
 
 export function openSettingsModal() {
@@ -117,6 +164,14 @@ export function initSettingsModal() {
       return;
     }
 
+    const provBtn = e.target.closest('[data-provider]');
+    if (provBtn) {
+      modalEl.querySelectorAll('[data-provider]').forEach(b => {
+        b.classList.toggle('on', b === provBtn);
+      });
+      return;
+    }
+
     if (e.target.closest('[data-clear-gh]')) {
       setToken('');
       populate();
@@ -126,6 +181,13 @@ export function initSettingsModal() {
 
     if (e.target.closest('[data-clear-or]')) {
       setOpenRouterKey('');
+      populate();
+      window.dispatchEvent(new CustomEvent('quran:settings-changed'));
+      return;
+    }
+
+    if (e.target.closest('[data-clear-gemini]')) {
+      setGeminiKey('');
       populate();
       window.dispatchEvent(new CustomEvent('quran:settings-changed'));
       return;
@@ -155,10 +217,18 @@ export function initSettingsModal() {
       const ghIn = modalEl.querySelector('#setGhToken');
       const orIn = modalEl.querySelector('#setOrKey');
       const modelIn = modalEl.querySelector('#setOrModel');
+      const gemIn = modalEl.querySelector('#setGeminiKey');
+      const gemModelIn = modalEl.querySelector('#setGeminiModel');
+      const chosenProvider = (modalEl.querySelector('[data-provider].on') || {}).dataset
+        ? modalEl.querySelector('[data-provider].on').dataset.provider
+        : 'openrouter';
 
       if (ghIn.value && ghIn.value.trim()) setToken(ghIn.value.trim());
       if (orIn.value && orIn.value.trim()) setOpenRouterKey(orIn.value.trim());
       if (modelIn.value && modelIn.value.trim()) setOpenRouterModel(modelIn.value.trim());
+      if (gemIn.value && gemIn.value.trim()) setGeminiKey(gemIn.value.trim());
+      if (gemModelIn.value && gemModelIn.value.trim()) setGeminiModel(gemModelIn.value.trim());
+      setAIProvider(chosenProvider);
 
       closeSettingsModal();
       window.dispatchEvent(new CustomEvent('quran:settings-changed'));

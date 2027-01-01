@@ -15,7 +15,14 @@ const LS_OR_MODEL = 'or_model_110';
 const LS_FAILED_MODELS = 'quran_failed_models_v1';
 const LS_CUSTOM_MODELS = 'quran_custom_models_v1';
 
+const LS_GEMINI_KEY = 'gemini_key_110';
+const LS_GEMINI_MODEL = 'gemini_model_110';
+const LS_GEMINI_FAILED = 'gemini_failed_models_v1';
+const LS_AI_PROVIDER = 'ai_provider_110';
+
 const DEFAULT_OR_MODEL = 'openrouter/free';
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 export const SURAHS = [
   {number:1,name_fa:"فاتحه",name_ar:"سُوْرَةُ الْفَاتِحَةِ",name_en:"The Opening",revelation:"مکی",ayah_count:7},
@@ -171,6 +178,63 @@ export function setOpenRouterModel(m) {
   } catch {}
 }
 
+/* ── Google Gemini direct API ── */
+export function getGeminiKey() {
+  try { return localStorage.getItem(LS_GEMINI_KEY) || ''; } catch { return ''; }
+}
+export function setGeminiKey(k) {
+  try {
+    if (k && k.trim()) localStorage.setItem(LS_GEMINI_KEY, k.trim());
+    else localStorage.removeItem(LS_GEMINI_KEY);
+  } catch {}
+}
+
+export function getGeminiModel() {
+  try {
+    const m = localStorage.getItem(LS_GEMINI_MODEL);
+    if (m && m.trim()) return m.trim();
+  } catch {}
+  return DEFAULT_GEMINI_MODEL;
+}
+export function setGeminiModel(m) {
+  try {
+    if (m && m.trim()) localStorage.setItem(LS_GEMINI_MODEL, m.trim());
+    else localStorage.removeItem(LS_GEMINI_MODEL);
+  } catch {}
+}
+
+export function getAIProvider() {
+  try {
+    const p = localStorage.getItem(LS_AI_PROVIDER);
+    if (p === 'gemini' || p === 'openrouter') return p;
+  } catch {}
+  return 'openrouter';
+}
+export function setAIProvider(p) {
+  try {
+    if (p === 'gemini' || p === 'openrouter') localStorage.setItem(LS_AI_PROVIDER, p);
+    else localStorage.removeItem(LS_AI_PROVIDER);
+  } catch {}
+}
+
+function getActiveAIKey() {
+  return getAIProvider() === 'gemini' ? getGeminiKey() : getOpenRouterKey();
+}
+
+export function hasAIKey() {
+  return !!getActiveAIKey();
+}
+
+export function getAIKeyMissingMessage() {
+  return getAIProvider() === 'gemini'
+    ? 'برای تولید معانی، ابتدا از «تنظیمات» کلید Google Gemini را وارد کنید'
+    : 'برای تولید معانی، ابتدا از «تنظیمات» کلید OpenRouter را وارد کنید';
+}
+
+export function getActiveModelId() {
+  return getAIProvider() === 'gemini' ? getGeminiModel() : getOpenRouterModel();
+}
+
 export function getFontScale() {
   try {
     const v = parseFloat(localStorage.getItem(LS_SCALE));
@@ -184,7 +248,7 @@ export function setFontScale(v) {
   return clamped;
 }
 
-/* ── Failed / deactivated models management ── */
+/* ── Failed / deactivated models (OpenRouter) ── */
 export function getFailedModels() {
   try {
     const arr = JSON.parse(localStorage.getItem(LS_FAILED_MODELS) || '[]');
@@ -204,10 +268,17 @@ export function setFailedModels(arrOrSet) {
   } catch {}
 }
 export function addFailedModel(m) {
-  if (!m || m === 'openrouter/free' || m === 'openrouter/auto') return;
+  const id = String(m || '').trim();
+  if (!id || id === 'openrouter/free' || id === 'openrouter/auto') return;
+  if (getAIProvider() === 'gemini') {
+    if (id.includes('/')) return;
+    addGeminiFailedModel(id);
+    return;
+  }
+  if (!id.includes('/')) return;
   try {
     const s = getFailedModels();
-    s.add(m);
+    s.add(id);
     localStorage.setItem(LS_FAILED_MODELS, JSON.stringify(Array.from(s)));
   } catch {}
 }
@@ -215,7 +286,39 @@ export function clearFailedModels() {
   try { localStorage.removeItem(LS_FAILED_MODELS); } catch {}
 }
 
-/* ── Custom models management ── */
+/* ── Failed / deactivated models (Gemini) ── */
+export function getGeminiFailedModels() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(LS_GEMINI_FAILED) || '[]');
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+export function setGeminiFailedModels(arrOrSet) {
+  try {
+    let arr = [];
+    if (arrOrSet instanceof Set) arr = Array.from(arrOrSet);
+    else if (Array.isArray(arrOrSet)) arr = arrOrSet;
+    arr = arr.filter(x => typeof x === 'string' && x.trim());
+    if (arr.length) localStorage.setItem(LS_GEMINI_FAILED, JSON.stringify(arr));
+    else localStorage.removeItem(LS_GEMINI_FAILED);
+  } catch {}
+}
+export function addGeminiFailedModel(m) {
+  const id = String(m || '').trim();
+  if (!id) return;
+  try {
+    const s = getGeminiFailedModels();
+    s.add(id);
+    localStorage.setItem(LS_GEMINI_FAILED, JSON.stringify(Array.from(s)));
+  } catch {}
+}
+export function clearGeminiFailedModels() {
+  try { localStorage.removeItem(LS_GEMINI_FAILED); } catch {}
+}
+
+/* ── Custom models management (OpenRouter) ── */
 export function getCustomModels() {
   try {
     const arr = JSON.parse(localStorage.getItem(LS_CUSTOM_MODELS) || '[]');
@@ -240,11 +343,12 @@ export async function loadModelsConfigFromGitHub() {
     if (!res.ok) return null;
     const d = await res.json();
     if (!d || typeof d !== 'object') return null;
-    if (typeof d.model === 'string' && d.model.trim()) {
-      setOpenRouterModel(d.model.trim());
-    }
+    if (typeof d.model === 'string' && d.model.trim()) setOpenRouterModel(d.model.trim());
     if (Array.isArray(d.failed)) setFailedModels(d.failed);
     if (Array.isArray(d.custom)) setCustomModels(d.custom);
+    if (typeof d.geminiModel === 'string' && d.geminiModel.trim()) setGeminiModel(d.geminiModel.trim());
+    if (Array.isArray(d.geminiFailed)) setGeminiFailedModels(d.geminiFailed);
+    if (d.provider === 'gemini' || d.provider === 'openrouter') setAIProvider(d.provider);
     return d;
   } catch {
     return null;
@@ -255,10 +359,16 @@ export async function saveModelsConfigToGitHub(cfg) {
   const model = (cfg && cfg.model) ? String(cfg.model).trim() : getOpenRouterModel();
   const failed = (cfg && Array.isArray(cfg.failed)) ? cfg.failed : Array.from(getFailedModels());
   const custom = (cfg && Array.isArray(cfg.custom)) ? cfg.custom : getCustomModels();
+  const geminiModel = (cfg && cfg.geminiModel) ? String(cfg.geminiModel).trim() : getGeminiModel();
+  const geminiFailed = (cfg && Array.isArray(cfg.geminiFailed)) ? cfg.geminiFailed : Array.from(getGeminiFailedModels());
+  const provider = (cfg && (cfg.provider === 'gemini' || cfg.provider === 'openrouter')) ? cfg.provider : getAIProvider();
 
   setOpenRouterModel(model);
   setFailedModels(failed);
   setCustomModels(custom);
+  setGeminiModel(geminiModel);
+  setGeminiFailedModels(geminiFailed);
+  setAIProvider(provider);
 
   const token = getToken();
   if (!token) return false;
@@ -266,8 +376,8 @@ export async function saveModelsConfigToGitHub(cfg) {
   const shaKey = 'gh_ai_models_sha_110';
   return putRepoFile(
     MODELS_CONFIG_PATH,
-    { model, failed, custom },
-    `ai-models: ${model}`,
+    { model, failed, custom, geminiModel, geminiFailed, provider },
+    `ai-models: ${provider} — ${provider === 'gemini' ? geminiModel : model}`,
     shaKey
   );
 }
@@ -396,7 +506,7 @@ export async function fetchWbw(n, surahData, signal) {
   return null;
 }
 
-/* ── Free models fetching (no hardcoded filtering, no hardcoded priority) ── */
+/* ── Free models fetching (OpenRouter) ── */
 let freeModelsMetaCache = null;
 
 async function fetchFreeModelsMeta(signal) {
@@ -438,7 +548,6 @@ async function fetchFreeModelsMeta(signal) {
   }
 }
 
-/* Legacy helper — never throws */
 export async function getFreeModelsForSelect(signal) {
   try {
     const list = await fetchFreeModelsMeta(signal);
@@ -449,7 +558,6 @@ export async function getFreeModelsForSelect(signal) {
   }
 }
 
-/* Detailed list for modal — throws on network failure */
 export async function getFreeModelsDetailed(signal) {
   const list = await fetchFreeModelsMeta(signal);
   if (list === null) throw new Error('دریافت لیست مدل‌ها از OpenRouter ناموفق بود');
@@ -460,7 +568,81 @@ export function clearFreeModelsCache() {
   freeModelsMetaCache = null;
 }
 
+/* ── Gemini models list ── */
+let geminiModelsCache = null;
+
+export function clearGeminiModelsCache() {
+  geminiModelsCache = null;
+}
+
+export async function getGeminiModelsDetailed({ force = false, signal } = {}) {
+  const key = getGeminiKey();
+  if (!key) throw new Error('کلید Google Gemini در تنظیمات وارد نشده است');
+
+  if (!force && geminiModelsCache && geminiModelsCache.length) {
+    return geminiModelsCache.map(m => ({ ...m }));
+  }
+
+  const url = `${GEMINI_BASE}/models?pageSize=1000&key=${encodeURIComponent(key)}`;
+  let res;
+  try {
+    res = await fetch(url, { signal });
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    throw new Error('خطای شبکه/CORS در اتصال به Google Gemini: ' + (e && e.message ? e.message : String(e)));
+  }
+
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    let detail = txt.slice(0, 260);
+    try {
+      const j = JSON.parse(txt);
+      if (j && j.error && j.error.message) detail = j.error.message;
+    } catch {}
+    throw new Error(`Gemini HTTP ${res.status}: ${detail || res.statusText || 'بدون توضیح'}`);
+  }
+
+  const json = await res.json();
+  const list = (json.models || [])
+    .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+    .map(m => {
+      const id = String(m.name || '').replace(/^models\//, '');
+      return {
+        id,
+        name: m.displayName || id,
+        description: m.description || '',
+        inputTokenLimit: Number(m.inputTokenLimit) || 0,
+        outputTokenLimit: Number(m.outputTokenLimit) || 0,
+        thinking: !!m.thinking
+      };
+    })
+    .filter(m => m.id && !/embedding|aqa|tts|imagen|veo|audio|live/i.test(m.id))
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  if (list.length) geminiModelsCache = list;
+  return list.map(m => ({ ...m }));
+}
+
 async function pickModel(signal) {
+  if (getAIProvider() === 'gemini') {
+    const failed = getGeminiFailedModels();
+    const configured = (getGeminiModel() || DEFAULT_GEMINI_MODEL).trim();
+    if (configured && !failed.has(configured)) return configured;
+
+    try {
+      const list = await getGeminiModelsDetailed({ signal });
+      let avail = list.filter(m => !failed.has(m.id));
+      if (!avail.length) {
+        clearGeminiFailedModels();
+        avail = list;
+      }
+      if (avail.length) return avail[0].id;
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+    }
+    return configured || DEFAULT_GEMINI_MODEL;
+  }
+
   const failed = getFailedModels();
   const configured = (getOpenRouterModel() || DEFAULT_OR_MODEL).trim();
 
@@ -703,7 +885,195 @@ async function parseSseStream(res, onStream) {
   return { reasoning, content, finishReason, streamError, actualModel };
 }
 
+/* ── Google Gemini single call ── */
+async function callGeminiOnce(ayahNumber, tokens, model, apiKey, signal, onStream) {
+  const systemPrompt = [
+    'You are a precise Arabic-to-Persian word-by-word gloss engine for a SINGLE Quranic ayah.',
+    'You receive a JSON array of Arabic tokens.',
+    'Return ONLY a valid JSON array of Persian word glosses (1-3 words each) with the EXACT same length and order as the input tokens.',
+    'Never merge, split, drop, or reorder tokens.',
+    'For standalone waqf/punctuation symbols (ۚ ۖ ۗ ۞ ۛ) return an empty string "".',
+    'Output the JSON array directly without extra explanation.'
+  ].join(' ');
+
+  const userText = JSON.stringify(tokens);
+
+  const buildBody = (withSchema) => {
+    const gen = { temperature: 0.1 };
+    if (withSchema) {
+      gen.responseMimeType = 'application/json';
+      gen.responseSchema = { type: 'ARRAY', items: { type: 'STRING' } };
+    }
+    return {
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: 'user', parts: [{ text: userText }] }],
+      generationConfig: gen
+    };
+  };
+
+  let withSchema = true;
+  let res = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const url = `${GEMINI_BASE}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildBody(withSchema)),
+        signal
+      });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+      throw new Error('خطای شبکه/CORS در اتصال به Google Gemini: ' + (e && e.message ? e.message : String(e)));
+    }
+
+    if (res.ok) break;
+
+    const txt = await res.text().catch(() => '');
+    let detail = txt.slice(0, 260);
+    try {
+      const j = JSON.parse(txt);
+      if (j && j.error) {
+        detail = (j.error.code ? `[${j.error.code}] ` : '') + (j.error.message || JSON.stringify(j.error));
+      }
+    } catch {}
+
+    if (res.status === 400 && withSchema && /responseSchema|response_schema|responseMimeType|response_mime_type|schema/i.test(txt)) {
+      withSchema = false;
+      continue;
+    }
+
+    const err = new Error(`Gemini HTTP ${res.status}: ${detail || res.statusText || 'بدون توضیح'}`);
+    err.status = res.status;
+    throw err;
+  }
+
+  let reasoning = '';
+  let content = '';
+  let finishReason = null;
+  let blockReason = null;
+  const actualModel = model;
+
+  const consume = (chunk) => {
+    if (!chunk || typeof chunk !== 'object') return;
+    if (chunk.error) {
+      throw new Error('Gemini: ' + (chunk.error.message || JSON.stringify(chunk.error)));
+    }
+    if (chunk.promptFeedback && chunk.promptFeedback.blockReason) {
+      blockReason = chunk.promptFeedback.blockReason;
+    }
+
+    const cand = chunk.candidates && chunk.candidates[0];
+    if (!cand) return;
+    if (cand.finishReason) finishReason = cand.finishReason;
+
+    const parts = (cand.content && cand.content.parts) || [];
+    let rDelta = '';
+    let cDelta = '';
+    for (const p of parts) {
+      const t = typeof p.text === 'string' ? p.text : '';
+      if (!t) continue;
+      if (p.thought === true) rDelta += t;
+      else cDelta += t;
+    }
+
+    if (rDelta) reasoning += rDelta;
+    if (cDelta) content += cDelta;
+
+    if ((rDelta || cDelta) && typeof onStream === 'function') {
+      onStream({ reasoning, content, rDelta, cDelta, finishReason, model: actualModel });
+    }
+  };
+
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (ct.includes('application/json')) {
+    let j;
+    try { j = await res.json(); } catch { throw new Error('پاسخ Gemini JSON نبود'); }
+    const chunks = Array.isArray(j) ? j : [j];
+    chunks.forEach(consume);
+  } else if (res.body) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop();
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const dataStr = trimmed.slice(5).trim();
+        if (!dataStr || dataStr === '[DONE]') continue;
+        let chunk;
+        try { chunk = JSON.parse(dataStr); } catch { continue; }
+        consume(chunk);
+      }
+    }
+  }
+
+  if (blockReason) {
+    const err = new Error(`Gemini پاسخ را مسدود کرد: ${blockReason}`);
+    err.model = actualModel;
+    err.isModelFailure = true;
+    throw err;
+  }
+
+  if (!content && !reasoning) {
+    const err = new Error(`پاسخ خالی از مدل ${actualModel}${finishReason ? ` (finish=${finishReason})` : ''}`);
+    err.model = actualModel;
+    err.isModelFailure = true;
+    throw err;
+  }
+
+  let glosses = null;
+  try {
+    glosses = extractGlossesFromText(content, ayahNumber, tokens);
+  } catch (e) {
+    // try reasoning fallback below
+  }
+
+  let usedFallbackReasoning = false;
+  if (!glosses && reasoning) {
+    try {
+      glosses = extractGlossesFromText(reasoning, ayahNumber, tokens);
+      if (glosses) usedFallbackReasoning = true;
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  if (!glosses) {
+    const rLen = reasoning.length;
+    const cLen = content.length;
+    let msg;
+    if (finishReason === 'MAX_TOKENS') {
+      msg = `پاسخ نامعتبر (finish=MAX_TOKENS، استدلال=${rLen}، پاسخ=${cLen})`;
+    } else if (!content.trim()) {
+      msg = `پاسخ خالی از مدل ${actualModel} (استدلال=${rLen}، finish=${finishReason || 'نامشخص'})`;
+    } else {
+      msg = `JSON معتبر/طول درست استخراج نشد (پاسخ=${cLen}، استدلال=${rLen})`;
+    }
+    const err = new Error(msg);
+    err.model = actualModel;
+    err.isModelFailure = true;
+    throw err;
+  }
+
+  if (usedFallbackReasoning && typeof onStream === 'function') {
+    onStream({ reasoning, content, rDelta: '', cDelta: '', finishReason, model: actualModel, fallbackFromReasoning: true });
+  }
+
+  return { glosses, model: actualModel };
+}
+
 async function callModelOnce(ayahNumber, tokens, model, apiKey, signal, onStream) {
+  if (getAIProvider() === 'gemini') {
+    return callGeminiOnce(ayahNumber, tokens, model, apiKey, signal, onStream);
+  }
+
   const systemPrompt = [
     'You are a precise Arabic-to-Persian word-by-word gloss engine for a SINGLE Quranic ayah.',
     'You receive a JSON object with one key (the ayah number) whose value is an array of Arabic tokens.',
@@ -866,8 +1236,8 @@ async function callModelOnce(ayahNumber, tokens, model, apiKey, signal, onStream
 }
 
 export async function generateWbwForSingleAyah(ayahObj, existingWbw, { signal, onStream, excludeModel } = {}) {
-  const apiKey = getOpenRouterKey();
-  if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
+  const apiKey = getActiveAIKey();
+  if (!apiKey) throw new Error(getAIKeyMissingMessage());
 
   if (excludeModel) addFailedModel(excludeModel);
 
@@ -919,8 +1289,8 @@ export async function generateWbwForSingleAyah(ayahObj, existingWbw, { signal, o
 }
 
 export async function generateWbwVerseByVerse(surahData, { existingWbw, onProgress, onAyah, onStartAyah, onStream, signal } = {}) {
-  const apiKey = getOpenRouterKey();
-  if (!apiKey) throw new Error('کلید OpenRouter تنظیم نشده است');
+  const apiKey = getActiveAIKey();
+  if (!apiKey) throw new Error(getAIKeyMissingMessage());
 
   const ayahs = surahData.ayahs || [];
   const total = ayahs.length;
