@@ -9,6 +9,7 @@ import { initAiModelsModal } from './components/aiModelsModal.js';
 import { istighfarView } from './views/istighfar.js';
 import { quranListView } from './views/quranList.js';
 import { quranReaderView } from './views/quranReader.js';
+import { getPendingExternalAnswer } from './data/deepseek.js';
 
 initStarfield();
 initCursorGlow();
@@ -24,3 +25,13 @@ addRoute('/quran/:surah', quranReaderView);
 addRoute('/quran/:surah/:ayah', quranReaderView);
 
 start();
+
+/* اگر صفحه از لینک پاسخ دیپ‌سیک باز شده باشد، مستقیم به همان آیه برو */
+const pendingAnswer = getPendingExternalAnswer();
+if (pendingAnswer && pendingAnswer.surah) {
+  const target = `#/quran/${pendingAnswer.surah}/${pendingAnswer.ayah}`;
+  const cur = location.hash || '#/';
+  if (!cur.startsWith(`#/quran/${pendingAnswer.surah}`)) {
+    location.hash = target;
+  }
+}

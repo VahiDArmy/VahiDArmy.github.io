@@ -19,6 +19,7 @@ import {
   setFontScale
 } from '../data/quran.js';
 import { openAiModelsModal } from '../components/aiModelsModal.js';
+import { openDeepSeekForAyah, getPendingExternalAnswer, consumeExternalAnswer } from '../data/deepseek.js';
 import { toArabicDigits } from '../utils/digits.js';
 import { initReveal } from '../effects/reveal.js';
 import { initHotWords } from '../effects/hotWords.js';
@@ -164,6 +165,7 @@ function setInlineStatus(art, msg, kind) {
 function displayModel(m) {
   if (!m) return '—';
   if (m === 'openrouter/free') return 'auto';
+  if (m === 'deepseek-via-url') return 'deepseek';
   return m;
 }
 
@@ -185,6 +187,17 @@ export const quranReaderView = {
 
     document.title = `سوره ${meta.name_fa}`;
     const initialScale = getFontScale();
+
+    /* استایل کوچک برای long-press */
+    if (!document.getElementById('ds-lp-style')) {
+      const st = document.createElement('style');
+      st.id = 'ds-lp-style';
+      st.textContent = [
+        '.ayah-icon-btn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}',
+        '.ayah-icon-btn.is-holding{box-shadow:0 0 0 2px rgba(127,227,255,.65),0 0 18px rgba(127,227,255,.45);transform:scale(.94);transition:transform .12s;}'
+      ].join('');
+      document.head.appendChild(st);
+    }
 
     host.innerHTML = `
       <main id="content">
@@ -535,6 +548,54 @@ export const quranReaderView = {
     };
     updateGenBtn();
 
+    /* ── اعمال پاسخ دیپ‌سیک که از طریق URL آمده ── */
+    const pendingExternal = getPendingExternalAnswer();
+    if (pendingExternal && (!pendingExternal.surah || Number(pendingExternal.surah) === num)) {
+      const ans = consumeExternalAnswer();
+      if (ans) {
+        (async () => {
+          const a = ayahs.find(x => Number(x.v) === Number(ans.ayah));
+          if (!a) {
+            showFixedStatus('پاسخ دیپ‌سیک: آیه موردنظر در این سوره پیدا نشد', true, 5000);
+            return;
+          }
+
+          const tokens = tokenizeArabic(a.ar);
+          const g = Array.isArray(ans.glosses) ? ans.glosses : null;
+
+          if (!g || g.length !== tokens.length) {
+            showFixedStatus(
+              `پاسخ دیپ‌سیک نامعتبر است: طول آرایه ${g ? g.length : '؟'} با ${tokens.length} توکن آیه ${toArabicDigits(a.v)} نمی‌خواند`,
+              true,
+              6500
+            );
+            return;
+          }
+
+          currentWbw.ayahs[String(a.v)] = g;
+          currentWbw.meta = currentWbw.meta || {};
+          currentWbw.meta[String(a.v)] = 'deepseek-via-url';
+
+          applyOneAyah(a, g);
+          updateAyahButtons(a.v, true);
+
+          const art = list.querySelector('#a' + a.v);
+          if (art) setInlineStatus(art, '✓ پاسخ دیپ‌سیک اعمال و ذخیره شد', 'ok');
+
+          showFixedStatus(`پاسخ دیپ‌سیک برای آیه ${toArabicDigits(a.v)} اعمال شد`, false, 3600);
+
+          try { await persistWbw(); } catch (e) { console.error(e); }
+          updateGenBtn();
+          updateModelButton(list.querySelector('#a' + a.v));
+
+          setTimeout(() => {
+            const cur = list.querySelector('#a' + a.v);
+            if (cur) setInlineStatus(cur, null);
+          }, 4800);
+        })();
+      }
+    }
+
     let generating = false;
     let currentAyahTask = null;
 
@@ -642,8 +703,74 @@ export const quranReaderView = {
       );
     };
 
+    /* ── نگه‌داشتن دکمه هوش مصنوعی → ارسال به دیپ‌سیک ── */
+    const DS_HOLD_MS = 550;
+    let dsPressTimer = null;
+    let dsLongPressFired = false;
+
+    const cancelDsPress = () => {
+      if (dsPressTimer) {
+        clearTimeout(dsPressTimer);
+        dsPressTimer = null;
+      }
+      const holding = list.querySelector('.is-holding');
+      if (holding) holding.classList.remove('is-holding');
+    };
+
+    const startDsPress = (btn) => {
+      cancelDsPress();
+      dsLongPressFired = false;
+      btn.classList.add('is-holding');
+      dsPressTimer = setTimeout(() => {
+        dsPressTimer = null;
+        dsLongPressFired = true;
+        btn.classList.remove('is-holding');
+
+        const v = Number(btn.dataset.ayahGen);
+        const a = ayahs.find(x => Number(x.v) === v);
+        if (!a) return;
+
+        openDeepSeekForAyah({
+          surah: num,
+          ayah: v,
+          arabic: a.ar,
+          tokens: tokenizeArabic(a.ar)
+        });
+
+        showFixedStatus(
+          `درخواست آیه ${toArabicDigits(v)} به دیپ‌سیک ارسال شد — لینک پاسخ را باز کنید تا خودکار اعمال شود`,
+          false,
+          5600
+        );
+      }, DS_HOLD_MS);
+    };
+
+    list.addEventListener('pointerdown', (e) => {
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      const btn = e.target.closest('[data-ayah-gen]');
+      if (!btn) return;
+      startDsPress(btn);
+    });
+    list.addEventListener('pointerup', cancelDsPress);
+    list.addEventListener('pointercancel', cancelDsPress);
+    list.addEventListener('pointerout', (e) => {
+      const btn = e.target.closest ? e.target.closest('[data-ayah-gen]') : null;
+      if (!btn) return;
+      if (!btn.contains(e.relatedTarget)) cancelDsPress();
+    });
+    list.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('[data-ayah-gen]')) e.preventDefault();
+    });
+
     /* ── Delegated click on the ayah list ── */
     list.addEventListener('click', async (e) => {
+      if (dsLongPressFired) {
+        dsLongPressFired = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
       const modelBtn = e.target.closest('[data-model-btn]');
       if (modelBtn) {
         openAiModelsModal();
@@ -865,6 +992,7 @@ export const quranReaderView = {
       clearTimeout(toastTimer);
       clearTimeout(fixedTimer);
       clearTimeout(streamAutoCloseTimer);
+      if (dsPressTimer) clearTimeout(dsPressTimer);
       flushLastReadWrite(true);
       if (toast.parentNode) toast.parentNode.removeChild(toast);
       if (fixedStatus.parentNode) fixedStatus.parentNode.removeChild(fixedStatus);
