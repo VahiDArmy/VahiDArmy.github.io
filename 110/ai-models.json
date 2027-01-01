@@ -5,7 +5,7 @@
     "google/lyria-3-clip-preview",
     "google/lyria-3-pro-preview",
     "google/lyria-4",
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"
+    "nvidia/nemotron-3.5-lightning:free"
   ],
   "custom": []
 }
